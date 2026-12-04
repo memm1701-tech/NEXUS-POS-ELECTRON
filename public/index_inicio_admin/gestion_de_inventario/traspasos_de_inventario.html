@@ -531,20 +531,31 @@
             filtrados.forEach((p) => {
                 const item = document.createElement('div');
                 item.className = "result-item";
+                let dCompTr = {};
+                try { dCompTr = typeof p.datos_json === 'string' ? JSON.parse(p.datos_json) : (p.datos_json || {}); } catch(_) {}
+                const esCompTr = p.es_compuesto === 1 || dCompTr.es_compuesto === 1 || dCompTr.es_compuesto === true;
+                const badgeTr = esCompTr ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">COMPUESTO</span>` : '';
                 const tieneStock = p.stock_sucursal > 0;
                 const stockColor = tieneStock ? 'text-purple-600 font-bold' : 'text-red-500 font-semibold';
-                const stockTexto = tieneStock ? `Disp: ${p.stock_sucursal} ${p.unit || 'UN'}` : `Sin Stock (0.00 ${p.unit || 'UN'})`;
+                const stockTexto = esCompTr ? 'Depende de componentes' : (tieneStock ? `Disp: ${p.stock_sucursal} ${p.unit || 'UN'}` : `Sin Stock (0.00 ${p.unit || 'UN'})`);
                 
                 item.innerHTML = `
                     <div class="flex justify-between items-center">
                         <div>
-                            <strong>${p.nombre}</strong>
+                            <strong>${p.nombre}</strong>${badgeTr}
                             <div class="text-xs text-gray-500">${p.categoria || 'General'} | Código: ${p.codigo || 'S/C'}</div>
                         </div>
                         <span class="${stockColor}">${stockTexto}</span>
                     </div>
                 `;
-                item.onclick = () => seleccionarProducto(p);
+                item.onclick = () => {
+                    if (esCompTr) {
+                        mostrarToast(`"${p.nombre}" es un producto compuesto. Traspasa sus componentes individuales.`, "warning");
+                        contenedorResultados.classList.remove('activo');
+                        return;
+                    }
+                    seleccionarProducto(p);
+                };
                 contenedorResultados.appendChild(item);
             });
         } else {

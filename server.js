@@ -7,6 +7,47 @@ function getCaracasTime() {
     const pad = (n) => String(n).padStart(2, '0');
     return `${cDate.getFullYear()}-${pad(cDate.getMonth() + 1)}-${pad(cDate.getDate())} ${pad(cDate.getHours())}:${pad(cDate.getMinutes())}:${pad(cDate.getSeconds())}`;
 }
+
+function reportarErrorAlPadre(nivel, categoria, errOMsg, extra = null) {
+    try {
+        if (typeof process.send !== 'function') return;
+        const isErr = errOMsg instanceof Error;
+        process.send({
+            tipo: 'nexus-error',
+            payload: {
+                nivel: nivel || 'ERROR',
+                origen: 'maestro',
+                categoria: categoria || 'MAESTRO',
+                mensaje: isErr ? errOMsg.message : String(errOMsg || 'Error en server.js'),
+                pila: isErr && errOMsg.stack ? errOMsg.stack : '',
+                statusCode: extra && extra.statusCode ? extra.statusCode : null,
+                rutaHttp: extra && extra.rutaHttp ? extra.rutaHttp : '',
+                extra
+            }
+        });
+    } catch (_) {}
+}
+
+const _origServerConsoleError = console.error;
+console.error = function (...args) {
+    _origServerConsoleError.apply(console, args);
+    try {
+        const errObj = args.find(a => a instanceof Error) || null;
+        const msg = args.map(a => (a instanceof Error ? (a.stack || a.message) : (typeof a === 'object' ? JSON.stringify(a) : String(a)))).join(' ');
+        reportarErrorAlPadre('ERROR', 'MAESTRO', errObj || msg, { mensajeCompleto: msg });
+    } catch (_) {}
+};
+
+process.on('uncaughtException', (err) => {
+    reportarErrorAlPadre('FATAL', 'MAESTRO', err);
+    _origServerConsoleError('❌ [FATAL MAESTRO uncaughtException]', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+    const errObj = reason instanceof Error ? reason : new Error(String(reason));
+    reportarErrorAlPadre('ERROR', 'MAESTRO', errObj);
+    _origServerConsoleError('❌ [MAESTRO unhandledRejection]', errObj);
+});
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -29,6 +70,7 @@ const fiscalCxcCxp = require('./services/contabilidad-fiscal-ve');
 const opsCxcCxp = require('./services/operaciones-cxc-cxp');
 const estadisticasBi = require('./services/estadisticas-bi');
 const tasasGrafica = require('./services/tasas-grafica');
+const productosCompuestos = require('./services/productos-compuestos');
 
 // --- 1. CONFIGURACIÓN DE RUTAS (UNIFICADO CON APPDATA) ---
 const dbDir = path.join(process.env.APPDATA, 'nexus-pos', 'data');
@@ -60,6 +102,22 @@ const PORT = 3000;
 // Habilitar CORS para que otras computadoras de la red puedan entrar
 server.use(cors());
 server.use(express.json());
+server.use((req, res, next) => {
+    const inicioMs = Date.now();
+    res.on('finish', () => {
+        const st = res.statusCode || 200;
+        if (st >= 500 || (st === 404 && String(req.originalUrl || '').startsWith('/api/'))) {
+            const dur = Date.now() - inicioMs;
+            const rutaHttp = `${req.method} ${req.originalUrl}`;
+            reportarErrorAlPadre('ERROR', 'HTTP', `HTTP ${st} ${rutaHttp} (${dur} ms)`, {
+                statusCode: st,
+                rutaHttp,
+                duracionMs: dur
+            });
+        }
+    });
+    next();
+});
 
 // Endpoint ultraligero de ping para identificación automática de servidor maestro en la red local
 server.get('/api/nexus-ping', (req, res) => {
@@ -121,7 +179,8 @@ if (config.isServer) {
         ...ESQUEMA_EMPLEADOS_Y_NOMINA,
         proveedores: { rif: "TEXT PRIMARY KEY", id: "TEXT", company_id: "TEXT", nombre: "TEXT", telefono: "TEXT", contacto: "TEXT", direccion: "TEXT", correo: "TEXT", saldo_deuda: "REAL DEFAULT 0", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
         movimientos_cuentas_pagar: { id: "TEXT PRIMARY KEY", company_id: "TEXT", proveedor_id: "TEXT", proveedor_rif: "TEXT", monto: "REAL DEFAULT 0", motivo: "TEXT", razon: "TEXT", nota: "TEXT", comprobante: "TEXT", estado: "TEXT DEFAULT 'PENDIENTE'", monto_abonado: "REAL DEFAULT 0", metodo_pago: "TEXT", referencia: "TEXT", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", estado_sync: "INTEGER DEFAULT 0", contenido_fac: "TEXT", numero_control: "TEXT DEFAULT ''", tipo_documento: "TEXT DEFAULT 'FACTURA'", tipo_transaccion: "TEXT DEFAULT '01-REGISTRO'", nota_credito_nro: "TEXT DEFAULT ''", nota_debito_nro: "TEXT DEFAULT ''", factura_afectada: "TEXT DEFAULT ''", es_gasto_operativo: "INTEGER DEFAULT 0", categoria_gasto: "TEXT DEFAULT ''", es_importacion: "INTEGER DEFAULT 0", planilla_importacion: "TEXT DEFAULT ''", expediente_importacion: "TEXT DEFAULT ''", tasa_bcv: "REAL DEFAULT 1", monto_bs: "REAL DEFAULT 0", monto_exento: "REAL DEFAULT 0", base_imponible: "REAL DEFAULT 0", alicuota_iva: "REAL DEFAULT 16", monto_iva: "REAL DEFAULT 0", iva_retenido: "REAL DEFAULT 0", porcentaje_retencion: "REAL DEFAULT 0", comprobante_retencion: "TEXT DEFAULT ''", fecha_retencion: "TEXT DEFAULT ''" },
-        productos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", codigo: "TEXT", nombre: "TEXT", precio: "REAL DEFAULT 0", precio_compra: "REAL DEFAULT 0", porcentaje_ganancia: "REAL DEFAULT 0", categoria: "TEXT", status: "INTEGER DEFAULT 1", imagen: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
+        productos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", codigo: "TEXT", nombre: "TEXT", precio: "REAL DEFAULT 0", precio_compra: "REAL DEFAULT 0", porcentaje_ganancia: "REAL DEFAULT 0", categoria: "TEXT", status: "INTEGER DEFAULT 1", imagen: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))", es_compuesto: "INTEGER DEFAULT 0" },
+        producto_componentes: { id: "TEXT PRIMARY KEY", company_id: "TEXT", producto_padre_id: "TEXT NOT NULL", producto_hijo_id: "TEXT NOT NULL", nombre_hijo: "TEXT DEFAULT ''", codigo_hijo: "TEXT DEFAULT ''", cantidad: "REAL DEFAULT 1", unidad: "TEXT DEFAULT 'UN'", costo_unitario: "REAL DEFAULT 0", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
         categorias_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", nombre: "TEXT", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
         sucursales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", nombre: "TEXT", direccion: "TEXT", telefono: "TEXT", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "TEXT" },
         unidades_empaque: { id: "TEXT PRIMARY KEY", company_id: "TEXT", product_id: "TEXT", nombre_producto: "TEXT DEFAULT ''", nombre_unidad: "TEXT", tipo_medida: "TEXT", factor_cantidad: "REAL DEFAULT 1", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))", ultima_sincronizacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
@@ -210,6 +269,10 @@ if (config.isServer) {
             CREATE INDEX IF NOT EXISTS idx_notas_ajuste_comp ON notas_ajuste_cambiario(company_id, modulo, estado);
             CREATE INDEX IF NOT EXISTS idx_anticipos_comp ON anticipos_saldos_favor(company_id, modulo, tercero_rif);
             CREATE INDEX IF NOT EXISTS idx_metodos_pago_maestro_nat ON metodos_pago_maestro(naturaleza, activo);
+            CREATE INDEX IF NOT EXISTS idx_productos_es_compuesto ON productos_locales(company_id, es_compuesto);
+            CREATE INDEX IF NOT EXISTS idx_prod_comp_padre ON producto_componentes(producto_padre_id, status);
+            CREATE INDEX IF NOT EXISTS idx_prod_comp_hijo ON producto_componentes(producto_hijo_id, status);
+            CREATE INDEX IF NOT EXISTS idx_prod_comp_empresa ON producto_componentes(company_id);
             ${tasasGrafica.INDICES_GRAFICA_TASAS}
             DROP VIEW IF EXISTS cuentas_por_pagar;
             CREATE VIEW IF NOT EXISTS cuentas_por_pagar AS SELECT * FROM movimientos_cuentas_pagar;
@@ -922,13 +985,21 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
             }
 
             const activeDb = getPosDb() || serverDb;
+            const infoComp = productosCompuestos.extraerInfoCompuestoDeProducto(prod);
+            let datosJsonObj = typeof prod.datos_json === 'string'
+                ? productosCompuestos.parseJsonSeguro(prod.datos_json)
+                : (prod.datos_json && typeof prod.datos_json === 'object' ? { ...prod.datos_json } : { ...prod });
+            datosJsonObj.es_compuesto = infoComp.esCompuesto;
+            datosJsonObj.componentes = infoComp.componentes;
+            const datosJsonStr = JSON.stringify(datosJsonObj);
+
             const stmt = activeDb.prepare(`
                 INSERT INTO productos_locales (
                     id, company_id, branch_id, codigo, nombre, precio, precio_compra,
                     porcentaje_ganancia, categoria, status, imagen, datos_json,
-                    estado_sync, fecha_modificacion
+                    estado_sync, fecha_modificacion, es_compuesto
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     company_id = excluded.company_id,
                     branch_id = excluded.branch_id,
@@ -942,10 +1013,10 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                     imagen = excluded.imagen,
                     datos_json = excluded.datos_json,
                     estado_sync = 1,
-                    fecha_modificacion = CURRENT_TIMESTAMP
+                    fecha_modificacion = CURRENT_TIMESTAMP,
+                    es_compuesto = excluded.es_compuesto
             `);
 
-            const datosJsonStr = typeof prod.datos_json === 'string' ? prod.datos_json : JSON.stringify(prod);
             stmt.run(
                 id,
                 companyId,
@@ -958,8 +1029,18 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 prod.categoria || 'General',
                 prod.status !== undefined ? prod.status : 1,
                 prod.imagen || '',
-                datosJsonStr
+                datosJsonStr,
+                infoComp.es_compuesto
             );
+
+            try {
+                productosCompuestos.sincronizarComponentesProductoDb(activeDb, id, companyId, infoComp.esCompuesto, infoComp.componentes, prod.fecha_modificacion || null, 1);
+                if (serverDb && activeDb !== serverDb) {
+                    productosCompuestos.sincronizarComponentesProductoDb(serverDb, id, companyId, infoComp.esCompuesto, infoComp.componentes, prod.fecha_modificacion || null, 1);
+                }
+            } catch (eCompSync) {
+                console.warn("⚠️ [COMPUESTOS] Error sincronizando producto_componentes en Maestro:", eCompSync.message);
+            }
 
             // Notificar a cajas hijas conectadas por SSE (con debounce para evitar ráfagas en lotes)
             if (Array.isArray(cajasEscuchando) && cajasEscuchando.length > 0) {
@@ -1184,6 +1265,12 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
         console.log(`\n🛒 [API MAESTRO] --- NUEVA PETICIÓN DE VENTA (DESCUENTO) --- Ref: ${refFactura || 'Sin Ref'}`);
         
         try {
+            const activeCatalogDb = getPosDb() || serverDb;
+            const { itemsExpandidos } = productosCompuestos.expandirYConsolidarItemsStock(activeCatalogDb, items);
+            if (!itemsExpandidos || itemsExpandidos.length === 0) {
+                return res.json({ exito: true });
+            }
+
             const transaccion = serverDb.transaction((productos) => {
                 // Validación de existencias
                 for (const item of productos) {
@@ -1198,7 +1285,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                     }
 
                     if (!row || row.cantidad_real < item.cantidad) {
-                        throw new Error(`Stock insuficiente para: ${item.nombre || itemId}. Actual: ${row ? row.cantidad_real : 0}, Solicitado: ${item.cantidad}`);
+                        throw new Error(`Stock insuficiente para: ${item.nombreDisplay || item.nombre || itemId}. Actual: ${row ? row.cantidad_real : 0}, Solicitado: ${item.cantidad}`);
                     }
                 }
                 
@@ -1230,7 +1317,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                     }
                 }
             });
-            transaccion(items);
+            transaccion(itemsExpandidos);
             console.log(`✅ [API MAESTRO] Descuento de stock por venta exitoso.\n`);
             if (process.send) {
                 try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
@@ -2648,16 +2735,13 @@ server.post('/api/maestro/registrar-venta', (req, res) => {
                     const parsed = typeof v.datos_json === 'string' ? JSON.parse(v.datos_json) : v.datos_json;
                     prodArray = Array.isArray(parsed) ? parsed : (parsed.productos || parsed.items || []);
                 }
-                const itemsDescuento = prodArray
-                    .filter(p => {
-                        const nombre = String(p.nombre || '').toUpperCase();
-                        return !nombre.includes('ABONO') && !nombre.includes('DEUDA') && !nombre.includes('SERVICIO');
-                    })
+                const { itemsExpandidos } = productosCompuestos.expandirYConsolidarItemsStock(activeDb, prodArray, { usarSnapshot: true });
+                const itemsDescuento = itemsExpandidos
                     .map(p => ({
-                        id: p.id || p.producto_ID || p.producto_id,
-                        cantidad: parseFloat(p.cantidad || p.quantity || 1)
+                        id: p.id || p.producto_id,
+                        cantidad: parseFloat(p.cantidad || 1)
                     }))
-                    .filter(p => Boolean(p.id));
+                    .filter(p => Boolean(p.id) && p.cantidad > 0);
 
                 if (itemsDescuento.length > 0) {
                     const idRegistro = String(v.id || v.numero_factura || '');
@@ -2719,8 +2803,10 @@ server.post('/api/maestro/anular-venta', (req, res) => {
     console.log(`\n🚫 [API MAESTRO] Anulando Venta/Ticket: ${numFacClean || fIdClean} de Sucursal: ${branchIdClean || 'N/A'}`);
 
     try {
+        let yaAnulada = false;
         const transaccion = serverDb.transaction(() => {
-            // 1. Marcar venta como ANULADA y ganancia a 0 (aislado por company_id y branch_id)
+            let ventaOriginal = null;
+            // 1. Verificar estado previo y marcar venta como ANULADA y ganancia a 0 (aislado por company_id y branch_id)
             if (fIdClean || numFacClean) {
                 const matchClauses = [];
                 const matchParams = [];
@@ -2746,6 +2832,18 @@ server.post('/api/maestro/anular-venta', (req, res) => {
                     console.warn(`⚠️ [API MAESTRO] anular-venta sin companyId para ${numFacClean || fIdClean}; aplicando fallback controlado.`);
                 }
 
+                ventaOriginal = serverDb.prepare(`
+                    SELECT id, estado, es_anulada, estado_cierre
+                    FROM ventas_locales
+                    WHERE ${whereSql}
+                    LIMIT 1
+                `).get(...matchParams);
+
+                if (ventaOriginal && (ventaOriginal.estado === 'ANULADA' || Number(ventaOriginal.es_anulada) === 1)) {
+                    yaAnulada = true;
+                    return;
+                }
+
                 serverDb.prepare(`
                     UPDATE ventas_locales 
                     SET estado = 'ANULADA', es_anulada = 1, ganancia_venta = 0, estado_sync = 0, sync_server = 0
@@ -2753,13 +2851,15 @@ server.post('/api/maestro/anular-venta', (req, res) => {
                 `).run(...matchParams);
             }
 
-            // 2. Reintegrar stock de los productos físicos
+            // 2. Reintegrar stock de los productos físicos (expandiendo compuestos por snapshot o receta)
             if (Array.isArray(productos) && productos.length > 0) {
+                const catalogDb = getPosDb() || serverDb;
+                const { itemsExpandidos: productosReintegrar } = productosCompuestos.expandirYConsolidarItemsStock(catalogDb, productos, { usarSnapshot: true });
                 const stmtStockSuc = serverDb.prepare('UPDATE stock_maestro SET cantidad_real = cantidad_real + ?, ultima_sincronizacion = CURRENT_TIMESTAMP WHERE producto_id = ? AND sucursal_id = ?');
                 const stmtStockGlobal = serverDb.prepare('UPDATE stock_maestro SET cantidad_real = cantidad_real + ?, ultima_sincronizacion = CURRENT_TIMESTAMP WHERE producto_id = ?');
                 const stmtKardex = serverDb.prepare('INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id, estado_sync) VALUES (?, ?, ?, ?, ?, ?, 1)');
 
-                productos.forEach(item => {
+                productosReintegrar.forEach(item => {
                     const cant = parseFloat(item.cantidad || item.qty || 1);
                     const prodId = item.id || item.producto_id || item.producto_ID;
                     const nombre = String(item.nombre || item.name || '').toUpperCase();
@@ -2780,8 +2880,12 @@ server.post('/api/maestro/anular-venta', (req, res) => {
                 });
             }
 
-            // 3. Registrar salidas de dinero (GASTO) en movimientos de caja
-            if (Array.isArray(metodosReintegro) && metodosReintegro.length > 0) {
+            // 3. Registrar salidas de dinero (GASTO) en movimientos de caja SOLO si la venta pertenecía a un turno ya cerrado
+            const registrarGastoReintegro = (req.body && typeof req.body.ventaYaCerrada === 'boolean')
+                ? req.body.ventaYaCerrada
+                : (!ventaOriginal || Number(ventaOriginal.estado_cierre) === 1);
+
+            if (registrarGastoReintegro && Array.isArray(metodosReintegro) && metodosReintegro.length > 0) {
                 const stmtMovCaja = serverDb.prepare(`
                     INSERT INTO movimientos_caja_locales (
                         id, tipo, concepto, monto, monto_usd, metodo_pago, fecha, cashier_id, company_id, branch_id, estado_cierre
@@ -2801,6 +2905,10 @@ server.post('/api/maestro/anular-venta', (req, res) => {
         });
 
         transaccion();
+
+        if (yaAnulada) {
+            return res.json({ exito: true, yaAnulada: true });
+        }
 
         try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
         console.log(`✅ [API MAESTRO] Venta ${numFacClean || fIdClean} anulada y stock reintegrado con éxito.`);
@@ -4602,6 +4710,17 @@ server.post('/api/maestro/cxc-cxp/tesoreria', (req, res) => {
     try {
         res.json(opsCxcCxp.gestionarCuentaTesoreriaDb(serverDb, req.body || {}));
     } catch (e) { res.status(400).json({ exito: false, error: e.message }); }
+});
+
+server.use((err, req, res, next) => {
+    const rutaHttp = `${req.method} ${req.originalUrl}`;
+    reportarErrorAlPadre('ERROR', 'MAESTRO', err || new Error(`Error Express en ${rutaHttp}`), {
+        statusCode: 500,
+        rutaHttp
+    });
+    _origServerConsoleError(`❌ [EXPRESS MAESTRO] ${rutaHttp}:`, err);
+    if (res.headersSent) return next(err);
+    res.status(500).json({ exito: false, error: err && err.message ? err.message : 'Error interno en Servidor Maestro' });
 });
 
 server.listen(PORT, '0.0.0.0', () => {

@@ -2514,12 +2514,18 @@
             const cat = mapaCategorias[item.categoria] || item.categoria || "General";
 
             const nombreMayuscula = (item.nombre || '').toUpperCase();
+            let dComp = {};
+            try { dComp = typeof item.datos_json === 'string' ? JSON.parse(item.datos_json) : (item.datos_json || {}); } catch(_) {}
+            const esCompuestoItem = item.es_compuesto === 1 || dComp.es_compuesto === 1 || dComp.es_compuesto === true;
+            const badgeCompuesto = esCompuestoItem
+                ? ` <span style="display:inline-block;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:800;background:#ede9fe;color:#6d28d9;">COMPUESTO</span>`
+                : '';
 
 
 
             htmlBuffer += `<tr>
 
-                <td style="font-weight: bold; color: #2c3e50;">${nombreMayuscula}</td>
+                <td style="font-weight: bold; color: #2c3e50;">${nombreMayuscula}${badgeCompuesto}</td>
 
                 <td class="text-gray-600">${cat}</td> 
 
@@ -3066,6 +3072,12 @@
 
         }
 
+        let dCompEdit = {};
+        try { dCompEdit = typeof item.datos_json === 'string' ? JSON.parse(item.datos_json) : (item.datos_json || {}); } catch(_) {}
+        if (item.es_compuesto === 1 || dCompEdit.es_compuesto === 1 || dCompEdit.es_compuesto === true) {
+            return mostrarAlerta(`"${item.nombre}" es un producto compuesto. Su stock se alimenta automáticamente al ingresar sus componentes.`, "warning");
+        }
+
         idProductoSeleccionado = id;
 
         modoEdicion = true;
@@ -3136,6 +3148,13 @@
                 `;
 
                 div.onclick = () => {
+                    let dCompSel = {};
+                    try { dCompSel = typeof p.datos_json === 'string' ? JSON.parse(p.datos_json) : (p.datos_json || {}); } catch(_) {}
+                    if (p.es_compuesto === 1 || dCompSel.es_compuesto === 1 || dCompSel.es_compuesto === true) {
+                        mostrarAlerta(`"${p.nombre}" es un producto compuesto. Registra la entrada de stock en sus ingredientes/componentes.`, "warning");
+                        contenedorResultadosBusqueda.classList.remove('activo');
+                        return;
+                    }
                     idProductoSeleccionado = p.id;
                     productoSeleccionadoObj = p;
                     productoSeleccionadoObj.stock_sucursal = stockActual;

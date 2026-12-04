@@ -1,5 +1,54 @@
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
+// Captura global de errores no controlados y promesas rechazadas en cualquier vista HTML
+(function instalarCapturaErroresRenderer() {
+    let ultimoEnvioMs = 0;
+    let contadorMinuto = 0;
+    let inicioMinuto = Date.now();
+
+    function enviarErrorRenderer(datos) {
+        try {
+            const ahora = Date.now();
+            if (ahora - inicioMinuto >= 60000) {
+                inicioMinuto = ahora;
+                contadorMinuto = 0;
+            }
+            if (contadorMinuto >= 60) return;
+            if (ahora - ultimoEnvioMs < 50 && contadorMinuto > 10) return;
+            ultimoEnvioMs = ahora;
+            contadorMinuto++;
+            ipcRenderer.send('reportar-error-renderer', {
+                pagina: (typeof location !== 'undefined' && location.pathname) ? location.pathname : 'renderer',
+                ...datos
+            });
+        } catch (_) {}
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('error', (ev) => {
+            const err = ev && ev.error ? ev.error : null;
+            enviarErrorRenderer({
+                nivel: 'ERROR',
+                mensaje: (ev && ev.message) || (err && err.message) || 'Error JS no controlado en ventana',
+                pila: err && err.stack ? err.stack : '',
+                archivo: ev && ev.filename ? ev.filename : '',
+                linea: ev && ev.lineno ? ev.lineno : 0,
+                columna: ev && ev.colno ? ev.colno : 0
+            });
+        });
+
+        window.addEventListener('unhandledrejection', (ev) => {
+            const reason = ev ? ev.reason : null;
+            const err = reason instanceof Error ? reason : null;
+            enviarErrorRenderer({
+                nivel: 'ERROR',
+                mensaje: `UnhandledRejection: ${err ? err.message : String(reason || 'Promesa rechazada')}`,
+                pila: err && err.stack ? err.stack : ''
+            });
+        });
+    }
+})();
+
 contextBridge.exposeInMainWorld('nexusAPI', {
     sincronizarProductoServidor: (productData) => ipcRenderer.invoke('sincronizar-producto-servidor', productData),
     sincronizarProductosLote: (productos) => ipcRenderer.invoke('sincronizar-productos-lote', productos),
@@ -110,12 +159,12 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     sincronizarUnidadesEmpaqueLote: (lote) => ipcRenderer.invoke('sincronizar-unidades-empaque-lote', lote),
     eliminarUnidadEmpaqueLocal: (id) => ipcRenderer.invoke('eliminar-unidad-empaque-local', id),
     obtenerEmpaquePorProducto: (productId) => ipcRenderer.invoke('obtener-empaque-por-producto', productId),
+    verificarUsoComponenteCompuesto: (datos) => ipcRenderer.invoke('verificar-uso-componente-compuesto', datos),
     guardarSalidaLocal: (datos) => ipcRenderer.invoke('guardar-salida-local', datos),
     obtenerSalidasLocal: (filtro) => ipcRenderer.invoke('obtener-salidas-local', filtro),
     obtenerConfiguracionCajera: (key) => ipcRenderer.invoke('obtener-configuracion-cajera', key),
     guardarConfiguracionCajera: (key, data) => ipcRenderer.invoke('guardar-configuracion-cajera', key, data),
     iniciarLecturaPuerto: (puerto, baudRate, tipoBalanza) => ipcRenderer.send('iniciar-puerto-bascula', puerto, baudRate, tipoBalanza),
-    tarearBalanza: () => ipcRenderer.send('tarear-bascula'),
     onPesoRecibido: (callback) => {ipcRenderer.removeAllListeners('peso-recibido');ipcRenderer.on('peso-recibido', (event, peso) => callback(peso));},
     guardarMovimientoCaja: (datos) => ipcRenderer.invoke('guardar-movimiento-caja', datos),
     obtenerMovimientosCaja: (filtro) => ipcRenderer.invoke('obtener-movimientos-caja', filtro),
@@ -138,7 +187,7 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     obtenerAbonosCxc: (filtros) => ipcRenderer.invoke('obtener-abonos-cxc', filtros),
     sincronizarCuentasCobrar: (companyId) => ipcRenderer.invoke('sincronizar-cuentas-cobrar', companyId),
     iniciarAuthWorkerHKA: (credentials) => ipcRenderer.send('ejecutar-auth-hka', credentials),
-    onHkaAuthLog: (callback) => ipcRenderer.on('hka-auth-log', (event, message) => callback(message)),
+    onHkaAuthLog: (callback) => { ipcRenderer.removeAllListeners('hka-auth-log'); ipcRenderer.on('hka-auth-log', (event, message) => callback(message)); },
     emitirFacturaHKA: (facturaJSON) => ipcRenderer.invoke('emitir-factura-hka', facturaJSON),
     consultarYSincronizarCorrelativoHKA: (datos) => ipcRenderer.invoke('consultar-y-sincronizar-ultimo-correlativo-hka', datos),
     anularDocumentoHKA: (datos) => ipcRenderer.invoke('anular-documento-hka', datos),
@@ -242,7 +291,27 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     // SEGURIDAD DE CONSOLA DE DESARROLLADOR Y VALIDACIONES DE AUTORIZACION
     validarClaveAdminMaestro: (payload) => ipcRenderer.invoke('validar-clave-admin-maestro', payload),
     solicitarDesbloqueoConsola: (password) => ipcRenderer.invoke('solicitar-desbloqueo-consola', password),
-    onSolicitarClaveConsola: (callback) => ipcRenderer.on('solicitar-clave-consola', () => callback())
+    onSolicitarClaveConsola: (callback) => ipcRenderer.on('solicitar-clave-consola', () => callback()),
+    reabrirConsolas: () => ipcRenderer.invoke('reabrir-consolas'),
+    obtenerResumenErrores: () => ipcRenderer.invoke('obtener-resumen-errores'),
+    enviarErroresAhora: () => ipcRenderer.invoke('enviar-errores-ahora'),
+    abrirCarpetaErrores: () => ipcRenderer.invoke('abrir-carpeta-errores'),
+
+    // PUENTE DE PAGOS AISLADO (puente_pagos.js: Binance + Banca Nacional Push/SMS)
+    pagosObtenerEstado: (companyId) => ipcRenderer.invoke('pagos-obtener-estado', companyId),
+    pagosObtenerConfig: (companyId) => ipcRenderer.invoke('pagos-obtener-config', companyId),
+    pagosGuardarConfig: (datos) => ipcRenderer.invoke('pagos-guardar-config', datos),
+    pagosRotarTokenWebhook: (companyId) => ipcRenderer.invoke('pagos-rotar-token-webhook', companyId),
+    pagosProbarBinance: (datos) => ipcRenderer.invoke('pagos-probar-binance', datos),
+    pagosSincronizarBinance: (datos) => ipcRenderer.invoke('pagos-sincronizar-binance', datos),
+    pagosVerificar: (datos) => ipcRenderer.invoke('pagos-verificar', datos),
+    pagosConsumir: (datos) => ipcRenderer.invoke('pagos-consumir', datos),
+    pagosAprobarManual: (datos) => ipcRenderer.invoke('pagos-aprobar-manual', datos),
+    pagosLiberar: (datos) => ipcRenderer.invoke('pagos-liberar', datos),
+    pagosObtenerBandeja: (filtros) => ipcRenderer.invoke('pagos-obtener-bandeja', filtros),
+    pagosObtenerAuditoria: (filtros) => ipcRenderer.invoke('pagos-obtener-auditoria', filtros),
+    pagosSimularNotificacion: (datos) => ipcRenderer.invoke('pagos-simular-notificacion', datos),
+    onPuentePagosEvento: (cb) => { ipcRenderer.removeAllListeners('puente-pagos-evento'); ipcRenderer.on('puente-pagos-evento', (_e, p) => cb(p)); }
 });
 
 console.log('✅ Puente NexusAPI establecido correctamente.');

@@ -403,7 +403,106 @@
                                     <option value="M">Metros (M)</option>
                                 </select>
                             </div>
-                        </div> <div class="stock-toggle" id="stock-toggle-btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; margin: 20px 0 10px 0; width: 100%;">
+                        </div>
+
+                        <!-- SWITCH Y PANEL UNIFICADO DE PRODUCTO COMPUESTO (COMBO / RECETA) -->
+                        <div id="composite-section" class="mt-4 text-left">
+                            <div id="composite-header" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <label class="relative inline-flex items-center cursor-pointer m-0" style="margin-bottom:0;">
+                                        <input type="checkbox" id="product-is-composite" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                    </label>
+                                    <div>
+                                        <div class="font-bold text-sm text-gray-800">Producto Compuesto (Combo / Receta)</div>
+                                        <div class="text-xs text-gray-500">Al venderse, descontará automáticamente del inventario los componentes que definas abajo.</div>
+                                    </div>
+                                    <div id="composite-stock-notice" class="hidden text-xs text-gray-600 lg:border-l lg:border-gray-300 lg:pl-3 max-w-md">
+                                        ℹ️ El stock disponible de este producto se calcula automáticamente según las existencias de sus componentes en cada sucursal.
+                                    </div>
+                                </div>
+                                <span id="composite-mode-pill" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 self-start lg:self-center whitespace-nowrap">Modo Compuesto Activo</span>
+                            </div>
+
+                            <!-- PANEL DE COMPONENTES DEL PRODUCTO COMPUESTO -->
+                            <div id="composite-container" style="display: none; width: 100%;" class="mt-3 pt-3 border-t border-gray-200 text-left">
+                                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3">
+                                    <h3 class="text-sm font-extrabold text-gray-800 m-0">Componentes que descuenta del inventario</h3>
+                                    <span class="text-[11px] text-gray-500">Solo se pueden agregar productos simples activos.</span>
+                                </div>
+
+                                <!-- Buscador y selector de cantidad -->
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end mb-3">
+                                    <div class="md:col-span-6 relative">
+                                        <label for="composite-search-input" class="text-xs font-bold text-gray-600">Buscar Insumo / Producto Simple:</label>
+                                        <input type="text" id="composite-search-input" placeholder="Escribe nombre o código del componente..." autocomplete="off" style="padding: 9px 12px; font-size: 0.9em;">
+                                        <div id="composite-search-results" class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-56 overflow-y-auto z-50"></div>
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label for="composite-qty-input" class="text-xs font-bold text-gray-600 flex items-center justify-between">
+                                            <span>Cant. a descontar:</span>
+                                            <span id="composite-selected-unit" class="text-[11px] font-extrabold text-gray-700">UN</span>
+                                        </label>
+                                        <input type="number" id="composite-qty-input" placeholder="Ej: 1 o 0.18" min="0.0001" step="0.0001" style="padding: 9px 12px; font-size: 0.9em;">
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <button type="button" id="btn-add-composite-item" class="w-full py-2.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-wide transition-colors cursor-pointer border-0">
+                                            + Agregar Componente
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Insumo seleccionado + botones rápidos para KG / L -->
+                                <div id="composite-selected-info" class="hidden mb-3 p-2.5 rounded-lg bg-gray-50 border border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div>
+                                        <span class="font-bold text-gray-700">Seleccionado:</span>
+                                        <span id="composite-selected-name" class="font-extrabold text-gray-900"></span>
+                                        <span id="composite-selected-cost" class="text-gray-500 ml-2"></span>
+                                    </div>
+                                    <div id="composite-quick-fractions" class="hidden flex flex-wrap items-center gap-1">
+                                        <span class="text-[11px] text-gray-500 mr-1">Rápido:</span>
+                                        <button type="button" class="composite-frac-btn px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-[11px]" data-val="0.100">100g/mL (0.10)</button>
+                                        <button type="button" class="composite-frac-btn px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-[11px]" data-val="0.150">150g/mL (0.15)</button>
+                                        <button type="button" class="composite-frac-btn px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-[11px]" data-val="0.200">200g/mL (0.20)</button>
+                                        <button type="button" class="composite-frac-btn px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-[11px]" data-val="0.250">250g/mL (0.25)</button>
+                                        <button type="button" class="composite-frac-btn px-2 py-0.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-[11px]" data-val="0.500">500g/mL (0.50)</button>
+                                    </div>
+                                </div>
+
+                                <!-- Tabla de componentes -->
+                                <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                                    <table class="w-full text-left border-collapse text-xs">
+                                        <thead>
+                                            <tr class="bg-gray-100 text-gray-600 uppercase text-[11px]">
+                                                <th class="p-2 border-b">Componente</th>
+                                                <th class="p-2 border-b">Código</th>
+                                                <th class="p-2 border-b text-center">Unidad</th>
+                                                <th class="p-2 border-b text-center" style="width: 120px;">Cant. Descontar</th>
+                                                <th class="p-2 border-b text-right">Costo Est.</th>
+                                                <th class="p-2 border-b text-center" style="width: 70px;">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="composite-items-tbody">
+                                            <tr><td colspan="6" class="p-3 text-center text-gray-400">Sin componentes agregados.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- Resumen de costo y disponibilidad armable -->
+                                <div class="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs">
+                                    <div class="flex flex-wrap items-center gap-4 text-gray-700">
+                                        <span>Insumos: <strong id="composite-total-count">0</strong></span>
+                                        <span>Costo Receta Est.: <strong id="composite-total-cost" class="text-emerald-700">0.00</strong></span>
+                                        <span id="composite-armable-wrap" class="hidden">Armables aprox.: <strong id="composite-armable-preview" class="text-blue-700">0</strong></span>
+                                    </div>
+                                    <button type="button" id="btn-apply-composite-cost" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer border-0">
+                                        Usar como Precio de Compra
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stock-toggle" id="stock-toggle-btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; margin: 20px 0 10px 0; width: 100%;">
                             <span style="font-weight: bold; color: #555;">Opciones de Stock</span>
                             <span id="stock-arrow" style="transition: transform 0.3s;">▼</span>
                         </div>
@@ -1094,6 +1193,8 @@ async function descargarYValidarProductos(companyId) {
                 imagen: datosParsed.imagen || pServidor.imagen || '',
                 
                 estado_sync: 1, // Sigue bajando como 1 porque viene puro de la nube
+                es_compuesto: (pServidor.es_compuesto === 1 || datosParsed.es_compuesto === 1 || datosParsed.es_compuesto === true) ? 1 : 0,
+                componentes: Array.isArray(datosParsed.componentes) ? datosParsed.componentes : [],
                 
                 datos_json: JSON.stringify(datosParsed), 
                 fecha_modificacion: pServidor.ultima_sincronizacion || (function(){let d=new Date();let c=new Date(d.getTime()+(d.getTimezoneOffset()*60000)-(4*3600000));let p=(n)=>String(n).padStart(2,'0');return c.getFullYear()+'-'+p(c.getMonth()+1)+'-'+p(c.getDate())+' '+p(c.getHours())+':'+p(c.getMinutes())+':'+p(c.getSeconds());})()
@@ -1257,6 +1358,378 @@ document.getElementById('btn-remove-img').addEventListener('click', () => {
 });
 
 let factorEmpaqueSeleccionado = 1;
+let currentCompositeItems = [];
+let selectedCompositeCandidate = null;
+let compositeSearchTimer = null;
+let tasaBcvCompositeCache = 1;
+
+const compositeSection = document.getElementById('composite-section');
+const compositeCheckbox = document.getElementById('product-is-composite');
+const compositeContainer = document.getElementById('composite-container');
+const compositeModePill = document.getElementById('composite-mode-pill');
+const compositeStockNotice = document.getElementById('composite-stock-notice');
+const compositeSearchInput = document.getElementById('composite-search-input');
+const compositeSearchResults = document.getElementById('composite-search-results');
+const compositeQtyInput = document.getElementById('composite-qty-input');
+const compositeSelectedUnit = document.getElementById('composite-selected-unit');
+const compositeSelectedInfo = document.getElementById('composite-selected-info');
+const compositeSelectedName = document.getElementById('composite-selected-name');
+const compositeSelectedCost = document.getElementById('composite-selected-cost');
+const compositeQuickFractions = document.getElementById('composite-quick-fractions');
+const btnAddCompositeItem = document.getElementById('btn-add-composite-item');
+const compositeItemsTbody = document.getElementById('composite-items-tbody');
+const compositeTotalCount = document.getElementById('composite-total-count');
+const compositeTotalCost = document.getElementById('composite-total-cost');
+const compositeArmableWrap = document.getElementById('composite-armable-wrap');
+const compositeArmablePreview = document.getElementById('composite-armable-preview');
+const btnApplyCompositeCost = document.getElementById('btn-apply-composite-cost');
+
+function toggleCompositeModeUI(isComposite) {
+    if (compositeCheckbox) compositeCheckbox.checked = Boolean(isComposite);
+    if (compositeSection) {
+        compositeSection.className = isComposite
+            ? 'mt-4 p-4 rounded-xl border border-gray-200 bg-white shadow-sm text-left'
+            : 'mt-4 text-left';
+    }
+    if (compositeContainer) compositeContainer.style.display = isComposite ? 'block' : 'none';
+    if (compositeModePill) compositeModePill.classList.toggle('hidden', !isComposite);
+    if (compositeStockNotice) compositeStockNotice.classList.toggle('hidden', !isComposite);
+
+    if (stockToggleBtn) stockToggleBtn.style.display = isComposite ? 'none' : 'flex';
+    if (stockContainer && isComposite) {
+        stockContainer.style.display = 'none';
+        if (stockArrow) stockArrow.style.transform = 'rotate(0deg)';
+    }
+    if (isComposite) {
+        if (stockQuantityUnitsInput) stockQuantityUnitsInput.value = '';
+        if (stockTotalAddInput) stockTotalAddInput.value = '0';
+        actualizarTasaComposite();
+        renderCompositeItems();
+    }
+}
+
+async function actualizarTasaComposite() {
+    try {
+        const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+        if (api && typeof api.obtenerTasaBCV === 'function') {
+            const t = await api.obtenerTasaBCV();
+            const val = parseFloat(t && typeof t === 'object' ? (t.valor || t.tasa || 1) : t);
+            if (!isNaN(val) && val > 0) tasaBcvCompositeCache = val;
+        }
+    } catch (_) {}
+}
+
+function convertirCostoAMonedaProducto(costo, monedaComp, monedaProd) {
+    const c = parseFloat(costo) || 0;
+    const mComp = String(monedaComp || 'USD').toUpperCase();
+    const mProd = String(monedaProd || 'USD').toUpperCase();
+    if (mComp === mProd || c <= 0) return c;
+    const tasa = tasaBcvCompositeCache > 0 ? tasaBcvCompositeCache : 1;
+    if (mComp === 'USD' && mProd === 'BS') return c * tasa;
+    if (mComp === 'BS' && mProd === 'USD') return c / tasa;
+    return c;
+}
+
+function calcularCostoTotalReceta() {
+    const monedaProd = productCurrencySelect ? productCurrencySelect.value : 'USD';
+    return currentCompositeItems.reduce((acc, item) => {
+        const costoConv = convertirCostoAMonedaProducto(item.costo_unitario || 0, item.moneda || 'USD', monedaProd);
+        return acc + (costoConv * (parseFloat(item.cantidad) || 0));
+    }, 0);
+}
+
+async function actualizarPreviewArmablesCompuesto() {
+    if (!compositeArmableWrap || !compositeArmablePreview) return;
+    if (!compositeCheckbox || !compositeCheckbox.checked || currentCompositeItems.length === 0) {
+        compositeArmableWrap.classList.add('hidden');
+        return;
+    }
+    try {
+        const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+        const compId = companyId || window.currentCompanyId;
+        const branchId = (stockBranchSelect && stockBranchSelect.value) ? stockBranchSelect.value : (window.currentBranchId || null);
+        if (!api || typeof api.obtenerInventarioSucursal !== 'function' || !compId) {
+            compositeArmableWrap.classList.add('hidden');
+            return;
+        }
+        const inv = await api.obtenerInventarioSucursal({ companyId: compId, sucursalId: branchId });
+        const stockMap = new Map();
+        if (Array.isArray(inv)) {
+            inv.forEach(r => {
+                if (r && r.producto_id) {
+                    stockMap.set(String(r.producto_id), parseFloat(r.cantidad_real ?? r.stock ?? 0) || 0);
+                }
+            });
+        }
+        let minArm = Infinity;
+        for (const c of currentCompositeItems) {
+            const req = parseFloat(c.cantidad) || 0;
+            if (req <= 0) continue;
+            const disp = Math.max(0, stockMap.get(String(c.producto_id)) || 0);
+            const arm = Math.floor((disp + 1e-9) / req);
+            if (arm < minArm) minArm = arm;
+        }
+        compositeArmablePreview.textContent = Number.isFinite(minArm) ? String(Math.max(0, minArm)) : '0';
+        compositeArmableWrap.classList.remove('hidden');
+    } catch (_) {
+        compositeArmableWrap.classList.add('hidden');
+    }
+}
+
+function renderCompositeItems() {
+    if (!compositeItemsTbody) return;
+    const monedaProd = productCurrencySelect ? productCurrencySelect.value : 'USD';
+
+    if (!currentCompositeItems || currentCompositeItems.length === 0) {
+        compositeItemsTbody.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-gray-400">Sin componentes agregados.</td></tr>';
+    } else {
+        compositeItemsTbody.innerHTML = currentCompositeItems.map((c, idx) => {
+            const costoConv = convertirCostoAMonedaProducto(c.costo_unitario || 0, c.moneda || 'USD', monedaProd);
+            const subtotalCosto = costoConv * (parseFloat(c.cantidad) || 0);
+            return `
+                <tr class="border-b border-gray-100 hover:bg-gray-50">
+                    <td class="p-2 font-bold text-gray-800">${(c.nombre || '').toUpperCase()}</td>
+                    <td class="p-2 text-gray-500 font-mono">${c.codigo || '---'}</td>
+                    <td class="p-2 text-center font-bold text-gray-600">${c.unidad || 'UN'}</td>
+                    <td class="p-2 text-center">
+                        <input type="number" min="0.0001" step="0.0001" value="${c.cantidad}" data-idx="${idx}"
+                            class="composite-row-qty w-24 text-center border border-gray-300 rounded px-1.5 py-1 font-bold text-gray-800">
+                    </td>
+                    <td class="p-2 text-right font-semibold text-gray-700">${subtotalCosto.toFixed(2)} ${monedaProd}</td>
+                    <td class="p-2 text-center">
+                        <button type="button" data-idx="${idx}" class="composite-row-del px-2 py-1 rounded bg-red-100 hover:bg-red-200 text-red-700 font-bold text-[11px] border-0 cursor-pointer">Quitar</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        compositeItemsTbody.querySelectorAll('.composite-row-qty').forEach(inp => {
+            inp.addEventListener('change', (e) => {
+                const i = parseInt(e.target.dataset.idx, 10);
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0 && currentCompositeItems[i]) {
+                    currentCompositeItems[i].cantidad = Number(val.toFixed(4));
+                }
+                renderCompositeItems();
+            });
+        });
+
+        compositeItemsTbody.querySelectorAll('.composite-row-del').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const i = parseInt(e.target.dataset.idx, 10);
+                currentCompositeItems.splice(i, 1);
+                renderCompositeItems();
+            });
+        });
+    }
+
+    if (compositeTotalCount) compositeTotalCount.textContent = String(currentCompositeItems.length);
+    if (compositeTotalCost) compositeTotalCost.textContent = `${calcularCostoTotalReceta().toFixed(2)} ${monedaProd}`;
+    actualizarPreviewArmablesCompuesto();
+}
+
+function seleccionarCandidatoCompuesto(rawProd) {
+    if (!rawProd) return;
+    let d = {};
+    try {
+        d = typeof rawProd.datos_json === 'string' ? JSON.parse(rawProd.datos_json) : (rawProd.datos_json || {});
+    } catch (_) {}
+
+    const id = rawProd.id || rawProd.producto_ID;
+    const nombre = d.nombre || rawProd.nombre || '';
+    const codigo = d.codigo || rawProd.codigo || '';
+    const unidad = (d.unit || d.unidad || rawProd.unit || 'UN').toUpperCase();
+    const moneda = (d.currency || d.moneda || rawProd.currency || 'USD').toUpperCase();
+    const costo = parseFloat((d.precios && d.precios.p1 && d.precios.p1.compra) ?? rawProd.precio_compra ?? d.precio_compra ?? d.costo ?? 0) || 0;
+
+    selectedCompositeCandidate = {
+        producto_id: String(id),
+        nombre,
+        codigo,
+        unidad,
+        moneda,
+        costo_unitario: costo
+    };
+
+    if (compositeSearchInput) compositeSearchInput.value = nombre;
+    if (compositeSearchResults) compositeSearchResults.classList.add('hidden');
+    if (compositeSelectedUnit) compositeSelectedUnit.textContent = unidad;
+    if (compositeSelectedName) compositeSelectedName.textContent = `${nombre} (${unidad})`;
+    if (compositeSelectedCost) compositeSelectedCost.textContent = `Costo: ${costo.toFixed(2)} ${moneda}`;
+    if (compositeSelectedInfo) compositeSelectedInfo.classList.remove('hidden');
+
+    if (compositeQuickFractions) {
+        const mostrarFracciones = (unidad === 'KG' || unidad === 'L');
+        compositeQuickFractions.classList.toggle('hidden', !mostrarFracciones);
+    }
+
+    if (compositeQtyInput) {
+        if (!compositeQtyInput.value || parseFloat(compositeQtyInput.value) <= 0) {
+            compositeQtyInput.value = '1';
+        }
+        compositeQtyInput.focus();
+        compositeQtyInput.select();
+    }
+}
+
+function agregarComponenteSeleccionado() {
+    if (!selectedCompositeCandidate) {
+        showCustomAlert("Selecciona primero un producto simple del buscador.", "error");
+        return;
+    }
+    const cant = parseFloat(compositeQtyInput ? compositeQtyInput.value : 0);
+    if (isNaN(cant) || cant <= 0) {
+        showCustomAlert("Ingresa una cantidad válida mayor a 0.", "error");
+        return;
+    }
+    if (editingProductId && selectedCompositeCandidate.producto_id === String(editingProductId)) {
+        showCustomAlert("Un producto compuesto no puede incluirse a sí mismo.", "error");
+        return;
+    }
+
+    const existente = currentCompositeItems.find(c => c.producto_id === selectedCompositeCandidate.producto_id);
+    if (existente) {
+        existente.cantidad = Number((existente.cantidad + cant).toFixed(4));
+    } else {
+        currentCompositeItems.push({
+            ...selectedCompositeCandidate,
+            cantidad: Number(cant.toFixed(4))
+        });
+    }
+
+    selectedCompositeCandidate = null;
+    if (compositeSearchInput) compositeSearchInput.value = '';
+    if (compositeQtyInput) compositeQtyInput.value = '';
+    if (compositeSelectedInfo) compositeSelectedInfo.classList.add('hidden');
+    if (compositeQuickFractions) compositeQuickFractions.classList.add('hidden');
+    if (compositeSelectedUnit) compositeSelectedUnit.textContent = 'UN';
+    renderCompositeItems();
+}
+
+if (compositeCheckbox) {
+    compositeCheckbox.addEventListener('change', (e) => {
+        toggleCompositeModeUI(e.target.checked);
+    });
+}
+
+if (productCurrencySelect) {
+    productCurrencySelect.addEventListener('change', () => {
+        if (compositeCheckbox && compositeCheckbox.checked) renderCompositeItems();
+    });
+}
+
+if (btnAddCompositeItem) {
+    btnAddCompositeItem.addEventListener('click', agregarComponenteSeleccionado);
+}
+
+if (compositeQtyInput) {
+    compositeQtyInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            agregarComponenteSeleccionado();
+        }
+    });
+}
+
+document.querySelectorAll('.composite-frac-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (compositeQtyInput) {
+            compositeQtyInput.value = btn.dataset.val;
+            compositeQtyInput.focus();
+        }
+    });
+});
+
+if (btnApplyCompositeCost) {
+    btnApplyCompositeCost.addEventListener('click', () => {
+        if (currentCompositeItems.length === 0) {
+            showCustomAlert("Agrega al menos un componente para calcular el costo.", "error");
+            return;
+        }
+        const totalEst = calcularCostoTotalReceta();
+        if (productBuyPriceInput) {
+            productBuyPriceInput.value = totalEst.toFixed(2);
+            calcularPrecios();
+            showCustomAlert("Costo estimado aplicado al Precio de Compra.");
+        }
+    });
+}
+
+if (compositeSearchInput && compositeSearchResults) {
+    compositeSearchInput.addEventListener('input', (e) => {
+        const q = (e.target.value || '').trim();
+        selectedCompositeCandidate = null;
+        clearTimeout(compositeSearchTimer);
+
+        if (q.length < 1) {
+            compositeSearchResults.innerHTML = '';
+            compositeSearchResults.classList.add('hidden');
+            return;
+        }
+
+        compositeSearchTimer = setTimeout(async () => {
+            let encontrados = [];
+            try {
+                const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+                const empId = companyId || window.currentCompanyId;
+                if (api && typeof api.buscarProductosLocal === 'function') {
+                    encontrados = await api.buscarProductosLocal(q, empId);
+                }
+            } catch (_) {}
+
+            if (!Array.isArray(encontrados) || encontrados.length === 0) {
+                const ql = q.toLowerCase();
+                encontrados = (allProducts || [])
+                    .filter(it => it && it.product && ((it.product.nombre || '').toLowerCase().includes(ql) || (it.product.codigo || '').toLowerCase().includes(ql)))
+                    .map(it => ({ id: it.docId, ...it.product }));
+            }
+
+            const filtrados = (encontrados || []).filter(p => {
+                const pid = String(p.id || p.producto_ID || '');
+                if (!pid) return false;
+                if (editingProductId && pid === String(editingProductId)) return false;
+                if (Number(p.status ?? 1) === 0 || Number(p.status ?? 1) === -1) return false;
+                let d = {};
+                try { d = typeof p.datos_json === 'string' ? JSON.parse(p.datos_json) : (p.datos_json || {}); } catch (_) {}
+                const esComp = p.es_compuesto === 1 || p.es_compuesto === true || d.es_compuesto === 1 || d.es_compuesto === true;
+                return !esComp;
+            }).slice(0, 15);
+
+            if (filtrados.length === 0) {
+                compositeSearchResults.innerHTML = '<div class="p-2.5 text-xs text-gray-400 italic">No se encontraron productos simples coincidentes.</div>';
+                compositeSearchResults.classList.remove('hidden');
+                return;
+            }
+
+            compositeSearchResults.innerHTML = '';
+            filtrados.forEach(p => {
+                let d = {};
+                try { d = typeof p.datos_json === 'string' ? JSON.parse(p.datos_json) : (p.datos_json || {}); } catch (_) {}
+                const unit = (d.unit || d.unidad || p.unit || 'UN').toUpperCase();
+                const moneda = (d.currency || d.moneda || p.currency || 'USD').toUpperCase();
+                const costo = parseFloat((d.precios && d.precios.p1 && d.precios.p1.compra) ?? p.precio_compra ?? d.precio_compra ?? 0) || 0;
+                const row = document.createElement('div');
+                row.className = 'p-2.5 hover:bg-gray-100 cursor-pointer border-b border-gray-100 flex justify-between items-center text-xs';
+                row.innerHTML = `
+                    <div>
+                        <div class="font-bold text-gray-800">${(p.nombre || '').toUpperCase()}</div>
+                        <div class="text-[11px] text-gray-500">Cód: ${p.codigo || 'S/C'} | Unidad: ${unit}</div>
+                    </div>
+                    <span class="font-bold text-emerald-700">${costo.toFixed(2)} ${moneda}</span>
+                `;
+                row.onclick = () => seleccionarCandidatoCompuesto(p);
+                compositeSearchResults.appendChild(row);
+            });
+            compositeSearchResults.classList.remove('hidden');
+        }, 200);
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!compositeSearchInput.contains(e.target) && !compositeSearchResults.contains(e.target)) {
+            compositeSearchResults.classList.add('hidden');
+        }
+    });
+}
 
 // 🔥 Ejecutar inmediatamente (DOMContentLoaded no dispara en páginas cargadas dinámicamente)
 (async function() {
@@ -1451,6 +1924,9 @@ if (stockBranchSelect) {
             stockCurrentInput.value = "0";
             recalcularStock();
         }
+        if (compositeCheckbox && compositeCheckbox.checked) {
+            actualizarPreviewArmablesCompuesto();
+        }
     });
 }
 
@@ -1568,6 +2044,23 @@ window.enableEditing = async function(docId) {
     
     // ✅ FIX #2: Recuperar imagen del mapa dedicado (no del objeto en allProducts)
     updateImageUI((window.productImageMap && window.productImageMap[docId]) || null);
+
+    // 7. Cargar configuración de Producto Compuesto
+    const esCompuestoEdit = Boolean(
+        (productData.es_compuesto === 1 || productData.es_compuesto === true) &&
+        Array.isArray(productData.componentes) &&
+        productData.componentes.length > 0
+    );
+    currentCompositeItems = esCompuestoEdit
+        ? JSON.parse(JSON.stringify(productData.componentes))
+        : [];
+    selectedCompositeCandidate = null;
+    if (compositeSearchInput) compositeSearchInput.value = '';
+    if (compositeQtyInput) compositeQtyInput.value = '';
+    if (compositeSelectedInfo) compositeSelectedInfo.classList.add('hidden');
+    if (compositeQuickFractions) compositeQuickFractions.classList.add('hidden');
+    toggleCompositeModeUI(esCompuestoEdit);
+
     toggleFormButtons(true); 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -1685,12 +2178,21 @@ function clearForm() {
     if (typeof updateImageUI === 'function') {
         updateImageUI(null);
     }
+
+    currentCompositeItems = [];
+    selectedCompositeCandidate = null;
+    if (compositeSearchInput) compositeSearchInput.value = '';
+    if (compositeQtyInput) compositeQtyInput.value = '';
+    if (compositeSelectedInfo) compositeSelectedInfo.classList.add('hidden');
+    if (compositeQuickFractions) compositeQuickFractions.classList.add('hidden');
+    if (compositeSelectedUnit) compositeSelectedUnit.textContent = 'UN';
+    toggleCompositeModeUI(false);
     
     editingProductId = null; 
 }
 
 
-window.deleteProduct = function(productId, productName, currentStatus) {
+window.deleteProduct = async function(productId, productName, currentStatus) {
     // REGLA: Si el status es 0, la acción es habilitar (1). Si es 1, es inhabilitar (0).
     const isEnabling = currentStatus === 0;
     const newStatus = isEnabling ? 1 : 0;
@@ -1700,6 +2202,24 @@ window.deleteProduct = function(productId, productName, currentStatus) {
     const modalTitle = document.getElementById('modal-title');
     const modalBtnConfirm = document.getElementById('modal-confirm-delete-btn');
     const modalMsg = document.getElementById('modal-product-message');
+
+    let avisoCompuesto = '';
+    if (!isEnabling) {
+        try {
+            const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+            if (api && typeof api.verificarUsoComponenteCompuesto === 'function') {
+                const padres = await api.verificarUsoComponenteCompuesto({
+                    productoId: productId,
+                    companyId: companyId || window.currentCompanyId
+                });
+                if (Array.isArray(padres) && padres.length > 0) {
+                    const nombres = padres.map(p => p.nombre).slice(0, 4).join(', ');
+                    const extra = padres.length > 4 ? ` y ${padres.length - 4} más` : '';
+                    avisoCompuesto = `<br><br><span style="display:inline-block; padding:8px; border-radius:8px; background:#fef3c7; color:#92400e; font-size:0.85em;">⚠️ Este producto es componente de: <strong>${nombres}${extra}</strong>.</span>`;
+                }
+            }
+        } catch (_) {}
+    }
 
     if (isEnabling) {
         // --- CONFIGURACIÓN PARA HABILITAR (VERDE) ---
@@ -1716,7 +2236,7 @@ window.deleteProduct = function(productId, productName, currentStatus) {
         modalTitle.textContent = "¡Inhabilitar Producto!";
         modalBtnConfirm.style.backgroundColor = "#ef4444";
         modalBtnConfirm.textContent = "Sí, Inhabilitar"; // <--- Texto dinámico corregido
-        modalMsg.innerHTML = `¿Está seguro que desea <strong>INHABILITAR</strong> el producto <br> "<strong>${productName}</strong>"?`;
+        modalMsg.innerHTML = `¿Está seguro que desea <strong>INHABILITAR</strong> el producto <br> "<strong>${productName}</strong>"?${avisoCompuesto}`;
     }
 
     // Guardamos la función con los datos correctos para cuando se presione "Aceptar"
@@ -1741,9 +2261,24 @@ document.getElementById('modal-cancel-delete-btn').onclick = function() {
     actionPending = null;
 };
 
-window.eliminarPermanente = function(docId, productName) {
+window.eliminarPermanente = async function(docId, productName) {
     productToDestroy = { docId, name: productName };
-    document.getElementById('permanent-modal-message').innerHTML = `¿Está seguro que desea ELIMINAR el producto <br> "<strong>${productName}</strong>"?<br><br><span style="font-size: 0.85em; color: #ef4444;">El producto desaparecerá inmediatamente y será destruido por completo de la base de datos en 30 días.</span>`;
+    let avisoCompuesto = '';
+    try {
+        const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+        if (api && typeof api.verificarUsoComponenteCompuesto === 'function') {
+            const padres = await api.verificarUsoComponenteCompuesto({
+                productoId: docId,
+                companyId: companyId || window.currentCompanyId
+            });
+            if (Array.isArray(padres) && padres.length > 0) {
+                const nombres = padres.map(p => p.nombre).slice(0, 4).join(', ');
+                const extra = padres.length > 4 ? ` y ${padres.length - 4} más` : '';
+                avisoCompuesto = `<br><br><span style="display:inline-block; padding:8px; border-radius:8px; background:#fef3c7; color:#92400e; font-size:0.85em;">⚠️ Atención: este insumo forma parte de: <strong>${nombres}${extra}</strong>.</span>`;
+            }
+        }
+    } catch (_) {}
+    document.getElementById('permanent-modal-message').innerHTML = `¿Está seguro que desea ELIMINAR el producto <br> "<strong>${productName}</strong>"?<br><br><span style="font-size: 0.85em; color: #ef4444;">El producto desaparecerá inmediatamente y será destruido por completo de la base de datos en 30 días.</span>${avisoCompuesto}`;
     document.getElementById('permanent-delete-modal').style.display = 'block';
 };
 
@@ -2008,6 +2543,12 @@ function getValidatedProductData() {
         return null;
     }
 
+    const esCompuesto = compositeCheckbox ? Boolean(compositeCheckbox.checked) : false;
+    if (esCompuesto && (!Array.isArray(currentCompositeItems) || currentCompositeItems.length === 0)) {
+        showCustomAlert("Un producto compuesto debe tener al menos un componente agregado.", "error");
+        return null;
+    }
+
     // 3. Empaquetamos y enviamos
     return {
         nombre: nombreFinal,
@@ -2017,6 +2558,8 @@ function getValidatedProductData() {
         currency: moneda,
         tipo_alicuota: alicuota,
         unit: unidad,
+        es_compuesto: esCompuesto ? 1 : 0,
+        componentes: esCompuesto ? currentCompositeItems.map(c => ({ ...c })) : [],
         
         // 🔥 ESTE ERA EL ESLABÓN PERDIDO: Enviamos el objeto con los 3 niveles
         precios: preciosData, 
@@ -2166,12 +2709,16 @@ function renderProducts(products) {
 
         const btnDeleteColor = product.status === 1 ? '#64748b' : '#10b981';
         const btnDeleteText = product.status === 1 ? 'Deshabilitar' : 'Habilitar';
+        const esCompuestoRow = (product.es_compuesto === 1 || product.es_compuesto === true) && Array.isArray(product.componentes) && product.componentes.length > 0;
+        const badgeCompuesto = esCompuestoRow
+            ? `<span style="display:inline-block; margin-left:6px; padding:2px 6px; border-radius:6px; font-size:10px; font-weight:800; background:#ede9fe; color:#6d28d9; vertical-align:middle;" title="Producto compuesto (${product.componentes.length} componente(s))">COMPUESTO (${product.componentes.length})</span>`
+            : '';
 
         // ✅ FIX #4: El onclick solo pasa el docId (string liviano).
         // Antes se serializaba el objeto completo con JSON.stringify (incluía imagen Base64 enorme).
         htmlBuffer += `
             <tr>
-                <td style="font-weight: bold; color: #2c3e50;">${displayNombre}</td>
+                <td style="font-weight: bold; color: #2c3e50;">${displayNombre}${badgeCompuesto}</td>
                 <td title="${product.categoria}">${categoryName}</td>
                 <td style="text-align: center;">${product.unit || 'UN'}</td>
                 <td style="font-weight: bold; color: #2c3e50;">
@@ -2379,7 +2926,9 @@ async function cargarProductosDesdeLocal() {
                         // imagen YA NO está aquí — está en window.productImageMap[docId]
                         currency: d.currency || p.currency || 'USD',
                         unit: d.unit || p.unit || 'UN',
-                        tipo_alicuota: d.tipo_alicuota || p.tipo_alicuota || '16'
+                        tipo_alicuota: d.tipo_alicuota || p.tipo_alicuota || '16',
+                        es_compuesto: (p.es_compuesto === 1 || d.es_compuesto === 1 || d.es_compuesto === true) ? 1 : 0,
+                        componentes: Array.isArray(d.componentes) ? d.componentes : []
                     }
                 };
             }).filter(item => item !== null);

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NEXUS POS GOBAL - Sistema de Facturación</title>
+    <title>NEXUS POS</title>
     <link rel="icon" type="image/png" href="logo_nexus.png">
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
     <link href="../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
@@ -561,7 +561,7 @@
             // 2. Validación de la sesión en SQLite
             const sesion = await window.nexusAPI.obtenerSesionLocal();
             
-            if (sesion) {
+            if (sesion && String(sesion.role || '').toLowerCase() === 'admin') {
                 window.currentCompanyId = sesion.companyId;
                 const planLocal = await window.nexusAPI.obtenerPlanLocal(sesion.companyId);
                 
@@ -618,7 +618,13 @@
                 }
 
             } else {
-                window.location.href = 'index.html'; 
+                console.warn("🚫 Sesión inválida o rol incorrecto para panel administrador. Volviendo al login.");
+                localStorage.setItem('explicit_logout', 'true');
+                if (window.nexusAPI && typeof window.nexusAPI.cerrarYVolverAlLogin === 'function') {
+                    window.nexusAPI.cerrarYVolverAlLogin();
+                } else {
+                    window.location.href = 'index.html';
+                }
             }
 
         } catch (err) {
@@ -768,6 +774,7 @@
                             if (sc) { sc.textContent = nEmpresa; sc.setAttribute('title', nEmpresa); }
                             const cd = document.getElementById('company-name-display');
                             if (cd) cd.textContent = nEmpresa;
+                            actualizarTituloVentanaAdmin(nEmpresa);
                         }
                     }
                 }
@@ -1185,7 +1192,9 @@
             .then(html => {
                 // 1. Inyectamos el HTML
                 html = html.replace(/<link[^>]*href=[\"'][^\"']*node_modules[^\"']*[\"'][^>]*>/gi, '');
+                html = html.replace(/<title>[\s\S]*?<\/title>/gi, '');
                 mainContent.innerHTML = html;
+                actualizarTituloVentanaAdmin(window.__tituloEmpresaAdmin);
                 
                 // 2. Reiniciamos el scroll arriba para la nueva vista
                 mainContent.scrollTop = 0;
@@ -2344,6 +2353,14 @@ async function hidratarDesdeVPS(companyId) {
     window.dispatchEvent(new CustomEvent('datos-hidratados-vps', { detail: resumen }));
 }
 
+    function actualizarTituloVentanaAdmin(nombreEmpresa) {
+        const limpio = String(nombreEmpresa || '').trim();
+        if (limpio) {
+            window.__tituloEmpresaAdmin = limpio;
+        }
+        document.title = window.__tituloEmpresaAdmin || 'NEXUS POS';
+    }
+
     async function cargarPanelOffline(sesion) {
         userCompanyId = sesion.companyId;
         
@@ -2373,6 +2390,7 @@ async function hidratarDesdeVPS(companyId) {
             sidebarCompany.textContent = companyName;
             sidebarCompany.setAttribute('title', companyName);
         }
+        actualizarTituloVentanaAdmin(companyName);
     }
 
 

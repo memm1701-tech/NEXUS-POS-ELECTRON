@@ -42,14 +42,15 @@ function sanitizeImageUrl(url) {
     return '';
 }
 
-function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
+function generarHTMLFactura(datos = {}, formatoPapel = 'A4') {
     const logoDataUrl = sanitizeImageUrl(datos.logoBase64 || getBase64Logo());
-     // Dimensiones y configuraciones calibradas al 100% por formato
+    // Dimensiones y configuraciones calibradas al 100% por formato
     const configFormatos = {
         'MEDIA_CARTA': {
             pageWidth: '216mm',
             pageHeight: '140mm',
-            padding: '5mm 7mm',
+            printMinHeight: '139.5mm',
+            padding: '4mm 5mm 6mm 5mm',
             orientation: 'landscape',
             fontSizeBase: '10px',
             logoMaxHeight: '48px',
@@ -65,35 +66,60 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             totalsBoxWidth: '220px',
             totalsFontSize: '10px',
             totalsMainAmountSize: '13.5px',
-            cornerAccentSize: '55px',
-            cornerOverlaySize: '32px'
+            cornerAccentSize: '48px',
+            cornerOverlaySize: '28px'
+        },
+        'A4': {
+            pageWidth: '210mm',
+            pageHeight: '297mm',
+            printMinHeight: '296.5mm',
+            padding: '5mm 6mm 8mm 6mm',
+            orientation: 'portrait',
+            fontSizeBase: '12.5px',
+            logoMaxHeight: '72px',
+            logoMaxWidth: '220px',
+            docTitleSize: '21px',
+            empresaTitleSize: '14.5px',
+            empresaDetalleSize: '10.5px',
+            clientBoxPadding: '9px 14px',
+            clientFontSize: '11px',
+            tableHeaderPadding: '8px 12px',
+            tableRowPadding: '8px 12px',
+            tableFontSize: '11.5px',
+            totalsBoxWidth: '290px',
+            totalsFontSize: '12px',
+            totalsMainAmountSize: '18px',
+            cornerAccentSize: '68px',
+            cornerOverlaySize: '40px'
         },
         'CARTA': {
             pageWidth: '216mm',
             pageHeight: '279mm',
-            padding: '8mm 10mm',
+            printMinHeight: '278.5mm',
+            padding: '5mm 6mm 8mm 6mm',
             orientation: 'portrait',
-            fontSizeBase: '11.5px',
+            fontSizeBase: '12px',
             logoMaxHeight: '68px',
             logoMaxWidth: '220px',
-            docTitleSize: '19px',
-            empresaTitleSize: '13px',
-            empresaDetalleSize: '9.5px',
-            clientBoxPadding: '7px 12px',
-            clientFontSize: '10.5px',
-            tableHeaderPadding: '6px 10px',
-            tableRowPadding: '6px 10px',
-            tableFontSize: '10.5px',
-            totalsBoxWidth: '260px',
-            totalsFontSize: '11px',
-            totalsMainAmountSize: '16px',
-            cornerAccentSize: '85px',
-            cornerOverlaySize: '50px'
+            docTitleSize: '20px',
+            empresaTitleSize: '14px',
+            empresaDetalleSize: '10px',
+            clientBoxPadding: '8px 13px',
+            clientFontSize: '11px',
+            tableHeaderPadding: '7px 11px',
+            tableRowPadding: '7px 11px',
+            tableFontSize: '11px',
+            totalsBoxWidth: '280px',
+            totalsFontSize: '11.5px',
+            totalsMainAmountSize: '17px',
+            cornerAccentSize: '68px',
+            cornerOverlaySize: '40px'
         },
         'OFICIO': {
             pageWidth: '216mm',
             pageHeight: '356mm',
-            padding: '10mm 12mm',
+            printMinHeight: '355.5mm',
+            padding: '6mm 7mm 9mm 7mm',
             orientation: 'portrait',
             fontSizeBase: '12px',
             logoMaxHeight: '75px',
@@ -109,12 +135,13 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             totalsBoxWidth: '280px',
             totalsFontSize: '11.5px',
             totalsMainAmountSize: '17px',
-            cornerAccentSize: '95px',
-            cornerOverlaySize: '55px'
+            cornerAccentSize: '76px',
+            cornerOverlaySize: '44px'
         }
     };
 
-    const cfg = configFormatos[formatoPapel] || configFormatos['MEDIA_CARTA'];
+    const formatoKey = String(formatoPapel || 'A4').trim().toUpperCase();
+    const cfg = configFormatos[formatoKey] || configFormatos['A4'];
 
     // Mapeo de tipo de documento y subtítulo
     const rawTipoDoc = (datos.factura?.tipoDocumento || datos.tipoDocumento || "NOTA DE ENTREGA").toUpperCase();
@@ -231,6 +258,8 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
         html {
             width: 100%;
             height: 100%;
+            margin: 0;
+            padding: 0;
             background-color: #f1f5f9;
         }
         body {
@@ -241,7 +270,7 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             width: 100%;
             max-width: ${cfg.pageWidth};
             min-height: ${cfg.pageHeight};
-            height: 100%;
+            height: auto;
             margin: 0 auto;
             padding: ${cfg.padding};
             position: relative;
@@ -249,15 +278,20 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
         @media screen {
             html {
                 overflow-y: auto;
-                padding: 10px 0;
+                padding: 12px 0;
                 display: flex;
                 justify-content: center;
+                align-items: flex-start;
             }
             body {
+                width: ${cfg.pageWidth};
+                min-height: ${cfg.pageHeight};
                 overflow: visible;
                 box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
                 margin: 0 auto;
@@ -265,16 +299,25 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             }
         }
         @media print {
-            html, body {
+            html {
+                width: ${cfg.pageWidth} !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background-color: #ffffff !important;
+            }
+            body {
                 width: 100% !important;
-                height: 100% !important;
-                min-height: 100% !important;
                 max-width: 100% !important;
+                min-height: ${cfg.printMinHeight} !important;
+                height: auto !important;
                 margin: 0 !important;
                 padding: ${cfg.padding} !important;
-                overflow: hidden !important;
+                overflow: visible !important;
                 box-shadow: none !important;
                 background-color: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
         }
 
@@ -391,7 +434,7 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             width: fit-content;
         }
         .meta-num-row {
-            font-size: 13px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '12px' : '14px'};
             font-weight: 800;
             color: #1e293b;
         }
@@ -401,7 +444,7 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             font-weight: 900;
         }
         .meta-date {
-            font-size: 9.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '9px' : '10px'};
             color: #475569;
             font-weight: 600;
         }
@@ -439,9 +482,9 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
         .client-label {
             font-weight: 700;
             color: #64748b;
-            min-width: 60px;
+            min-width: 68px;
             text-transform: uppercase;
-            font-size: 8.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '8px' : '9px'};
         }
         .client-value {
             color: #0f172a;
@@ -463,14 +506,21 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             overflow: hidden;
             font-size: ${cfg.tableFontSize};
         }
+        thead {
+            display: table-header-group;
+        }
         thead th {
             background-color: #0f172a;
             color: #ffffff;
-            font-size: 9px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '8.5px' : '10px'};
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: ${cfg.tableHeaderPadding};
+        }
+        tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
 
         /* PIE DE FACTURA: FORMAS DE PAGO Y TOTALES (100% ANCHO) */
@@ -483,6 +533,8 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             position: relative;
             z-index: 10;
             margin-top: auto;
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
 
         /* Caja de Forma de Pago / Validez */
@@ -491,12 +543,12 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             border: 1px solid #cbd5e1;
             background-color: #ffffff;
             border-radius: 4px;
-            padding: 6px 12px;
+            padding: ${formatoKey === 'MEDIA_CARTA' ? '6px 10px' : '8px 14px'};
             box-shadow: 0 1px 2px rgba(0,0,0,0.02);
-            font-size: 9.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '9.5px' : '10.5px'};
         }
         .payment-box-title {
-            font-size: 8.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '8.5px' : '9px'};
             font-weight: 800;
             color: #64748b;
             text-transform: uppercase;
@@ -506,12 +558,12 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             margin-bottom: 4px;
         }
         .payment-box-content {
-            font-size: 10.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '10px' : '11.5px'};
             color: #0f172a;
             font-weight: 700;
         }
         .payment-box-details {
-            font-size: 8.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '8.5px' : '9.5px'};
             color: #64748b;
             margin-top: 2px;
         }
@@ -554,10 +606,10 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'MEDIA_CARTA') {
             font-weight: 900;
         }
         .totals-bs-amount {
-            font-size: 8.5px;
+            font-size: ${formatoKey === 'MEDIA_CARTA' ? '8.5px' : '9.5px'};
             color: #64748b;
             text-align: right;
-            padding: 3px 10px;
+            padding: 4px 10px;
             background-color: #ffffff;
             border-top: 1px dashed #e2e8f0;
             font-family: 'Consolas', monospace;

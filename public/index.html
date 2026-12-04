@@ -939,11 +939,13 @@
                             if (user) {
                                 localStorage.setItem('explicit_logout', 'false');
                                 showMessage("Modo sin conexión: Sesión local iniciada.", "success");
-                                window.nexusAPI.abrirVentanaPrincipal(user.role === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
+                                window.nexusAPI.abrirVentanaPrincipal(String(user.role || '').toLowerCase() === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
                             } else {
+                                esLoginManual = false;
                                 showMessage("Sin conexión a los servidores y no se encontró una sesión guardada previamente en este equipo.", "error");
                             }
                         } catch (localErr) {
+                            esLoginManual = false;
                             showMessage("Sin conexión a los servidores y ocurrió un error al consultar la base de datos local.", "error");
                         }
                     } else {
@@ -977,6 +979,7 @@
         if (cashierLoginForm) {
             cashierLoginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                esLoginManual = true;
                 const email = cashierLoginForm['cashier-email'].value.trim();
                 const password = cashierLoginForm['cashier-password'].value.trim();
                 
@@ -998,16 +1001,20 @@
                         // VERIFICAR VENCIMIENTO PLAN PARA CAJERA
                         const idToken = await userCred.user.getIdTokenResult();
                         const companyId = idToken.claims.companyId;
+                        const branchId = idToken.claims.branchId || null;
+                        let companyDataString = null;
                         if (companyId && db) {
                             const companyDoc = await getDoc(doc(db, 'companies', companyId));
                             if (companyDoc.exists()) {
                                 const dataEmpresa = companyDoc.data();
+                                companyDataString = JSON.stringify(dataEmpresa);
                                 if (dataEmpresa.plan && dataEmpresa.plan.fecha_vencimiento) {
                                     const fVenc = new Date(dataEmpresa.plan.fecha_vencimiento + "T00:00:00");
                                     const hoy = new Date(); hoy.setHours(0,0,0,0);
                                     if (hoy > fVenc) {
                                         mostrarAlertaSuspension();
                                         await signOut(auth);
+                                        esLoginManual = false;
                                         return;
                                     }
                                     
@@ -1023,6 +1030,38 @@
                                     }
                                 }
                             }
+
+                            if (branchId) {
+                                try {
+                                    const branchSnap = await getDoc(doc(db, 'companies', companyId, 'branches', branchId));
+                                    if (branchSnap.exists()) {
+                                        const bData = branchSnap.data() || {};
+                                        const bName = bData.name || bData.nombre;
+                                        if (bName) {
+                                            const sMap = JSON.parse(localStorage.getItem('nexus_sucursales_map') || '{}');
+                                            sMap[branchId] = bName;
+                                            localStorage.setItem('nexus_sucursales_map', JSON.stringify(sMap));
+                                        }
+                                    }
+                                } catch (eBranch) {
+                                    console.warn('No se pudo cachear el nombre de la sucursal:', eBranch.message);
+                                }
+                                try {
+                                    const cashierSnap = await getDoc(doc(db, 'companies', companyId, 'branches', branchId, 'cashiers', userCred.user.uid));
+                                    if (cashierSnap.exists()) {
+                                        const cData = cashierSnap.data() || {};
+                                        const cName = cData.name || cData.nombre;
+                                        if (cName) {
+                                            const cMap = JSON.parse(localStorage.getItem('nexus_cajeras_map') || '{}');
+                                            cMap[userCred.user.uid] = cName;
+                                            if (userCred.user.email) cMap[userCred.user.email.toLowerCase()] = cName;
+                                            localStorage.setItem('nexus_cajeras_map', JSON.stringify(cMap));
+                                        }
+                                    }
+                                } catch (eCashier) {
+                                    console.warn('No se pudo cachear el nombre de la caja:', eCashier.message);
+                                }
+                            }
                         }
                         
                         // --- GUARDAMOS CREDENCIAL HASH EN DISCO PARA MODO OFFLINE ---
@@ -1033,8 +1072,8 @@
                                 password: password,
                                 role: idToken.claims.role || 'cajera',
                                 companyId: companyId || 'nexus_pos_id',
-                                branchId: idToken.claims.branchId || null,
-                                companyData: null
+                                branchId: branchId,
+                                companyData: companyDataString
                             });
                         } catch (errSyncLocal) {
                             console.warn('No se pudo respaldar sesión offline de cajera:', errSyncLocal);
@@ -1052,32 +1091,20 @@
                         console.log("Red inestable o sin internet. Intentando inicio de sesión local para cajera...");
                         try {
                             const user = await window.nexusAPI.loginLocal(email, password);
-                            if (user && user.role === 'cajera') {
-                                // --- GUARDAMOS CREDENCIAL HASH EN DISCO PARA MODO OFFLINE ---
-                        try {
-                            await window.nexusAPI.guardarUsuarioLocal({
-                                uid: userCred.user.uid,
-                                email: userCred.user.email,
-                                password: password,
-                                role: idToken.claims.role || 'cajera',
-                                companyId: companyId || 'nexus_pos_id',
-                                branchId: idToken.claims.branchId || null,
-                                companyData: null
-                            });
-                        } catch (errSyncLocal) {
-                            console.warn('No se pudo respaldar sesión offline de cajera:', errSyncLocal);
-                        }
-
-                        localStorage.setItem('explicit_logout', 'false'); // REACTIVAR AUTO-LOGIN OFFLINE
+                            if (user && String(user.role || '').toLowerCase() === 'cajera') {
+                                localStorage.setItem('explicit_logout', 'false'); // REACTIVAR AUTO-LOGIN OFFLINE
                                 showMessage("Modo sin conexión: Sesión de cajera iniciada.", "success");
                                 window.nexusAPI.abrirVentanaPrincipal('inicio_cajera.html');
                             } else { 
+                                esLoginManual = false;
                                 showMessage("Sin conexión a los servidores y no se encontró una cuenta de cajera guardada en este equipo.", "error"); 
                             }
                         } catch (localErr) {
+                            esLoginManual = false;
                             showMessage("Sin conexión a los servidores y ocurrió un error al consultar la base de datos local.", "error");
                         }
                     } else {
+                        esLoginManual = false;
                         if (err.message && err.message.includes('auth/invalid-credential')) {
                             invalidLoginAttempts++;
                             if (invalidLoginAttempts >= 4) {

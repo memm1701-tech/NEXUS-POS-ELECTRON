@@ -114,7 +114,7 @@ const calcularLRC = (buffer, etx) => {
 
 
 
-const { app, BrowserWindow, ipcMain, Menu, session, dialog, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, Menu, session, dialog, shell, crashReporter } = require('electron');
 
 
 
@@ -132,6 +132,10 @@ const os = require('os');
 
 const { fork, exec, execFile } = require('child_process');
 const securityUtils = require('./services/security-utils');
+const productosCompuestos = require('./services/productos-compuestos');
+const zonaHorariaVE = require('./services/zona-horaria-ve');
+const { crearGestorConsolas } = require('./services/consola-nexus');
+const { crearRegistroErrores } = require('./services/registro-errores');
 
 
 
@@ -189,6 +193,10 @@ let win = null;
 
 
 let cerebroProcess = null; // Proceso hijo del servidor maestro (server.js). Debe declararse antes de su uso (TDZ).
+let puentePagosProcess = null; // Proceso hijo aislado del motor de verificación de pagos (puente_pagos.js).
+let puentePagosDetenidoManualmente = false;
+let puentePagosReintentos = 0;
+const PUENTE_PAGOS_PORT = parseInt(process.env.NEXUS_PAGOS_PORT || '3005', 10) || 3005;
 
 
 
@@ -326,6 +334,14 @@ if (!singleInstanceLock) {
 
 }
 
+// 🕒 Validación automática de zona horaria de Windows -> Caracas (GMT-4) antes de abrir BD, servidor y ventanas
+let resultadoZonaHorariaInicial = null;
+try {
+    resultadoZonaHorariaInicial = zonaHorariaVE.asegurarZonaHorariaCaracasSync();
+} catch (eTzInit) {
+    console.warn('⚠️ [ZONA HORARIA] Error inesperado en validación inicial:', eTzInit.message);
+}
+
 
 
 
@@ -360,6 +376,12 @@ NEXUS_PLAN=SIN_PLAN`;
 securityUtils.ensureRandomEnvSecret(envPath, 'clave_aud_fis', 8, true);
 securityUtils.ensureRandomEnvSecret(envPath, 'NEXUS_ENC_KEY', 32, false);
 securityUtils.ensureRandomEnvSecret(envPath, 'NEXUS_LAN_TOKEN', 32, false);
+securityUtils.ensureRandomEnvSecret(envPath, 'NEXUS_ERRORES_HMAC_KEY', 32, false);
+securityUtils.ensureRandomEnvSecret(envPath, 'NEXUS_INSTALACION_ID', 16, false);
+
+try {
+    crashReporter.start({ uploadToServer: false });
+} catch (_) {}
 
 const SHARED_DEFAULT_ENC_KEY = crypto.scryptSync("NexusGlobalSecretoAdmin2026", "saltingNexus", 32);
 const ENV_ENC_KEY = securityUtils.deriveAesKey(process.env.NEXUS_ENC_KEY);
@@ -473,6 +495,166 @@ console.log("ðŸŒ IP DEL SERVIDOR:", process.env.SERVER_IP || 'No configurad
 
 
 
+
+const gestorConsolas = crearGestorConsolas({
+    baseDataDir,
+    BrowserWindow,
+    WebContentsView,
+    getCaracasTime
+});
+
+const registroErrores = crearRegistroErrores({
+    baseDataDir,
+    getCaracasTime,
+    getVpsBaseUrl: () => (typeof obtenerUrlVps === 'function' ? obtenerUrlVps() : ''),
+    getHmacSecret: () => process.env.NEXUS_ERRORES_HMAC_KEY || '',
+    getInstalacionId: () => process.env.NEXUS_INSTALACION_ID || os.hostname(),
+    axiosClient: axios,
+    getContexto: () => {
+        let paginaActual = 'N/A';
+        try {
+            if (typeof win !== 'undefined' && win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+                const rawUrl = win.webContents.getURL() || '';
+                paginaActual = rawUrl.split('/').pop().split('?')[0] || rawUrl || 'N/A';
+            }
+        } catch (_) {}
+        let versionApp = '2.0.10';
+        try { versionApp = app.getVersion() || versionApp; } catch (_) {}
+        return {
+            equipo: os.hostname(),
+            companyId: (activeSession && activeSession.companyId) || (typeof getActiveCompanyId === 'function' ? getActiveCompanyId() : null) || 'N/A',
+            branchId: (activeSession && activeSession.branchId) || 'N/A',
+            rolNodo: (typeof config !== 'undefined' && config && config.isServer) ? 'maestro' : 'hija',
+            rolUsuario: (activeSession && activeSession.role) || 'N/A',
+            pagina: paginaActual,
+            versionApp
+        };
+    }
+});
+
+// Envoltorio global de IPC para capturar cualquier error no controlado en handlers sin alterar firmas
+const _origIpcHandle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = function wrappedIpcHandle(channel, listener) {
+    return _origIpcHandle(channel, async (event, ...args) => {
+        try {
+            return await listener(event, ...args);
+        } catch (err) {
+            try {
+                registroErrores.registrarError({
+                    nivel: 'ERROR',
+                    origen: 'main',
+                    categoria: `IPC:${channel}`,
+                    error: err,
+                    mensaje: err && err.message ? err.message : String(err),
+                    extra: { canal: channel, args }
+                });
+            } catch (_) {}
+            throw err;
+        }
+    });
+};
+
+const _origIpcOn = ipcMain.on.bind(ipcMain);
+ipcMain.on = function wrappedIpcOn(channel, listener) {
+    return _origIpcOn(channel, (event, ...args) => {
+        try {
+            const out = listener(event, ...args);
+            if (out && typeof out.catch === 'function') {
+                out.catch((err) => {
+                    try {
+                        registroErrores.registrarError({
+                            nivel: 'ERROR',
+                            origen: 'main',
+                            categoria: `IPC:${channel}`,
+                            error: err,
+                            mensaje: err && err.message ? err.message : String(err),
+                            extra: { canal: channel, args }
+                        });
+                    } catch (_) {}
+                });
+            }
+            return out;
+        } catch (err) {
+            try {
+                registroErrores.registrarError({
+                    nivel: 'ERROR',
+                    origen: 'main',
+                    categoria: `IPC:${channel}`,
+                    error: err,
+                    mensaje: err && err.message ? err.message : String(err),
+                    extra: { canal: channel, args }
+                });
+            } catch (_) {}
+            throw err;
+        }
+    });
+};
+
+// Interceptor global de Axios para capturar errores HTTP exactos (404, 500, timeouts, red)
+axios.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        try {
+            const cfg = (error && error.config) || {};
+            const url = String(cfg.url || '');
+            if (!url.includes('/api/maestro/errores-nexus/subir')) {
+                const method = String(cfg.method || 'GET').toUpperCase();
+                const status = error && error.response && error.response.status ? error.response.status : 0;
+                const msgBase = error && error.message ? error.message : 'Error HTTP en axios';
+                registroErrores.registrarError({
+                    nivel: 'ERROR',
+                    origen: 'main',
+                    categoria: 'HTTP',
+                    error,
+                    statusCode: status || null,
+                    rutaHttp: `${method} ${url}`,
+                    mensaje: status ? `HTTP ${status} ${method} ${url} — ${msgBase}` : `HTTP ERROR ${method} ${url} — ${msgBase}`
+                });
+            }
+        } catch (_) {}
+        return Promise.reject(error);
+    }
+);
+
+process.on('uncaughtException', (err) => {
+    try {
+        registroErrores.registrarErrorSync({
+            nivel: 'FATAL',
+            origen: 'main',
+            categoria: 'MAIN',
+            error: err,
+            mensaje: err && err.message ? err.message : String(err)
+        });
+    } catch (_) {}
+    try {
+        if (typeof originalConsoleError === 'function') originalConsoleError('❌ [FATAL main uncaughtException]', err);
+    } catch (_) {}
+});
+
+process.on('unhandledRejection', (reason) => {
+    try {
+        const errObj = reason instanceof Error ? reason : null;
+        const msg = errObj ? errObj.message : String(reason);
+        registroErrores.registrarError({
+            nivel: 'ERROR',
+            origen: 'main',
+            categoria: 'MAIN',
+            error: errObj,
+            mensaje: `UnhandledRejection: ${msg}`
+        });
+    } catch (_) {}
+});
+
+process.on('warning', (w) => {
+    try {
+        registroErrores.registrarError({
+            nivel: 'WARN',
+            origen: 'main',
+            categoria: 'MAIN',
+            mensaje: `${w.name || 'Warning'}: ${w.message || ''}`
+        });
+    } catch (_) {}
+});
 
 // Puente para el Frontend
 
@@ -723,54 +905,25 @@ const originalConsoleWarn = console.warn;
 
 
 
-function sendLogToDevTools(type, args) {
-
-
-
-    try {
-
-
-
-        if (typeof win !== 'undefined' && win && !win.isDestroyed()) {
-
-
-
-            const wc = win.webContents;
-
-
-
-            if (wc && !wc.isDestroyed()) {
-
-
-
-                const text = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
-
-
-
-                wc.executeJavaScript(`console.${type}(${JSON.stringify('[MAIN] ' + text)})`).catch(() => {});
-
-
-
-            }
-
-
-
+function formatearArgsConsola(args) {
+    return args.map((a) => {
+        if (a instanceof Error) return a.stack || `${a.name}: ${a.message}`;
+        if (typeof a === 'object' && a !== null) {
+            try { return JSON.stringify(a); } catch (_) { return String(a); }
         }
+        return String(a);
+    }).join(' ');
+}
 
-
-
+function sendLogToDevTools(type, args) {
+    try {
+        const text = formatearArgsConsola(args);
+        const nivel = type === 'error' ? 'ERROR' : (type === 'warn' ? 'WARN' : 'LOG');
+        gestorConsolas.escribirLog({ origen: 'MAIN', nivel, texto: text });
+        registroErrores.registrarMiga(`[MAIN/${nivel}] ${text}`);
     } catch (e) {
-
-
-
         // Silenciar cualquier error si la ventana se destruyó en el proceso
-
-
-
     }
-
-
-
 }
 
 
@@ -805,6 +958,18 @@ console.error = function(...args) {
 
     sendLogToDevTools('error', args);
 
+    try {
+        const errObj = args.find(a => a instanceof Error) || null;
+        const msg = formatearArgsConsola(args);
+        registroErrores.registrarError({
+            nivel: 'ERROR',
+            origen: 'main',
+            error: errObj,
+            mensaje: msg,
+            pila: errObj && errObj.stack ? errObj.stack : ''
+        });
+    } catch (_) {}
+
 
 
 };
@@ -820,6 +985,18 @@ console.warn = function(...args) {
 
 
     sendLogToDevTools('warn', args);
+
+    try {
+        const errObj = args.find(a => a instanceof Error) || null;
+        const msg = formatearArgsConsola(args);
+        registroErrores.registrarError({
+            nivel: 'WARN',
+            origen: 'main',
+            error: errObj,
+            mensaje: msg,
+            pila: errObj && errObj.stack ? errObj.stack : ''
+        });
+    } catch (_) {}
 
 
 
@@ -1012,6 +1189,48 @@ if (config.isServer) {
 
 
 
+function conectarStreamsProcesoHijo(child, etiqueta, origen) {
+    const stderrUltimas = [];
+    if (!child) return stderrUltimas;
+
+    const adjuntarStream = (stream, esStderr) => {
+        if (!stream || typeof stream.on !== 'function') return;
+        let buffer = '';
+        stream.on('data', (chunk) => {
+            try {
+                if (process.stdout && process.stdout.isTTY) {
+                    (esStderr ? process.stderr : process.stdout).write(chunk);
+                }
+            } catch (_) {}
+            buffer += chunk.toString('utf8');
+            const partes = buffer.split(/\r?\n/);
+            buffer = partes.pop() || '';
+            for (const linea of partes) {
+                if (!linea.trim()) continue;
+                const nivel = esStderr ? 'ERROR' : 'LOG';
+                gestorConsolas.escribirLog({ origen: etiqueta, nivel, texto: linea });
+                registroErrores.registrarMiga(`[${etiqueta}] ${linea}`);
+                if (esStderr) {
+                    stderrUltimas.push(linea);
+                    if (stderrUltimas.length > 50) stderrUltimas.shift();
+                    if (/^(Error|TypeError|ReferenceError|SyntaxError|RangeError|SQLite|FATAL|Unhandled)/i.test(linea.trim())) {
+                        registroErrores.registrarError({
+                            nivel: 'ERROR',
+                            origen,
+                            categoria: etiqueta,
+                            mensaje: linea
+                        });
+                    }
+                }
+            }
+        });
+    };
+
+    adjuntarStream(child.stdout, false);
+    adjuntarStream(child.stderr, true);
+    return stderrUltimas;
+}
+
         cerebroProcess = fork(serverScriptPath, [], {
 
 
@@ -1028,7 +1247,11 @@ if (config.isServer) {
 
 
 
-                ELECTRON_RUN_AS_NODE: '1' 
+                ELECTRON_RUN_AS_NODE: '1',
+
+
+
+                TZ: 'America/Caracas'
 
 
 
@@ -1036,11 +1259,13 @@ if (config.isServer) {
 
 
 
-            stdio: 'inherit'
+            stdio: ['ignore', 'pipe', 'pipe', 'ipc']
 
 
 
         });
+
+        const stderrMaestro = conectarStreamsProcesoHijo(cerebroProcess, 'MAESTRO', 'server.js');
 
 
 
@@ -1067,6 +1292,11 @@ if (config.isServer) {
         cerebroProcess.on('message', /** @param {any} msg */ (msg) => {
 
 
+
+            if (msg && msg.tipo === 'nexus-error' && msg.payload) {
+                try { registroErrores.registrarError(msg.payload); } catch (_) {}
+                return;
+            }
 
             if (msg && msg.tipo === 'stock-actualizado') {
 
@@ -1114,6 +1344,20 @@ if (config.isServer) {
 
         });
 
+        let cerebroDetenidoManualmente = false;
+
+        cerebroProcess.on('exit', (code, signal) => {
+            if (!cerebroDetenidoManualmente && code !== 0 && code !== null) {
+                registroErrores.registrarError({
+                    nivel: 'FATAL',
+                    origen: 'server.js',
+                    categoria: 'MAESTRO',
+                    mensaje: `Servidor Maestro finalizó inesperadamente (code=${code}, signal=${signal || 'ninguna'})`,
+                    extra: { ultimasStderr: stderrMaestro.slice(-50) }
+                });
+            }
+        });
+
 
 
 
@@ -1134,7 +1378,7 @@ if (config.isServer) {
 
                 try {
 
-
+                    cerebroDetenidoManualmente = true;
 
                     if (cerebroProcess && !cerebroProcess.killed) cerebroProcess.kill();
 
@@ -1180,6 +1424,106 @@ if (config.isServer) {
 
 
 
+}
+
+// ============================================================
+// 💳 PROCESO HIJO AISLADO: PUENTE DE PAGOS (puente_pagos.js)
+// Toda la lógica de verificación (Binance + BDV/Bancamiga/Provincial)
+// vive aislada fuera de main.js y server.js.
+// ============================================================
+function debeEjecutarPuentePagosLocal() {
+    const ip = String(config.serverIP || '').trim();
+    return Boolean(config.isServer) || !ip || ip === '127.0.0.1' || ip === 'localhost';
+}
+
+function detenerPuentePagos() {
+    puentePagosDetenidoManualmente = true;
+    if (puentePagosProcess) {
+        try {
+            if (!puentePagosProcess.killed) puentePagosProcess.kill();
+        } catch (eKill) {
+            console.warn('⚠️ [PUENTE-PAGOS] No se pudo detener proceso hijo:', eKill.message);
+        }
+        puentePagosProcess = null;
+    }
+}
+
+function iniciarPuentePagos() {
+    if (!debeEjecutarPuentePagosLocal()) {
+        console.log(`💳 [PUENTE-PAGOS] Modo Caja Hija: apuntará al Maestro (${config.serverIP}:${PUENTE_PAGOS_PORT}).`);
+        return;
+    }
+    if (puentePagosProcess && !puentePagosProcess.killed) return;
+
+    try {
+        puentePagosDetenidoManualmente = false;
+        const pagosScriptPath = path.join(__dirname, 'puente_pagos.js');
+
+        puentePagosProcess = fork(pagosScriptPath, [], {
+            execPath: process.execPath,
+            env: {
+                ...process.env,
+                ELECTRON_RUN_AS_NODE: '1',
+                NEXUS_PAGOS_PORT: String(PUENTE_PAGOS_PORT),
+                TZ: 'America/Caracas'
+            },
+            stdio: ['ignore', 'pipe', 'pipe', 'ipc']
+        });
+
+        const stderrPagos = conectarStreamsProcesoHijo(puentePagosProcess, 'PAGOS', 'puente_pagos.js');
+
+        puentePagosProcess.on('spawn', () => {
+            puentePagosReintentos = 0;
+            console.log(`✅ [NEXUS MASTER] Puente de Pagos ejecutándose en puerto ${PUENTE_PAGOS_PORT}.`);
+        });
+
+        puentePagosProcess.on('message', /** @param {any} msg */ (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.tipo === 'nexus-error' && msg.payload) {
+                try { registroErrores.registrarError(msg.payload); } catch (_) {}
+                return;
+            }
+            if (msg.tipo === 'pago-detectado' || msg.tipo === 'pago-consumido' || msg.tipo === 'pago-manual' || msg.tipo === 'pago-liberado' || msg.tipo === 'monitor-estado') {
+                try {
+                    BrowserWindow.getAllWindows().forEach(v => {
+                        if (!v.isDestroyed()) v.webContents.send('puente-pagos-evento', msg);
+                    });
+                } catch (_) {}
+            }
+        });
+
+        puentePagosProcess.on('error', (err) => {
+            console.error('❌ [PUENTE-PAGOS] Error en proceso hijo:', err.message);
+        });
+
+        puentePagosProcess.on('exit', (code, signal) => {
+            puentePagosProcess = null;
+            if (!puentePagosDetenidoManualmente) {
+                registroErrores.registrarError({
+                    nivel: 'ERROR',
+                    origen: 'puente_pagos.js',
+                    categoria: 'PAGOS',
+                    mensaje: `Puente de Pagos finalizó inesperadamente (code=${code}, signal=${signal || 'ninguna'})`,
+                    extra: { ultimasStderr: stderrPagos.slice(-50) }
+                });
+            }
+            if (!puentePagosDetenidoManualmente && puentePagosReintentos < 5) {
+                puentePagosReintentos++;
+                console.warn(`⚠️ [PUENTE-PAGOS] Proceso finalizado inesperadamente (code=${code}, signal=${signal}). Reiniciando (${puentePagosReintentos}/5)...`);
+                setTimeout(() => { try { iniciarPuentePagos(); } catch (_) {} }, 3000);
+            }
+        });
+    } catch (error) {
+        console.error('❌ Fallo crítico al iniciar puente_pagos.js:', error);
+    }
+}
+
+iniciarPuentePagos();
+
+if (app) {
+    app.on('before-quit', () => {
+        detenerPuentePagos();
+    });
 }
 
 
@@ -1353,10 +1697,6 @@ let basculaReintentoTimer = null;
 
 
 let basculaConectando = false;
-
-
-
-let taraOffset = 0.0;
 
 
 
@@ -1737,7 +2077,9 @@ const ESQUEMA_LOCAL = {
 
 
 
-    productos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", codigo: "TEXT", nombre: "TEXT", precio: "REAL DEFAULT 0", precio_compra: "REAL DEFAULT 0", porcentaje_ganancia: "REAL DEFAULT 0", categoria: "TEXT", status: "INTEGER DEFAULT 1", imagen: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
+    productos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", codigo: "TEXT", nombre: "TEXT", precio: "REAL DEFAULT 0", precio_compra: "REAL DEFAULT 0", porcentaje_ganancia: "REAL DEFAULT 0", categoria: "TEXT", status: "INTEGER DEFAULT 1", imagen: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))", es_compuesto: "INTEGER DEFAULT 0" },
+
+    producto_componentes: { id: "TEXT PRIMARY KEY", company_id: "TEXT", producto_padre_id: "TEXT NOT NULL", producto_hijo_id: "TEXT NOT NULL", nombre_hijo: "TEXT DEFAULT ''", codigo_hijo: "TEXT DEFAULT ''", cantidad: "REAL DEFAULT 1", unidad: "TEXT DEFAULT 'UN'", costo_unitario: "REAL DEFAULT 0", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
 
 
 
@@ -1837,7 +2179,9 @@ const ESQUEMA_LOCAL = {
 
 
 
-    presupuestos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_presupuesto: "TEXT UNIQUE", cliente_nombre: "TEXT", cliente_rif: "TEXT", cliente_direccion: "TEXT", cliente_telefono: "TEXT", subtotal: "REAL DEFAULT 0", monto_iva: "REAL DEFAULT 0", monto_total: "REAL DEFAULT 0", tasa_bcv: "REAL DEFAULT 1", moneda: "TEXT DEFAULT 'USD'", validez_dias: "INTEGER DEFAULT 1", estado: "TEXT DEFAULT 'EMITIDO'", fecha_emision: "DATETIME DEFAULT (datetime('now', '-4 hours'))", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0" }
+    presupuestos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_presupuesto: "TEXT UNIQUE", cliente_nombre: "TEXT", cliente_rif: "TEXT", cliente_direccion: "TEXT", cliente_telefono: "TEXT", subtotal: "REAL DEFAULT 0", monto_iva: "REAL DEFAULT 0", monto_total: "REAL DEFAULT 0", tasa_bcv: "REAL DEFAULT 1", moneda: "TEXT DEFAULT 'USD'", validez_dias: "INTEGER DEFAULT 1", estado: "TEXT DEFAULT 'EMITIDO'", fecha_emision: "DATETIME DEFAULT (datetime('now', '-4 hours'))", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0" },
+
+    registro_errores: { huella: "TEXT PRIMARY KEY", nivel: "TEXT", categoria: "TEXT", mensaje: "TEXT", primera_vez: "TEXT", ultima_vez: "TEXT", ocurrencias: "INTEGER DEFAULT 1", periodo_id: "TEXT", estado: "TEXT DEFAULT 'ACTIVO'" }
 
 
 
@@ -2234,6 +2578,17 @@ function inicializarTablas() {
     fiscalCxcCxp.aplicarExtensionesEsquemaCxcCxp(ESQUEMA_LOCAL);
     asegurarEsquema(db, ESQUEMA_LOCAL);
 
+    try {
+        db.exec(`
+            CREATE INDEX IF NOT EXISTS idx_productos_es_compuesto ON productos_locales(company_id, es_compuesto);
+            CREATE INDEX IF NOT EXISTS idx_prod_comp_padre ON producto_componentes(producto_padre_id, status);
+            CREATE INDEX IF NOT EXISTS idx_prod_comp_hijo ON producto_componentes(producto_hijo_id, status);
+            CREATE INDEX IF NOT EXISTS idx_prod_comp_empresa ON producto_componentes(company_id);
+        `);
+    } catch (eIdxComp) {
+        console.warn("⚠️ Aviso creando índices de productos compuestos en db local:", eIdxComp.message);
+    }
+
 
 
 
@@ -2322,7 +2677,9 @@ function inicializarTablas() {
 
             movimientos_cuentas_pagar: { id: "TEXT PRIMARY KEY", company_id: "TEXT", proveedor_id: "TEXT", proveedor_rif: "TEXT", monto: "REAL DEFAULT 0", motivo: "TEXT", razon: "TEXT", nota: "TEXT", comprobante: "TEXT", estado: "TEXT DEFAULT 'PENDIENTE'", monto_abonado: "REAL DEFAULT 0", metodo_pago: "TEXT", referencia: "TEXT", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", estado_sync: "INTEGER DEFAULT 0", contenido_fac: "TEXT", numero_control: "TEXT DEFAULT ''", tipo_documento: "TEXT DEFAULT 'FACTURA'", tipo_transaccion: "TEXT DEFAULT '01-REGISTRO'", nota_credito_nro: "TEXT DEFAULT ''", nota_debito_nro: "TEXT DEFAULT ''", factura_afectada: "TEXT DEFAULT ''", es_gasto_operativo: "INTEGER DEFAULT 0", categoria_gasto: "TEXT DEFAULT ''", es_importacion: "INTEGER DEFAULT 0", planilla_importacion: "TEXT DEFAULT ''", expediente_importacion: "TEXT DEFAULT ''", tasa_bcv: "REAL DEFAULT 1", monto_bs: "REAL DEFAULT 0", monto_exento: "REAL DEFAULT 0", base_imponible: "REAL DEFAULT 0", alicuota_iva: "REAL DEFAULT 16", monto_iva: "REAL DEFAULT 0", iva_retenido: "REAL DEFAULT 0", porcentaje_retencion: "REAL DEFAULT 0", comprobante_retencion: "TEXT DEFAULT ''", fecha_retencion: "TEXT DEFAULT ''" },
 
-            productos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", codigo: "TEXT", nombre: "TEXT", precio: "REAL DEFAULT 0", precio_compra: "REAL DEFAULT 0", porcentaje_ganancia: "REAL DEFAULT 0", categoria: "TEXT", status: "INTEGER DEFAULT 1", imagen: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
+            productos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", codigo: "TEXT", nombre: "TEXT", precio: "REAL DEFAULT 0", precio_compra: "REAL DEFAULT 0", porcentaje_ganancia: "REAL DEFAULT 0", categoria: "TEXT", status: "INTEGER DEFAULT 1", imagen: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))", es_compuesto: "INTEGER DEFAULT 0" },
+
+    producto_componentes: { id: "TEXT PRIMARY KEY", company_id: "TEXT", producto_padre_id: "TEXT NOT NULL", producto_hijo_id: "TEXT NOT NULL", nombre_hijo: "TEXT DEFAULT ''", codigo_hijo: "TEXT DEFAULT ''", cantidad: "REAL DEFAULT 1", unidad: "TEXT DEFAULT 'UN'", costo_unitario: "REAL DEFAULT 0", status: "INTEGER DEFAULT 1", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
 
 
 
@@ -2362,6 +2719,17 @@ function inicializarTablas() {
 
         fiscalCxcCxp.aplicarExtensionesEsquemaCxcCxp(ESQUEMA_MAESTRO_LOCAL);
         asegurarEsquema(masterDbDirect, ESQUEMA_MAESTRO_LOCAL);
+
+        try {
+            masterDbDirect.exec(`
+                CREATE INDEX IF NOT EXISTS idx_productos_es_compuesto ON productos_locales(company_id, es_compuesto);
+                CREATE INDEX IF NOT EXISTS idx_prod_comp_padre ON producto_componentes(producto_padre_id, status);
+                CREATE INDEX IF NOT EXISTS idx_prod_comp_hijo ON producto_componentes(producto_hijo_id, status);
+                CREATE INDEX IF NOT EXISTS idx_prod_comp_empresa ON producto_componentes(company_id);
+            `);
+        } catch (eIdxCompM) {
+            console.warn("⚠️ Aviso creando índices de productos compuestos en masterDbDirect:", eIdxCompM.message);
+        }
 
 
 
@@ -2530,6 +2898,10 @@ function inicializarTablas() {
 
 
 
+                INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion) VALUES ('habilitar_impresion', 'true', datetime('now', '-4 hours'));
+
+
+
             `);
 
 
@@ -2593,6 +2965,9 @@ function inicializarTablas() {
         CREATE INDEX IF NOT EXISTS idx_configuracion_clave_valor ON configuracion(clave, valor);
         INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion)
         VALUES ('tipo_calculo_margen', 'SOBRE_COSTO', datetime('now', '-4 hours'));
+
+        INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion)
+        VALUES ('habilitar_impresion', 'true', datetime('now', '-4 hours'));
 
 
 
@@ -2681,6 +3056,12 @@ function inicializarTablas() {
 
 
 inicializarTablas();
+try {
+    registroErrores.vincularBaseDatos(db);
+    registroErrores.iniciarPlanificador();
+} catch (eRegErr) {
+    console.warn("Aviso iniciando registro de errores con SQLite:", eRegErr.message);
+}
 try {
     migrarCuentasPorCobrarHuerfanasLocal(db);
     migrarEmpleadosHuerfanosLocal(db);
@@ -4405,6 +4786,10 @@ ipcMain.handle('obtener-ventas-pendientes-caja', async (event, { companyId, bran
 
 
 
+              AND (es_anulada = 0 OR es_anulada IS NULL)
+
+
+
         `;
 
 
@@ -5145,35 +5530,35 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
 
 
 
-                reporte.totalSalesBs,
+                parseFloat(reporte.totalSalesBs) || 0,
 
 
 
-                reporte.totalSalesDollars,
+                parseFloat(reporte.totalSalesDollars) || 0,
 
 
 
-                reporte.totalExpensesBs,
+                parseFloat(reporte.totalExpensesBs) || 0,
 
 
 
-                reporte.totalExpensesDollars,
+                parseFloat(reporte.totalExpensesDollars) || 0,
 
 
 
-                reporte.totalIncomes,
+                parseFloat(reporte.totalIncomes) || 0,
 
 
 
-                reporte.totalDifferenceBs,
+                parseFloat(reporte.totalDifferenceBs) || 0,
 
 
 
-                reporte.totalDifferenceDollars,
+                parseFloat(reporte.totalDifferenceDollars) || 0,
 
 
 
-                reporte.paymentsConciliation 
+                typeof reporte.paymentsConciliation === 'string' ? reporte.paymentsConciliation : JSON.stringify(reporte.paymentsConciliation || {}) 
 
 
 
@@ -7199,7 +7584,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-        let pesoActual = ultimoPesoBruto - taraOffset;
+        let pesoActual = ultimoPesoBruto;
 
 
 
@@ -7319,10 +7704,6 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-            taraOffset = 0.0;
-
-
-
             // Activar DTR/RTS para energizar optoacopladores RS232 de balanzas importadas
 
 
@@ -7415,7 +7796,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-                    let pesoNeto = rawWeight - taraOffset;
+                    let pesoNeto = rawWeight;
 
 
 
@@ -7560,30 +7941,6 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 }
-
-
-
-
-
-
-
-ipcMain.on('tarear-bascula', () => {
-
-
-
-    taraOffset = ultimoPesoBruto; 
-
-
-
-    console.log(`⚖️ Báscula Tareada (Software). Nuevo Offset: ${taraOffset}`);
-
-
-
-    emitirPesoAlFrontend('0.000');
-
-
-
-});
 
 
 
@@ -7800,6 +8157,10 @@ ipcMain.on('abrir-ventana-principal', (event, ruta) => {
         search: resolvedRoute.search || undefined,
         hash: resolvedRoute.hash || undefined
     });
+
+    try {
+        gestorConsolas.acoplarVentana(win);
+    } catch (_) {}
 
 
 
@@ -9153,7 +9514,8 @@ ipcMain.on('cerrar-y-volver-login', (event) => {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
             nodeIntegration: false,
-            sandbox: true
+            sandbox: true,
+            devTools: true
         }
     });
     attachWindowSecurityGuards(win);
@@ -9165,6 +9527,10 @@ ipcMain.on('cerrar-y-volver-login', (event) => {
 
 
     win.loadFile('public/index.html');
+
+    try {
+        gestorConsolas.acoplarVentana(win);
+    } catch (_) {}
 
 
 
@@ -9682,6 +10048,11 @@ function haCambiadoProductoEnBD(local, p, barcodeRef, precioRef, compraRef, porc
 
         if (String(localJson.tipo_alicuota ?? '16') !== String(p.tipo_alicuota ?? nuevoJson.tipo_alicuota ?? '16')) return true;
 
+        const infoLocal = productosCompuestos.extraerInfoCompuestoDeProducto(local);
+        const infoNuevo = productosCompuestos.extraerInfoCompuestoDeProducto(p);
+        if (infoLocal.es_compuesto !== infoNuevo.es_compuesto) return true;
+        if (JSON.stringify(infoLocal.componentes) !== JSON.stringify(infoNuevo.componentes)) return true;
+
 
 
     } catch (e) {}
@@ -9828,11 +10199,11 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-            INSERT INTO productos_locales (id, company_id, branch_id, codigo, nombre, precio, precio_compra, porcentaje_ganancia, categoria, status, imagen, datos_json, estado_sync, fecha_modificacion)
+            INSERT INTO productos_locales (id, company_id, branch_id, codigo, nombre, precio, precio_compra, porcentaje_ganancia, categoria, status, imagen, datos_json, estado_sync, fecha_modificacion, es_compuesto)
 
 
 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 
 
@@ -9848,7 +10219,7 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-            SET codigo = ?, nombre = ?, precio = ?, precio_compra = ?, porcentaje_ganancia = ?, categoria = ?, status = ?, imagen = ?, datos_json = ?, estado_sync = ?, fecha_modificacion = ?
+            SET codigo = ?, nombre = ?, precio = ?, precio_compra = ?, porcentaje_ganancia = ?, categoria = ?, status = ?, imagen = ?, datos_json = ?, estado_sync = ?, fecha_modificacion = ?, es_compuesto = ?
 
 
 
@@ -9920,7 +10291,13 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-                const jsonGuardar = typeof p.datos_json === 'string' ? p.datos_json : JSON.stringify(p);
+                const infoComp = productosCompuestos.extraerInfoCompuestoDeProducto(p);
+                let jsonObjGuardar = typeof p.datos_json === 'string'
+                    ? productosCompuestos.parseJsonSeguro(p.datos_json)
+                    : (p.datos_json && typeof p.datos_json === 'object' ? { ...p.datos_json } : { ...p });
+                jsonObjGuardar.es_compuesto = infoComp.esCompuesto;
+                jsonObjGuardar.componentes = infoComp.componentes;
+                const jsonGuardar = JSON.stringify(jsonObjGuardar);
 
 
 
@@ -9940,7 +10317,14 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-                    stmtInsert.run(idProducto, idEmpresa, idSucursal, barcodeRef, p.nombre, precioRef, compraRef, porcentajeRef, p.categoria, p.status, p.imagen, jsonGuardar, estadoSync, p.fecha_modificacion);
+                    stmtInsert.run(idProducto, idEmpresa, idSucursal, barcodeRef, p.nombre, precioRef, compraRef, porcentajeRef, p.categoria, p.status, p.imagen, jsonGuardar, estadoSync, p.fecha_modificacion, infoComp.es_compuesto);
+
+                    productosCompuestos.sincronizarComponentesProductoDb(db, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion, estadoSync);
+                    if (config.isServer && masterDbDirect) {
+                        try {
+                            productosCompuestos.sincronizarComponentesProductoDb(masterDbDirect, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion, estadoSync);
+                        } catch (_) {}
+                    }
 
 
 
@@ -9952,7 +10336,14 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-                    stmtUpdate.run(barcodeRef, p.nombre, precioRef, compraRef, porcentajeRef, p.categoria, p.status, p.imagen, jsonGuardar, estadoSync, p.fecha_modificacion || existe.fecha_modificacion, idProducto);
+                    stmtUpdate.run(barcodeRef, p.nombre, precioRef, compraRef, porcentajeRef, p.categoria, p.status, p.imagen, jsonGuardar, estadoSync, p.fecha_modificacion || existe.fecha_modificacion, infoComp.es_compuesto, idProducto);
+
+                    productosCompuestos.sincronizarComponentesProductoDb(db, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion || existe.fecha_modificacion, estadoSync);
+                    if (config.isServer && masterDbDirect) {
+                        try {
+                            productosCompuestos.sincronizarComponentesProductoDb(masterDbDirect, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion || existe.fecha_modificacion, estadoSync);
+                        } catch (_) {}
+                    }
 
 
 
@@ -10666,6 +11057,20 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
             let productos = parsedData.productos || [];
 
+            // Guardar snapshot de componentes descontados en cada ítem compuesto vendido
+            try {
+                if (Array.isArray(productos) && productos.length > 0) {
+                    const expRes = productosCompuestos.expandirYConsolidarItemsStock(db, productos);
+                    if (expRes.huboCompuestos) {
+                        parsedData.productos = expRes.itemsOriginalesConSnapshot;
+                        productos = parsedData.productos;
+                        v.datos_json = JSON.stringify(parsedData);
+                    }
+                }
+            } catch (eSnap) {
+                console.warn("⚠️ [COMPUESTOS] Aviso generando snapshot en guardar-venta-local:", eSnap.message);
+            }
+
 
 
             let tasaBcv = parseFloat(v.tasa_bcv) || 1;
@@ -11224,30 +11629,9 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                // Payload ultra-ligero: solo IDs y cantidades de productos físicos
-
-
-
-                let itemsDescuento = productosVenta
-
-
-
-                    .filter(p => {
-
-
-
-                        const nombre = String(p.nombre || '').toUpperCase();
-
-
-
-                        return !nombre.includes('ABONO') && !nombre.includes('DEUDA') && !nombre.includes('SERVICIO');
-
-
-
-                    })
-
-
-
+                // Payload ultra-ligero: solo IDs y cantidades de productos físicos (expandiendo compuestos)
+                const { itemsExpandidos } = productosCompuestos.expandirYConsolidarItemsStock(db, productosVenta, { usarSnapshot: true });
+                let itemsDescuento = itemsExpandidos
                     .map(p => {
                         const pId = p.id || p.producto_id || p.producto_ID || p.productId;
                         return {
@@ -11256,7 +11640,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
                             cantidad: parseFloat(p.cantidad || p.quantity || 1)
                         };
                     })
-                    .filter(p => Boolean(p.id));
+                    .filter(p => Boolean(p.id) && p.cantidad > 0);
 
 
 
@@ -16635,17 +17019,27 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
         // 1. Transacción local en SQLite
-
-
+        let ventaYaCerrada = false;
 
         const transaccion = db.transaction(() => {
 
-
-
-            // A. Marcar venta local como ANULADA y poner ganancia_venta = 0
-
+            // A. Verificar estado previo y marcar venta local como ANULADA con ganancia_venta = 0
             const compAnul = String(companyId || '').trim();
             const branchAnul = String(branchId || '').trim();
+
+            const ventaOriginal = db.prepare(`
+                SELECT id, estado, es_anulada, estado_cierre
+                FROM ventas_locales
+                WHERE (id = ? AND ? != '')
+                   OR (numero_factura = ? AND ? != '' AND (? = '' OR company_id = ?) AND (? = '' OR branch_id = ?))
+                LIMIT 1
+            `).get(facturaId || '', facturaId || '', numeroFactura || '', numeroFactura || '', compAnul, compAnul, branchAnul, branchAnul);
+
+            if (ventaOriginal && (ventaOriginal.estado === 'ANULADA' || Number(ventaOriginal.es_anulada) === 1)) {
+                throw new Error('Esta venta ya fue anulada anteriormente.');
+            }
+
+            ventaYaCerrada = !ventaOriginal || Number(ventaOriginal.estado_cierre) === 1;
 
             db.prepare(`
 
@@ -16797,7 +17191,9 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-                        productos.forEach(item => {
+                        const { itemsExpandidos: productosReintegrar } = productosCompuestos.expandirYConsolidarItemsStock(db, productos, { usarSnapshot: true });
+
+                        productosReintegrar.forEach(item => {
 
 
 
@@ -16895,45 +17291,21 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
                 try {
 
+                    const { itemsExpandidos: itemsReintegrarExp } = productosCompuestos.expandirYConsolidarItemsStock(db, productos, { usarSnapshot: true });
 
-
-                    const itemsReintegro = productos
-
-
-
-                        .filter(p => {
-
-
-
-                            const n = String(p.nombre || p.name || '').toUpperCase();
-
-
-
-                            return !n.includes('ABONO') && !n.includes('DEUDA') && !n.includes('SERVICIO');
-
-
-
-                        })
-
-
+                    const itemsReintegro = itemsReintegrarExp
 
                         .map(p => ({
 
-
-
                             id: p.id || p.producto_id || p.producto_ID,
-
-
 
                             cantidad: parseFloat(p.cantidad || p.qty || 1),
 
-
-
                             operacion: 'SUMAR'
 
+                        }))
 
-
-                        }));
+                        .filter(p => Boolean(p.id) && p.cantidad > 0);
 
 
 
@@ -17065,11 +17437,9 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-            // C. Registrar salidas de dinero (GASTO) en movimientos de caja para que el Cierre Z descuente de cada método
-
-
-
-            if (Array.isArray(metodosReintegro) && metodosReintegro.length > 0) {
+            // C. Registrar salidas de dinero (GASTO) en movimientos de caja SOLO si la venta pertenecía a un turno ya cerrado
+            // (si pertenece al turno abierto estado_cierre = 0, ya se excluye al marcarse ANULADA y registrar un GASTO descontaría doble)
+            if (ventaYaCerrada && Array.isArray(metodosReintegro) && metodosReintegro.length > 0) {
 
 
 
@@ -17217,7 +17587,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-                await llamarMaestro('POST', '/api/maestro/anular-venta', datos, { timeout: 6000, reintentos: 2 });
+                await llamarMaestro('POST', '/api/maestro/anular-venta', { ...datos, ventaYaCerrada }, { timeout: 6000, reintentos: 2 });
 
 
 
@@ -18691,7 +19061,13 @@ ipcMain.handle('login-local', async (event, payload) => {
         if (!securityUtils.verifyPassword(password, user.password_hash)) {
             return null;
         }
-        const safeUser = { ...user };
+        const now = getCaracasTime();
+        if (user.uid) {
+            db.prepare('UPDATE usuarios_locales SET last_login = ? WHERE uid = ?').run(now, user.uid);
+        } else {
+            db.prepare('UPDATE usuarios_locales SET last_login = ? WHERE LOWER(email) = LOWER(?)').run(now, user.email);
+        }
+        const safeUser = { ...user, last_login: now };
         delete safeUser.password_hash;
         setActiveSession(safeUser);
         return safeUser;
@@ -18703,7 +19079,18 @@ ipcMain.handle('login-local', async (event, payload) => {
 ipcMain.handle('obtener-sesion-local', async (event) => {
     if (!isTrustedIpcEvent(event)) return null;
     try {
-        const row = db.prepare('SELECT uid, email, role, companyId, branchId, company_data, last_login FROM usuarios_locales ORDER BY last_login DESC LIMIT 1').get();
+        let row = null;
+        if (activeSession && (activeSession.uid || activeSession.email)) {
+            if (activeSession.uid) {
+                row = db.prepare('SELECT uid, email, role, companyId, branchId, company_data, last_login FROM usuarios_locales WHERE uid = ? LIMIT 1').get(activeSession.uid);
+            }
+            if (!row && activeSession.email) {
+                row = db.prepare('SELECT uid, email, role, companyId, branchId, company_data, last_login FROM usuarios_locales WHERE LOWER(email) = LOWER(?) LIMIT 1').get(activeSession.email);
+            }
+        }
+        if (!row) {
+            row = db.prepare('SELECT uid, email, role, companyId, branchId, company_data, last_login FROM usuarios_locales ORDER BY last_login DESC LIMIT 1').get();
+        }
         if (row && !activeSession && !explicitLogoutLock) {
             setActiveSession(row);
         }
@@ -19251,6 +19638,32 @@ try {
 
 } catch(e) {}
 
+try {
+    // Asegurar que habilitar_impresion exista en bases de datos existentes con valor por defecto 'true'
+    db.prepare("INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion) VALUES ('habilitar_impresion', 'true', datetime('now', '-4 hours'))").run();
+    db.prepare("UPDATE configuracion SET valor = 'true' WHERE clave = 'habilitar_impresion' AND valor = '1'").run();
+    db.prepare("UPDATE configuracion SET valor = 'false' WHERE clave = 'habilitar_impresion' AND valor = '0'").run();
+    if (masterDbDirect) {
+        try {
+            masterDbDirect.prepare("INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion) VALUES ('habilitar_impresion', 'true', datetime('now', '-4 hours'))").run();
+            masterDbDirect.prepare("UPDATE configuracion SET valor = 'true' WHERE clave = 'habilitar_impresion' AND valor = '1'").run();
+            masterDbDirect.prepare("UPDATE configuracion SET valor = 'false' WHERE clave = 'habilitar_impresion' AND valor = '0'").run();
+        } catch(_) {}
+    }
+    const rowImp = db.prepare("SELECT valor FROM configuracion WHERE clave = 'habilitar_impresion'").get();
+    const impActiva = !(rowImp && (rowImp.valor === 'false' || rowImp.valor === '0'));
+    const rowCfgFac = db.prepare("SELECT valor FROM configuracion WHERE clave = 'config_factura'").get();
+    if (rowCfgFac && rowCfgFac.valor) {
+        try {
+            const cfgFacObj = JSON.parse(rowCfgFac.valor);
+            if (cfgFacObj && cfgFacObj.enablePrinter === undefined) {
+                cfgFacObj.enablePrinter = impActiva;
+                db.prepare("INSERT OR REPLACE INTO configuracion (clave, valor, fecha_actualizacion) VALUES ('config_factura', ?, datetime('now', '-4 hours'))").run(JSON.stringify(cfgFacObj));
+            }
+        } catch(_) {}
+    }
+} catch(e) {}
+
 
 
 
@@ -19321,7 +19734,9 @@ ipcMain.handle('guardar-configuracion', async (event, clave, valor) => {
 
 
 
-        const valorTexto = String(valor);
+        const valorTexto = (clave === 'habilitar_impresion')
+            ? ((valor === false || valor === 'false' || valor === 0 || valor === '0') ? 'false' : 'true')
+            : String(valor);
 
 
 
@@ -19377,7 +19792,14 @@ ipcMain.handle('guardar-configuracion', async (event, clave, valor) => {
 
 
 
-        else if (clave === 'showConsole' || clave === 'mostrarConsola') config.showConsole = (valor === true || valor === "true");
+        else if (clave === 'showConsole' || clave === 'mostrarConsola') {
+            config.showConsole = (valor === true || valor === "true");
+            try {
+                gestorConsolas.aplicarPreferencia(config.showConsole, win);
+            } catch (eCons) {
+                console.warn("⚠️ Error aplicando preferencia de consola en tiempo real:", eCons.message);
+            }
+        }
 
 
 
@@ -19778,9 +20200,32 @@ function limpiarTextoTicketParaConsola(texto) {
 
 
 
+function esImpresionHabilitada() {
+    try {
+        const rowImp = db.prepare("SELECT valor FROM configuracion WHERE clave = 'habilitar_impresion'").get();
+        if (rowImp && rowImp.valor !== undefined && rowImp.valor !== null && String(rowImp.valor).trim() !== '') {
+            const val = String(rowImp.valor).trim().toLowerCase();
+            return val !== 'false' && val !== '0';
+        }
+        const rowFac = db.prepare("SELECT valor FROM configuracion WHERE clave = 'config_factura'").get();
+        if (rowFac && rowFac.valor) {
+            const cfg = JSON.parse(rowFac.valor);
+            if (cfg && cfg.enablePrinter !== undefined) {
+                return cfg.enablePrinter !== false;
+            }
+        }
+    } catch (e) {
+        console.warn("⚠️ Error verificando habilitar_impresion, asumiendo true:", e.message);
+    }
+    return true;
+}
+
 ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresora) => {
 
-
+    if (!esImpresionHabilitada()) {
+        console.log("⏸️ [IMPRESIÓN] Impresión deshabilitada en Configuración General (habilitar_impresion = false). Se omite el envío a impresora.");
+        return { exito: true, omitido: true, mensaje: "Impresión deshabilitada en Configuración General." };
+    }
 
     if (!textoTicket) {
 
@@ -20062,114 +20507,49 @@ ipcMain.handle('generar-pdf-factura', async (event, { datosFactura, formatoPapel
 
 
 
-        const formato = formatoPapel || 'CARTA';
-
-
+        const formato = String(formatoPapel || 'A4').trim().toUpperCase();
 
         const html = generarHTMLFactura(datosCompletos, formato);
 
-
-
-
-
-
+        const winSize = formato === 'MEDIA_CARTA'
+            ? { width: 816, height: 529 }
+            : (formato === 'OFICIO'
+                ? { width: 816, height: 1345 }
+                : (formato === 'CARTA'
+                    ? { width: 816, height: 1056 }
+                    : { width: 794, height: 1123 }));
 
         const printWin = new BrowserWindow({
-
-
-
             show: false,
-
-
-
-            width: 1200,
-
-
-
-            height: 900,
-
-
-
+            width: winSize.width,
+            height: winSize.height,
             webPreferences: {
                 nodeIntegration: false,
                 contextIsolation: true,
                 sandbox: true
             }
-
-
-
         });
 
-
-
-
-
-
-
+        /** @type {Electron.PrintToPDFOptions} */
         const printOptions = {
-
-
-
-            margins: { top: 0, bottom: 0, left: 0, right: 0 },
-
-
-
-            marginsType: 1,
-
-
-
+            margins: { marginType: 'none', top: 0, bottom: 0, left: 0, right: 0 },
             printBackground: true,
-
-
-
-            preferCSSPageSize: true
-
-
-
+            preferCSSPageSize: true,
+            scale: 1
         };
 
-
-
-
-
-
-
         if (formato === 'MEDIA_CARTA') {
-
-
-
             printOptions.landscape = true;
-
-
-
-            printOptions.pageSize = { width: 215900, height: 139700 };
-
-
-
+            printOptions.pageSize = { width: 8.5, height: 5.5 };
         } else if (formato === 'OFICIO') {
-
-
-
             printOptions.landscape = false;
-
-
-
             printOptions.pageSize = 'Legal';
-
-
-
-        } else {
-
-
-
+        } else if (formato === 'CARTA') {
             printOptions.landscape = false;
-
-
-
             printOptions.pageSize = 'Letter';
-
-
-
+        } else {
+            printOptions.landscape = false;
+            printOptions.pageSize = 'A4';
         }
 
 
@@ -20260,7 +20640,10 @@ ipcMain.handle('generar-pdf-factura', async (event, { datosFactura, formatoPapel
 
 ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPapel, nombreImpresora }) => {
 
-
+    if (!esImpresionHabilitada()) {
+        console.log("⏸️ [IMPRESIÓN PDF] Impresión deshabilitada en Configuración General (habilitar_impresion = false).");
+        return { success: false, disabled: true, error: "La impresión está deshabilitada en Configuración General." };
+    }
 
     try {
 
@@ -20330,42 +20713,27 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
 
-        const formato = formatoPapel || 'CARTA';
-
-
+        const formato = String(formatoPapel || 'A4').trim().toUpperCase();
 
         const html = generarHTMLFactura(datosCompletos, formato);
 
-
-
-
-
-
+        const winSize = formato === 'MEDIA_CARTA'
+            ? { width: 816, height: 529 }
+            : (formato === 'OFICIO'
+                ? { width: 816, height: 1345 }
+                : (formato === 'CARTA'
+                    ? { width: 816, height: 1056 }
+                    : { width: 794, height: 1123 }));
 
         const printWin = new BrowserWindow({
-
-
-
             show: false,
-
-
-
-            width: 1200,
-
-
-
-            height: 900,
-
-
-
+            width: winSize.width,
+            height: winSize.height,
             webPreferences: {
                 nodeIntegration: false,
                 contextIsolation: true,
                 sandbox: true
             }
-
-
-
         });
 
 
@@ -20404,41 +20772,17 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
         if (formato === 'MEDIA_CARTA') {
-
-
-
             printOptions.landscape = true;
-
-
-
             printOptions.pageSize = { width: 215900, height: 139700 };
-
-
-
         } else if (formato === 'OFICIO') {
-
-
-
             printOptions.landscape = false;
-
-
-
             printOptions.pageSize = 'Legal';
-
-
-
-        } else {
-
-
-
+        } else if (formato === 'CARTA') {
             printOptions.landscape = false;
-
-
-
             printOptions.pageSize = 'Letter';
-
-
-
+        } else {
+            printOptions.landscape = false;
+            printOptions.pageSize = 'A4';
         }
 
 
@@ -20525,41 +20869,17 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
                 if (formato === 'MEDIA_CARTA') {
-
-
-
                     dialogPrintOptions.landscape = true;
-
-
-
                     dialogPrintOptions.pageSize = { width: 215900, height: 139700 };
-
-
-
                 } else if (formato === 'OFICIO') {
-
-
-
                     dialogPrintOptions.landscape = false;
-
-
-
                     dialogPrintOptions.pageSize = 'Legal';
-
-
-
-                } else {
-
-
-
+                } else if (formato === 'CARTA') {
                     dialogPrintOptions.landscape = false;
-
-
-
                     dialogPrintOptions.pageSize = 'Letter';
-
-
-
+                } else {
+                    dialogPrintOptions.landscape = false;
+                    dialogPrintOptions.pageSize = 'A4';
                 }
 
 
@@ -22096,7 +22416,13 @@ ipcMain.handle('sincronizar-producto-servidor', async (event, p) => {
 
 
 
-        const jsonParaGuardar = typeof p.datos_json === 'string' ? p.datos_json : JSON.stringify(p);
+        const infoComp = productosCompuestos.extraerInfoCompuestoDeProducto(p);
+        let jsonObjGuardar = typeof p.datos_json === 'string'
+            ? productosCompuestos.parseJsonSeguro(p.datos_json)
+            : (p.datos_json && typeof p.datos_json === 'object' ? { ...p.datos_json } : { ...p });
+        jsonObjGuardar.es_compuesto = infoComp.esCompuesto;
+        jsonObjGuardar.componentes = infoComp.componentes;
+        const jsonParaGuardar = JSON.stringify(jsonObjGuardar);
 
 
 
@@ -22132,11 +22458,11 @@ ipcMain.handle('sincronizar-producto-servidor', async (event, p) => {
 
 
 
-                INSERT INTO productos_locales (id, company_id, branch_id, codigo, nombre, precio, precio_compra, porcentaje_ganancia, categoria, status, imagen, datos_json, estado_sync, fecha_modificacion)
+                INSERT INTO productos_locales (id, company_id, branch_id, codigo, nombre, precio, precio_compra, porcentaje_ganancia, categoria, status, imagen, datos_json, estado_sync, fecha_modificacion, es_compuesto)
 
 
 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 
 
@@ -22156,11 +22482,18 @@ ipcMain.handle('sincronizar-producto-servidor', async (event, p) => {
 
 
 
-                p.imagen, jsonParaGuardar, estadoSyncFinal, p.fecha_modificacion
+                p.imagen, jsonParaGuardar, estadoSyncFinal, p.fecha_modificacion, infoComp.es_compuesto
 
 
 
             );
+
+            productosCompuestos.sincronizarComponentesProductoDb(db, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion, estadoSyncFinal);
+            if (config.isServer && masterDbDirect) {
+                try {
+                    productosCompuestos.sincronizarComponentesProductoDb(masterDbDirect, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion, estadoSyncFinal);
+                } catch (_) {}
+            }
 
 
 
@@ -22180,7 +22513,7 @@ ipcMain.handle('sincronizar-producto-servidor', async (event, p) => {
 
 
 
-                SET codigo = ?, nombre = ?, precio = ?, precio_compra = ?, porcentaje_ganancia = ?, categoria = ?, status = ?, imagen = ?, datos_json = ?, estado_sync = ?, fecha_modificacion = ?
+                SET codigo = ?, nombre = ?, precio = ?, precio_compra = ?, porcentaje_ganancia = ?, categoria = ?, status = ?, imagen = ?, datos_json = ?, estado_sync = ?, fecha_modificacion = ?, es_compuesto = ?
 
 
 
@@ -22204,11 +22537,18 @@ ipcMain.handle('sincronizar-producto-servidor', async (event, p) => {
 
 
 
-                estadoSyncFinal, p.fecha_modificacion || local.fecha_modificacion, idProducto
+                estadoSyncFinal, p.fecha_modificacion || local.fecha_modificacion, infoComp.es_compuesto, idProducto
 
 
 
             );
+
+            productosCompuestos.sincronizarComponentesProductoDb(db, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion || local.fecha_modificacion, estadoSyncFinal);
+            if (config.isServer && masterDbDirect) {
+                try {
+                    productosCompuestos.sincronizarComponentesProductoDb(masterDbDirect, idProducto, idEmpresa, infoComp.esCompuesto, infoComp.componentes, p.fecha_modificacion || local.fecha_modificacion, estadoSyncFinal);
+                } catch (_) {}
+            }
 
 
 
@@ -23353,6 +23693,8 @@ ipcMain.handle('descargar-update', async (event, urlDescarga) => {
 
 
                             }
+
+                            detenerPuentePagos();
 
 
 
@@ -26986,6 +27328,8 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 
+            const { itemsExpandidos: productosFisicosExpandidos } = productosCompuestos.expandirYConsolidarItemsStock(db || masterDbDirect, productosFisicos);
+
             const transaccion = masterDbDirect.transaction((productos) => {
 
 
@@ -27024,10 +27368,10 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
                     const qtyReq = securityUtils.parsePositiveFiniteNumber(item.cantidad);
                     if (!qtyReq) {
-                        throw new Error(`Cantidad inválida para: ${item.nombre || item.id}`);
+                        throw new Error(`Cantidad inválida para: ${item.nombreDisplay || item.nombre || item.id}`);
                     }
                     if (!row || row.cantidad_real < qtyReq) {
-                        throw new Error(`Stock insuficiente para: ${item.nombre || item.id}`);
+                        throw new Error(`Stock insuficiente para: ${item.nombreDisplay || item.nombre || item.id}`);
                     }
 
 
@@ -27120,7 +27464,7 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 
-            transaccion(productosFisicos); // ✅ Pasamos solo los físicos
+            transaccion(productosFisicosExpandidos); // ✅ Pasamos productos físicos ya expandidos y consolidados
 
 
 
@@ -31554,21 +31898,18 @@ function obtenerSerieHKA() {
 
 // 🟢 FUNCIÓN 1: Consultar último número y sincronizar con base de datos local
 
-
+const hkaSyncUltimoNumeroEnVuelo = new Map();
 
 async function sincronizarUltimoNumero(event, tipoDoc = "01", serieParam = null) {
+    const serie = (serieParam !== null && serieParam !== undefined) ? String(serieParam).toUpperCase().trim() : obtenerSerieHKA();
+    const claveSync = `${tipoDoc}::${serie}`;
+    if (hkaSyncUltimoNumeroEnVuelo.has(claveSync)) {
+        return hkaSyncUltimoNumeroEnVuelo.get(claveSync);
+    }
 
-
-
-    try {
-
-
-
-        const serie = (serieParam !== null && serieParam !== undefined) ? String(serieParam).toUpperCase().trim() : obtenerSerieHKA();
-
-
-
-        reportarLogHKA(event, `Consultando último correlativo (${tipoDoc}, Serie: "${serie}") en la nube...`);
+    const tarea = (async () => {
+        try {
+            reportarLogHKA(event, `Consultando último correlativo (${tipoDoc}, Serie: "${serie}") en la nube...`);
 
 
 
@@ -31932,9 +32273,13 @@ async function sincronizarUltimoNumero(event, tipoDoc = "01", serieParam = null)
 
 
 
-    }
+        } finally {
+            hkaSyncUltimoNumeroEnVuelo.delete(claveSync);
+        }
+    })();
 
-
+    hkaSyncUltimoNumeroEnVuelo.set(claveSync, tarea);
+    return tarea;
 
 }
 
@@ -33377,18 +33722,16 @@ async function createWindow() {
 
 
     attachWindowSecurityGuards(win);
-    if (showConsoleEnabled) {
-
-
-
-        win.webContents.openDevTools({ mode: 'detach' });
-
-
-
-        console.log("🛠️ Consola de desarrollo desplegada automáticamente al iniciar.");
-
-
-
+    try {
+        gestorConsolas.aplicarPreferencia(showConsoleEnabled, win);
+        if (showConsoleEnabled) {
+            gestorConsolas.acoplarVentana(win);
+            console.log("🛠️ Consola de desarrollo persistente desplegada automáticamente al iniciar.");
+        }
+    } catch (eConsInit) {
+        if (showConsoleEnabled && win && !win.isDestroyed()) {
+            win.webContents.openDevTools({ mode: 'detach' });
+        }
     }
 
 
@@ -34407,7 +34750,9 @@ ipcMain.handle('solicitar-desbloqueo-consola', (event, password) => {
     if (autorizado) {
         const targetWin = BrowserWindow.fromWebContents(event.sender);
         if (targetWin && !targetWin.isDestroyed()) {
-            targetWin.webContents.toggleDevTools();
+            if (!gestorConsolas.enfocarDevTools()) {
+                targetWin.webContents.toggleDevTools();
+            }
             console.log('🔓 [SEGURIDAD] Consola de desarrollador autorizada.');
             return { success: true };
         }
@@ -34469,6 +34814,83 @@ app.whenReady().then(async () => {
     app.on('web-contents-created', (event, contents) => {
 
 
+
+        // Captura integral de errores de páginas (renderers), fallos de carga y preload
+        contents.on('console-message', (evOrEvent, levelArg, messageArg, lineArg, sourceIdArg) => {
+            try {
+                const urlActual = (() => { try { return contents.getURL() || ''; } catch (_) { return ''; } })();
+                if (urlActual.startsWith('devtools://')) return;
+                const bw = BrowserWindow.fromWebContents(contents);
+                if (bw && gestorConsolas.esVentanaConsola(bw)) return;
+
+                const level = (evOrEvent && evOrEvent.level !== undefined) ? evOrEvent.level : levelArg;
+                const message = (evOrEvent && typeof evOrEvent.message === 'string') ? evOrEvent.message : String(messageArg || '');
+                const line = (evOrEvent && typeof evOrEvent.lineNumber === 'number') ? evOrEvent.lineNumber : (lineArg || 0);
+                const sourceId = (evOrEvent && typeof evOrEvent.sourceId === 'string') ? evOrEvent.sourceId : String(sourceIdArg || '');
+
+                if (!message || /^\[(MAIN|MAESTRO|PAGOS|HISTORIAL)\]/.test(message)) return;
+
+                const pagina = (sourceId || urlActual).split('/').pop().split('?')[0] || 'renderer';
+                const esError = (level === 3 || level === 'error');
+                const esWarn = (level === 2 || level === 'warning');
+
+                if (esError || esWarn) {
+                    gestorConsolas.escribirLog({
+                        origen: 'RENDERER',
+                        nivel: esError ? 'ERROR' : 'WARN',
+                        texto: `[${pagina}:${line}] ${message}`
+                    });
+                    registroErrores.registrarError({
+                        nivel: esError ? 'ERROR' : 'WARN',
+                        origen: 'renderer',
+                        categoria: `PAGINA:${pagina}`,
+                        pagina,
+                        mensaje: message,
+                        extra: { archivo: sourceId || urlActual, linea: line }
+                    });
+                }
+            } catch (_) {}
+        });
+
+        contents.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL, isMainFrame) => {
+            try {
+                if (errorCode === -3 || String(validatedURL || '').startsWith('devtools://')) return; // ERR_ABORTED
+                registroErrores.registrarError({
+                    nivel: 'ERROR',
+                    origen: 'renderer',
+                    categoria: 'ELECTRON',
+                    rutaHttp: String(validatedURL || ''),
+                    mensaje: `did-fail-load (${errorCode}): ${errorDescription} en ${validatedURL} (mainFrame=${isMainFrame})`
+                });
+            } catch (_) {}
+        });
+
+        contents.on('preload-error', (_e, preloadPath, error) => {
+            try {
+                registroErrores.registrarError({
+                    nivel: 'ERROR',
+                    origen: 'preload',
+                    categoria: 'ELECTRON',
+                    error,
+                    mensaje: `preload-error en ${preloadPath}: ${error && error.message ? error.message : String(error)}`
+                });
+            } catch (_) {}
+        });
+
+        contents.on('render-process-gone', (_e, details) => {
+            try {
+                const urlActual = (() => { try { return contents.getURL() || ''; } catch (_) { return ''; } })();
+                if (urlActual.startsWith('devtools://')) return;
+                const bw = BrowserWindow.fromWebContents(contents);
+                if (bw && gestorConsolas.esVentanaConsola(bw)) return;
+                registroErrores.registrarErrorSync({
+                    nivel: 'FATAL',
+                    origen: 'renderer',
+                    categoria: 'ELECTRON',
+                    mensaje: `render-process-gone (${details && details.reason ? details.reason : 'unknown'}, exitCode=${details ? details.exitCode : 'N/A'}) en ${urlActual}`
+                });
+            } catch (_) {}
+        });
 
         // Bloqueo estricto del menú contextual del ratón (Clic derecho -> Inspeccionar)
 
@@ -34633,6 +35055,84 @@ app.whenReady().then(async () => {
 
 
 
+
+    app.on('browser-window-created', (_e, bw) => {
+        if (!bw || gestorConsolas.esVentanaConsola(bw)) return;
+        let inicioCuelgue = 0;
+        bw.on('unresponsive', () => {
+            inicioCuelgue = Date.now();
+            registroErrores.registrarError({
+                nivel: 'ERROR',
+                origen: 'electron',
+                categoria: 'ELECTRON',
+                mensaje: `Ventana no responde (unresponsive): ${bw.getTitle ? bw.getTitle() : 'Ventana POS'}`
+            });
+        });
+        bw.on('responsive', () => {
+            if (inicioCuelgue > 0) {
+                const durMs = Date.now() - inicioCuelgue;
+                inicioCuelgue = 0;
+                registroErrores.registrarMiga(`[ELECTRON] Ventana volvió a responder tras ${durMs} ms`);
+            }
+        });
+        bw.on('closed', () => {
+            try {
+                const restantes = BrowserWindow.getAllWindows().filter(w => w && !w.isDestroyed() && !gestorConsolas.esVentanaConsola(w) && w !== splash);
+                if (restantes.length === 0) {
+                    gestorConsolas.cerrarTodo();
+                }
+            } catch (_) {}
+        });
+    });
+
+    app.on('child-process-gone', (_e, details) => {
+        try {
+            registroErrores.registrarErrorSync({
+                nivel: 'FATAL',
+                origen: 'electron',
+                categoria: 'ELECTRON',
+                mensaje: `child-process-gone type=${details ? details.type : 'unknown'} reason=${details ? details.reason : 'unknown'} exitCode=${details ? details.exitCode : 'N/A'}`
+            });
+        } catch (_) {}
+    });
+
+    try {
+        if (session.defaultSession && session.defaultSession.webRequest) {
+            session.defaultSession.webRequest.onCompleted((details) => {
+                try {
+                    const url = String(details.url || '');
+                    if (!details.statusCode || details.statusCode < 400) return;
+                    if (url.startsWith('devtools://') || url.includes('/api/maestro/errores-nexus/subir') || url.endsWith('/favicon.ico')) return;
+                    const method = details.method || 'GET';
+                    registroErrores.registrarError({
+                        nivel: 'ERROR',
+                        origen: 'renderer',
+                        categoria: 'HTTP',
+                        statusCode: details.statusCode,
+                        rutaHttp: `${method} ${url}`,
+                        mensaje: `HTTP ${details.statusCode} ${method} ${url}`
+                    });
+                } catch (_) {}
+            });
+
+            session.defaultSession.webRequest.onErrorOccurred((details) => {
+                try {
+                    const url = String(details.url || '');
+                    const errText = String(details.error || '');
+                    if (!errText || errText === 'net::ERR_ABORTED') return;
+                    if (url.startsWith('devtools://') || url.includes('/api/maestro/errores-nexus/subir')) return;
+                    const method = details.method || 'GET';
+                    registroErrores.registrarError({
+                        nivel: 'ERROR',
+                        origen: 'renderer',
+                        categoria: 'HTTP',
+                        rutaHttp: `${method} ${url}`,
+                        mensaje: `${errText} ${method} ${url}`
+                    });
+                } catch (_) {}
+            });
+        }
+    } catch (_) {}
 
     createSplashScreen(); // 1. Primero mostramos el video
 
@@ -35160,7 +35660,15 @@ ipcMain.handle('extraer-reporte-fiscal', async (event, tipoReporte, puerto) => {
 
 // --- HANDLERS RECUPERADOS: SALIDAS Y EMPAQUES ---
 
-
+ipcMain.handle('verificar-uso-componente-compuesto', async (event, { productoId, companyId } = {}) => {
+    try {
+        if (!productoId) return [];
+        return productosCompuestos.obtenerPadresQueUsanComponenteDb(db, productoId, companyId || null);
+    } catch (e) {
+        console.warn("⚠️ Error verificando uso en compuestos:", e.message);
+        return [];
+    }
+});
 
 ipcMain.handle('obtener-empaque-por-producto', async (event, productId) => {
 
@@ -36632,6 +37140,8 @@ ipcMain.handle('restaurar-respaldo-local', async (event, fileName) => {
 
 
         }
+
+        detenerPuentePagos();
 
 
 
@@ -38559,6 +39069,143 @@ ipcMain.handle('reconectar-servidor-maestro', () => { if (gestorConexionMaestro)
 // Tras guardar IP/modo en Configuración: reinicia el gestor con la nueva configuración
 ipcMain.handle('reiniciar-gestor-conexion-maestro', () => { if (gestorConexionMaestro) gestorConexionMaestro.reiniciar(); else iniciarGestorConexionMaestro(); return true; });
 
+let monitorZonaHoraria = null;
+
 app.whenReady().then(() => {
     setTimeout(() => { try { iniciarGestorConexionMaestro(); } catch (e) { console.error('[CONEXION-MAESTRO] No se pudo iniciar:', e.message); } }, 4000);
+    if (resultadoZonaHorariaInicial && !resultadoZonaHorariaInicial.ok && resultadoZonaHorariaInicial.necesitaElevacion) {
+        zonaHorariaVE.asegurarZonaHorariaCaracasAsync({ permitirElevacion: true }).catch(() => {});
+    }
+    try {
+        const { powerMonitor } = require('electron');
+        monitorZonaHoraria = zonaHorariaVE.iniciarMonitorZonaHorariaCaracas({ powerMonitor });
+    } catch (eMonitorTz) {
+        console.warn('⚠️ [ZONA HORARIA] No se pudo iniciar monitor en segundo plano:', eMonitorTz.message);
+    }
 });
+
+app.on('before-quit', () => {
+    try {
+        if (monitorZonaHoraria) monitorZonaHoraria.detener();
+    } catch (_) {}
+    try {
+        registroErrores.detener();
+    } catch (_) {}
+    try {
+        gestorConsolas.cerrarTodo();
+    } catch (_) {}
+});
+
+// ============================================================
+// 🛠️ IPC DE CONSOLAS PERSISTENTES Y REGISTRO INTEGRAL DE ERRORES
+// ============================================================
+ipcMain.on('reportar-error-renderer', (event, payload = {}) => {
+    if (!isTrustedIpcEvent(event)) return;
+    try {
+        const pagina = String(payload.pagina || 'renderer').split('/').pop().split('?')[0] || 'renderer';
+        registroErrores.registrarError({
+            nivel: payload.nivel || 'ERROR',
+            origen: 'renderer',
+            categoria: `PAGINA:${pagina}`,
+            pagina,
+            mensaje: payload.mensaje || 'Error en renderer',
+            pila: payload.pila || '',
+            extra: {
+                archivo: payload.archivo || '',
+                linea: payload.linea || 0,
+                columna: payload.columna || 0
+            }
+        });
+    } catch (_) {}
+});
+
+ipcMain.handle('reabrir-consolas', (event) => {
+    if (!isTrustedIpcEvent(event)) return { exito: false, error: 'Origen no autorizado' };
+    try {
+        const targetWin = (typeof win !== 'undefined' && win && !win.isDestroyed()) ? win : BrowserWindow.fromWebContents(event.sender);
+        return gestorConsolas.reabrirConsolas(targetWin);
+    } catch (err) {
+        return { exito: false, error: err.message };
+    }
+});
+
+ipcMain.handle('obtener-resumen-errores', (event) => {
+    if (!isTrustedIpcEvent(event)) return { exito: false, error: 'Origen no autorizado' };
+    try {
+        return { exito: true, resumen: registroErrores.obtenerResumen(), consolas: gestorConsolas.obtenerEstado() };
+    } catch (err) {
+        return { exito: false, error: err.message };
+    }
+});
+
+ipcMain.handle('enviar-errores-ahora', async (event) => {
+    if (!isTrustedIpcEvent(event)) return { exito: false, error: 'Origen no autorizado' };
+    try {
+        const resultado = await registroErrores.enviarAhora();
+        return { exito: true, resultado, resumen: registroErrores.obtenerResumen() };
+    } catch (err) {
+        return { exito: false, error: err.message };
+    }
+});
+
+ipcMain.handle('abrir-carpeta-errores', async (event) => {
+    if (!isTrustedIpcEvent(event)) return { exito: false, error: 'Origen no autorizado' };
+    try {
+        const resumen = registroErrores.obtenerResumen();
+        if (shell && typeof shell.openPath === 'function') {
+            await shell.openPath(resumen.rutaCarpeta);
+        }
+        return { exito: true, ruta: resumen.rutaCarpeta };
+    } catch (err) {
+        return { exito: false, error: err.message };
+    }
+});
+
+// ============================================================
+// 💳 PROXY IPC DELGADO → PUENTE DE PAGOS (puente_pagos.js)
+// Sin lógica de negocio aquí: todo delega vía HTTP al proceso hijo.
+// ============================================================
+function getBaseUrlPuentePagos() {
+    if (debeEjecutarPuentePagosLocal()) {
+        return `http://127.0.0.1:${PUENTE_PAGOS_PORT}`;
+    }
+    let ipDestino = '';
+    try { ipDestino = getIpMaestro() || config.serverIP || '127.0.0.1'; } catch (_) { ipDestino = config.serverIP || '127.0.0.1'; }
+    return `http://${ipDestino}:${PUENTE_PAGOS_PORT}`;
+}
+
+async function llamarPuentePagos(method, endpoint, payload = {}) {
+    try {
+        const url = `${getBaseUrlPuentePagos()}${endpoint}`;
+        const opts = { method, url, timeout: 15000 };
+        if (method.toUpperCase() === 'GET') {
+            opts.params = payload || {};
+        } else {
+            opts.data = payload || {};
+        }
+        const resp = await axios(opts);
+        return resp.data;
+    } catch (err) {
+        if (err && err.response && err.response.data) {
+            return err.response.data;
+        }
+        return {
+            exito: false,
+            error: `Puente de Pagos no disponible (${err && err.message ? err.message : 'sin conexión'}).`
+        };
+    }
+}
+
+ipcMain.handle('pagos-obtener-estado', (_e, companyId) => llamarPuentePagos('GET', '/api/pagos/health', { company_id: companyId || 'DEFAULT_COMPANY' }));
+ipcMain.handle('pagos-obtener-config', (_e, companyId) => llamarPuentePagos('GET', '/api/pagos/config', { company_id: companyId || 'DEFAULT_COMPANY' }));
+ipcMain.handle('pagos-guardar-config', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/config', datos || {}));
+ipcMain.handle('pagos-rotar-token-webhook', (_e, companyId) => llamarPuentePagos('POST', '/api/pagos/config/rotar-token', { company_id: companyId || 'DEFAULT_COMPANY' }));
+ipcMain.handle('pagos-probar-binance', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/binance/probar', datos || {}));
+ipcMain.handle('pagos-sincronizar-binance', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/binance/sincronizar', datos || {}));
+ipcMain.handle('pagos-verificar', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/verificar', datos || {}));
+ipcMain.handle('pagos-consumir', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/consumir', datos || {}));
+ipcMain.handle('pagos-aprobar-manual', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/aprobar-manual', datos || {}));
+ipcMain.handle('pagos-liberar', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/liberar', datos || {}));
+ipcMain.handle('pagos-obtener-bandeja', (_e, filtros) => llamarPuentePagos('GET', '/api/pagos/bandeja', filtros || {}));
+ipcMain.handle('pagos-obtener-auditoria', (_e, filtros) => llamarPuentePagos('GET', '/api/pagos/auditoria', filtros || {}));
+ipcMain.handle('pagos-simular-notificacion', (_e, datos) => llamarPuentePagos('POST', '/api/pagos/simular', datos || {}));

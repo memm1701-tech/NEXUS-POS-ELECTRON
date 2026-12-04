@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://www.gstatic.com https://api.github.com https://*.firebaseio.com https://*.googleapis.com; frame-src 'self' data: blob:; child-src 'self' data: blob:; connect-src 'self' http://*:* https://*:* ws://*:* wss://*:* http://localhost:* http://127.0.0.1:* https://*.nexusposgobal.com https://api.github.com https://ve.dolarapi.com https://www.bcv.org.ve https://demoemision.thefactoryhka.com.ve https://www.google.com; img-src 'self' data: https:;">
-    <title>NEXUS POS - Cajera Dashboard</title>
+    <title>NEXUS POS</title>
     <link rel="icon" type="image/png" href="logo_nexus.png">
     <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
     <link href="../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
@@ -312,7 +312,6 @@
                         <ul>
                             <li><a href="#" onclick="sessionStorage.setItem('pendingConfigTarget', 'index_cajera/configuracion/configuracion.html')" data-page="index_cajera/login.html"><i class="fa-solid fa-sliders"></i> General</a></li>
                             <li><a href="#" onclick="sessionStorage.setItem('pendingConfigTarget', 'index_cajera/configuracion/configuracion_fiscal.html')" data-page="index_cajera/login.html"><i class="fa-solid fa-file-invoice"></i> Fiscal</a></li>
-                            <li id="menu-balanza-config"><a href="#" data-page="index_cajera/configuracion/configuracion_balanza.html"><i class="fa-solid fa-scale-balanced"></i> Balanza</a></li>
                         </ul>
                     </li>
                     <li><a href="#" onclick="document.getElementById('zoom-modal').classList.remove('hidden'); return false;"><i class="fa-solid fa-display"></i> Apariencia</a></li>
@@ -459,6 +458,94 @@ window.descargandoFondo = false;
         }, 60000);
     }
 
+    function actualizarTituloVentanaCajera() {
+        const partes = [window.__tituloEmpresa, window.__tituloSucursal, window.__tituloCaja]
+            .map((p) => String(p || '').trim())
+            .filter(Boolean);
+        document.title = partes.length > 0 ? partes.join(' - ') : 'NEXUS POS';
+    }
+
+    async function resolverSucursalYCajaLocal(sesion) {
+        if (!sesion) return;
+        window.__sesionCajeraActiva = sesion;
+
+        // 1. Resolver nombre de caja desde mapa local o fallback de sesión
+        let nombreCaja = '';
+        try {
+            const cMap = JSON.parse(localStorage.getItem('nexus_cajeras_map') || '{}');
+            const emailLower = sesion.email ? String(sesion.email).trim().toLowerCase() : '';
+            if (sesion.uid && cMap[sesion.uid]) {
+                nombreCaja = cMap[sesion.uid];
+            } else if (emailLower && cMap[emailLower]) {
+                nombreCaja = cMap[emailLower];
+            }
+        } catch (_) {}
+        if (!nombreCaja) {
+            nombreCaja = sesion.name || sesion.nombre || (sesion.email ? String(sesion.email).split('@')[0] : '');
+        }
+        if (nombreCaja) {
+            window.__tituloCaja = String(nombreCaja).trim();
+        }
+
+        // 2. Resolver nombre de sucursal desde localStorage, SQLite o Maestro LAN
+        let nombreSucursal = '';
+        const branchId = sesion.branchId;
+        if (branchId) {
+            try {
+                const sMap = JSON.parse(localStorage.getItem('nexus_sucursales_map') || '{}');
+                if (sMap[branchId]) {
+                    nombreSucursal = sMap[branchId];
+                }
+            } catch (_) {}
+
+            const guardarSucursalEnMapa = (idSuc, nomSuc) => {
+                if (!idSuc || !nomSuc) return;
+                try {
+                    const sMap = JSON.parse(localStorage.getItem('nexus_sucursales_map') || '{}');
+                    sMap[idSuc] = nomSuc;
+                    localStorage.setItem('nexus_sucursales_map', JSON.stringify(sMap));
+                } catch (_) {}
+            };
+
+            if (!nombreSucursal && window.nexusAPI && typeof window.nexusAPI.obtenerSucursalesLocal === 'function') {
+                try {
+                    const sucursales = await window.nexusAPI.obtenerSucursalesLocal(sesion.companyId);
+                    if (Array.isArray(sucursales) && sucursales.length > 0) {
+                        const match = sucursales.find((s) => s && (s.id === branchId || s.sucursal_ID === branchId))
+                            || (sucursales.length === 1 ? sucursales[0] : null);
+                        if (match) {
+                            nombreSucursal = match.nombre || match.name || '';
+                            guardarSucursalEnMapa(branchId, nombreSucursal);
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (!nombreSucursal && SERVER_URL && sesion.companyId) {
+                try {
+                    const resp = await fetch(`${SERVER_URL}/api/maestro/sucursales/${encodeURIComponent(sesion.companyId)}`, {
+                        signal: AbortSignal.timeout(5000)
+                    });
+                    if (resp.ok) {
+                        const raw = await resp.json();
+                        const lista = Array.isArray(raw) ? raw : (raw && (raw.items || raw.data || raw.sucursales) || []);
+                        const match = lista.find((s) => s && (s.id === branchId || s.sucursal_ID === branchId))
+                            || (lista.length === 1 ? lista[0] : null);
+                        if (match) {
+                            nombreSucursal = match.nombre || match.name || '';
+                            guardarSucursalEnMapa(branchId, nombreSucursal);
+                        }
+                    }
+                } catch (_) {}
+            }
+        }
+
+        if (nombreSucursal) {
+            window.__tituloSucursal = String(nombreSucursal).trim();
+        }
+        actualizarTituloVentanaCajera();
+    }
+
     async function activarVigilanteFirebase(companyId) {
         if (!navigator.onLine) return;
 
@@ -467,7 +554,7 @@ window.descargandoFondo = false;
             await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store' });
             
             const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-            const { getFirestore, doc, onSnapshot } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+            const { getFirestore, doc, getDoc, collection, getDocs, onSnapshot } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
 
             app = initializeApp(firebaseConfig);
             db = getFirestore(app);
@@ -483,6 +570,8 @@ window.descargandoFondo = false;
                             if (sc) { sc.textContent = nEmpresa; sc.setAttribute('title', nEmpresa); }
                             const cd = document.getElementById('company-name-display');
                             if (cd) cd.textContent = nEmpresa;
+                            window.__tituloEmpresa = String(nEmpresa).trim();
+                            actualizarTituloVentanaCajera();
                         }
                     }
                 }
@@ -510,6 +599,66 @@ window.descargandoFondo = false;
                     }
                 }
             });
+
+            // Sincronizar nombre real de sucursal y caja desde Firestore
+            const sesionActiva = window.__sesionCajeraActiva;
+            const branchId = sesionActiva && sesionActiva.branchId;
+            if (branchId) {
+                try {
+                    const branchSnap = await getDoc(doc(db, "companies", companyId, "branches", branchId));
+                    if (branchSnap.exists()) {
+                        const bData = branchSnap.data() || {};
+                        const nSucursal = bData.name || bData.nombre;
+                        if (nSucursal) {
+                            window.__tituloSucursal = String(nSucursal).trim();
+                            try {
+                                const sMap = JSON.parse(localStorage.getItem('nexus_sucursales_map') || '{}');
+                                sMap[branchId] = window.__tituloSucursal;
+                                localStorage.setItem('nexus_sucursales_map', JSON.stringify(sMap));
+                            } catch (_) {}
+                            actualizarTituloVentanaCajera();
+                        }
+                    }
+                } catch (eBranch) {
+                    console.warn("Aviso al consultar sucursal en Firestore:", eBranch.message);
+                }
+
+                try {
+                    let nCaja = '';
+                    const uid = sesionActiva.uid;
+                    const emailLower = sesionActiva.email ? String(sesionActiva.email).trim().toLowerCase() : '';
+                    if (uid) {
+                        const cashierSnap = await getDoc(doc(db, "companies", companyId, "branches", branchId, "cashiers", uid));
+                        if (cashierSnap.exists()) {
+                            const cData = cashierSnap.data() || {};
+                            nCaja = cData.name || cData.nombre || '';
+                        }
+                    }
+                    if (!nCaja && (uid || emailLower)) {
+                        const cashiersSnap = await getDocs(collection(db, "companies", companyId, "branches", branchId, "cashiers"));
+                        cashiersSnap.forEach((cDoc) => {
+                            if (nCaja) return;
+                            const cData = cDoc.data() || {};
+                            const docEmail = cData.email ? String(cData.email).trim().toLowerCase() : '';
+                            if ((uid && (cDoc.id === uid || cData.uid === uid)) || (emailLower && docEmail === emailLower)) {
+                                nCaja = cData.name || cData.nombre || '';
+                            }
+                        });
+                    }
+                    if (nCaja) {
+                        window.__tituloCaja = String(nCaja).trim();
+                        try {
+                            const cMap = JSON.parse(localStorage.getItem('nexus_cajeras_map') || '{}');
+                            if (uid) cMap[uid] = window.__tituloCaja;
+                            if (emailLower) cMap[emailLower] = window.__tituloCaja;
+                            localStorage.setItem('nexus_cajeras_map', JSON.stringify(cMap));
+                        } catch (_) {}
+                        actualizarTituloVentanaCajera();
+                    }
+                } catch (eCashier) {
+                    console.warn("Aviso al consultar caja en Firestore:", eCashier.message);
+                }
+            }
         } catch (error) {
             console.warn("⚠️ Vigilante Firebase omitido (Sin conexión a internet real).");
         }
@@ -630,34 +779,51 @@ window.descargandoFondo = false;
         const dynamicContentArea = document.getElementById('dynamic-content-area');
         if (!dynamicContentArea) return;
 
-        // Limpiar recursos de la vista dinámica anterior (SSE, timers, listeners, toasts)
-        if (typeof window.__limpiarVistaActiva === 'function') {
-            try { window.__limpiarVistaActiva(); } catch (_) {}
-            window.__limpiarVistaActiva = null;
-        }
-        if (window.receptorActivoSSE) {
-            try { window.receptorActivoSSE.close(); } catch (_) {}
-            window.receptorActivoSSE = null;
-        }
-        if (window.__sseReconexionTimer) {
-            clearTimeout(window.__sseReconexionTimer);
-            window.__sseReconexionTimer = null;
-        }
-        if (window.__debounceCambioProductosSSE) {
-            clearTimeout(window.__debounceCambioProductosSSE);
-            window.__debounceCambioProductosSSE = null;
-        }
-        const staleMsgBox = document.getElementById('message-box');
-        if (staleMsgBox) staleMsgBox.remove();
+        window.__cajeraNavToken = (window.__cajeraNavToken || 0) + 1;
+        const navToken = window.__cajeraNavToken;
 
-        fetch(url)
+        if (window.__cajeraNavAbort) {
+            try { window.__cajeraNavAbort.abort(); } catch (_) {}
+        }
+        window.__cajeraNavAbort = new AbortController();
+
+        const limpiarRecursosVista = () => {
+            if (typeof window.__limpiarVistaActiva === 'function') {
+                try { window.__limpiarVistaActiva(); } catch (_) {}
+                window.__limpiarVistaActiva = null;
+            }
+            if (window.receptorActivoSSE) {
+                try { window.receptorActivoSSE.close(); } catch (_) {}
+                window.receptorActivoSSE = null;
+            }
+            if (window.__sseReconexionTimer) {
+                clearTimeout(window.__sseReconexionTimer);
+                window.__sseReconexionTimer = null;
+            }
+            if (window.__debounceCambioProductosSSE) {
+                clearTimeout(window.__debounceCambioProductosSSE);
+                window.__debounceCambioProductosSSE = null;
+            }
+            const staleMsgBox = document.getElementById('message-box');
+            if (staleMsgBox) staleMsgBox.remove();
+        };
+
+        // Limpiar recursos de la vista dinámica anterior (SSE, timers, listeners, toasts)
+        limpiarRecursosVista();
+
+        fetch(url, { signal: window.__cajeraNavAbort.signal })
             .then(response => {
                 if (!response.ok) throw new Error('Error HTTP: ' + response.status);
                 return response.text();
             })
             .then(html => {
+                if (navToken !== window.__cajeraNavToken) return;
+                limpiarRecursosVista();
+
                 html = html.replace(/<link[^>]*href=["'][^"']*node_modules[^"']*["'][^>]*>/gi, '');
+                html = html.replace(/<title>[\s\S]*?<\/title>/gi, '');
                 dynamicContentArea.innerHTML = html;
+                actualizarTituloVentanaCajera();
                 dynamicContentArea.scrollTop = 0;
                 const scripts = dynamicContentArea.querySelectorAll('script');
                 scripts.forEach(oldScript => {
@@ -681,6 +847,8 @@ window.descargandoFondo = false;
                 });
             })
             .catch(err => {
+                if (err && err.name === 'AbortError') return;
+                if (navToken !== window.__cajeraNavToken) return;
                 console.error("❌ Error al cargar contenido:", err);
                 dynamicContentArea.innerHTML = `<div class="p-8 text-red-500 font-bold">Error al cargar la vista: ${url}</div>`;
             });
@@ -1752,6 +1920,9 @@ async function inicializarDashboard() {
                     sidebarCompany.textContent = companyName;
                     sidebarCompany.setAttribute('title', companyName);
                 }
+                window.__tituloEmpresa = String(companyName || '').trim();
+                actualizarTituloVentanaCajera();
+                resolverSucursalYCajaLocal(sesion);
 
                 console.log("Cargando vista local index_cajera...");
                 loadContent('index_cajera/inicio/home_cashier_content.html');
@@ -1779,11 +1950,21 @@ async function inicializarDashboard() {
 
             } else {
                 console.warn("🚫 Sesión inválida o rol incorrecto. Volviendo al login.");
-                window.location.href = 'index.html';
+                localStorage.setItem('explicit_logout', 'true');
+                if (window.nexusAPI && typeof window.nexusAPI.cerrarYVolverAlLogin === 'function') {
+                    window.nexusAPI.cerrarYVolverAlLogin();
+                } else {
+                    window.location.href = 'index.html';
+                }
             }
         } catch (error) {
             console.error("❌ Error FATAL inicializando:", error);
-            window.location.href = 'index.html';
+            localStorage.setItem('explicit_logout', 'true');
+            if (window.nexusAPI && typeof window.nexusAPI.cerrarYVolverAlLogin === 'function') {
+                window.nexusAPI.cerrarYVolverAlLogin();
+            } else {
+                window.location.href = 'index.html';
+            }
         } finally {
             ocultarLoading();
         }
@@ -2204,38 +2385,6 @@ async function inicializarDashboard() {
     });
 </script>
 
-<script>
-    // Validar si es IMPORTADO para ocultar la opción
-    document.addEventListener("DOMContentLoaded", async () => {
-        const checkBalanzaMenu = async () => {
-            try {
-                if (window.nexusAPI && window.nexusAPI.obtenerConfiguracion) {
-                    const basculaDataRaw = await window.nexusAPI.obtenerConfiguracion('config_bascula');
-                    const balanzaMenu = document.getElementById('menu-balanza-config');
-                    if (balanzaMenu) {
-                        if (basculaDataRaw) {
-                            const data = JSON.parse(basculaDataRaw);
-                            if (data.tipoBalanza === 'IMPORTADO') {
-                                balanzaMenu.style.display = 'none';
-                            } else {
-                                balanzaMenu.style.display = '';
-                            }
-                        } else {
-                            balanzaMenu.style.display = '';
-                        }
-                    }
-                }
-            } catch (err) {
-                console.error("Error validando configuración de balanza:", err);
-            }
-        };
-        
-        setTimeout(checkBalanzaMenu, 1000);
-        
-        // Escuchar por si se guarda la configuracion y se necesita actualizar
-        window.addEventListener('configuracion_actualizada', checkBalanzaMenu);
-    });
-</script>
 <script src="estado_maestro.js"></script>
 <script src="seguridad_consola.js"></script>
 </body>

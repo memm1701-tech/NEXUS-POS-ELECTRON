@@ -62,7 +62,7 @@
                                 Consulta directamente en el servidor de HKA el último correlativo emitido para la Serie configurada y actualiza la base de datos local sin realizar ventas manuales.
                             </p>
                         </div>
-                        <button type="button" id="btn-sync-correlativo-hka" onclick="window.sincronizarCorrelativoNubeHKA && window.sincronizarCorrelativoNubeHKA()"
+                        <button type="button" id="btn-sync-correlativo-hka"
                             class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs rounded-none shadow-sm flex items-center justify-center gap-2 whitespace-nowrap transition-colors">
                             <span class="material-icons text-sm">cloud_download</span>
                             Consultar y Sincronizar Correlativo
@@ -1041,9 +1041,11 @@
 
     // Función para sincronizar correlativos desde la nube de The Factory HKA
     window.sincronizarCorrelativoNubeHKA = async function() {
+        if (window.__hkaSyncEnCurso) return;
         const btn = document.getElementById('btn-sync-correlativo-hka');
         const statusDiv = document.getElementById('status-sync-hka');
-        if (!btn || !statusDiv) return;
+        if (!btn || !statusDiv || btn.disabled) return;
+        window.__hkaSyncEnCurso = true;
 
         const serieInput = document.getElementById('hkaSerie');
         const serieVal = (serieInput?.value || '').trim().toUpperCase();
@@ -1102,6 +1104,7 @@
             statusDiv.innerHTML = `<div><strong>Error:</strong> ${e.message}</div>`;
             showMessage(e.message, 'red');
         } finally {
+            window.__hkaSyncEnCurso = false;
             btn.disabled = false;
             btn.innerHTML = `<span class="material-icons text-sm">cloud_download</span> Consultar y Sincronizar Correlativo`;
         }

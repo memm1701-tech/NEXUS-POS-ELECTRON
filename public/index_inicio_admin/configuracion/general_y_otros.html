@@ -122,19 +122,66 @@
         </div>
 
         <div class="nexus-card p-6">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-4">
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 flex items-center">
                         <i class="material-icons mr-2 text-gray-700">terminal</i>
-                        Mostrar Inicialización con Consola (DevTools)
+                        Mostrar Inicialización con Consola (CMD + Chrome DevTools)
                     </h3>
-                    <p class="text-sm text-gray-500 mt-1">Abre la ventana de consola técnica al iniciar la aplicación para ver todos los logs del sistema en tiempo real.</p>
+                    <p class="text-sm text-gray-500 mt-1">Mantiene abiertas la consola de sistema (CMD) y la consola DevTools sin cerrarse al cambiar entre Login, Administración y Caja.</p>
                 </div>
-                <input type="checkbox" id="local-show-console" class="h-6 w-6 cursor-pointer">
+                <div class="flex items-center gap-3">
+                    <button type="button" id="btn-reabrir-consolas" class="px-3 py-1.5 text-xs font-bold bg-gray-800 hover:bg-gray-900 text-white cursor-pointer">
+                        Reabrir Consolas
+                    </button>
+                    <input type="checkbox" id="local-show-console" class="h-6 w-6 cursor-pointer">
+                </div>
             </div>
             <div class="mt-4 bg-gray-50 p-3 text-xs text-gray-600 italic font-medium">
-                * Útil en proyectos compilados para diagnosticar errores de red, impresoras, base de datos e inicialización. Requiere reiniciar la app.
+                * Al activar/desactivar y guardar, ambas consolas se aplican al instante sin reiniciar.
             </div>
+        </div>
+
+        <div class="nexus-card p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800 flex items-center">
+                        <i class="material-icons mr-2 text-red-600">bug_report</i>
+                        Registro Automático de Errores (.md → VPS cada 48h)
+                    </h3>
+                    <p class="text-xs text-gray-500 mt-1">Captura errores de código, API/HTTP (404/500), BD, impresoras y sincronización en archivos .md locales con envío automático al VPS.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-enviar-errores-ahora" class="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                        Enviar Ahora
+                    </button>
+                    <button type="button" id="btn-abrir-carpeta-errores" class="px-3 py-1.5 text-xs font-bold bg-gray-200 hover:bg-gray-300 text-gray-800 cursor-pointer">
+                        Abrir Carpeta
+                    </button>
+                </div>
+            </div>
+            <div id="errores-resumen-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div class="bg-gray-50 p-3 border border-gray-200">
+                    <span class="text-gray-500 block">Eventos (periodo)</span>
+                    <strong id="err-total-periodo" class="text-base text-gray-800">-</strong>
+                </div>
+                <div class="bg-gray-50 p-3 border border-gray-200">
+                    <span class="text-gray-500 block">Errores únicos / Fatales</span>
+                    <strong id="err-unicos-fatales" class="text-base text-gray-800">-</strong>
+                </div>
+                <div class="bg-gray-50 p-3 border border-gray-200">
+                    <span class="text-gray-500 block">Pendientes .md</span>
+                    <strong id="err-pendientes-count" class="text-base text-gray-800">-</strong>
+                </div>
+                <div class="bg-gray-50 p-3 border border-gray-200">
+                    <span class="text-gray-500 block">Último envío</span>
+                    <strong id="err-ultimo-envio" class="text-xs text-gray-800">-</strong>
+                </div>
+            </div>
+            <div id="err-recientes-lista" class="text-xs bg-gray-50 border border-gray-200 p-3 max-h-40 overflow-y-auto font-mono text-gray-700">
+                Cargando resumen de errores...
+            </div>
+            <p id="err-accion-status" class="text-xs font-bold text-gray-600"></p>
         </div>
 
 
@@ -364,7 +411,72 @@
                 }
             });
 
+            function escHtmlErr(str) {
+                return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            async function cargarResumenErrores() {
+                const listaEl = document.getElementById('err-recientes-lista');
+                if (!window.nexusAPI || typeof window.nexusAPI.obtenerResumenErrores !== 'function') return;
+                try {
+                    const resp = await window.nexusAPI.obtenerResumenErrores();
+                    if (!resp || !resp.exito || !resp.resumen) return;
+                    const r = resp.resumen;
+                    const tEl = document.getElementById('err-total-periodo');
+                    const uEl = document.getElementById('err-unicos-fatales');
+                    const pEl = document.getElementById('err-pendientes-count');
+                    const eEl = document.getElementById('err-ultimo-envio');
+                    if (tEl) tEl.textContent = `${r.totalEventosPeriodo || 0} (warn: ${r.warnsContados || 0})`;
+                    if (uEl) uEl.textContent = `${r.erroresUnicosPeriodo || 0} / ${r.fatalesPeriodo || 0}`;
+                    if (pEl) pEl.textContent = String(r.pendientesCount || 0);
+                    if (eEl) eEl.textContent = r.ultimoEnvio || 'Nunca';
+                    if (listaEl) {
+                        if (!r.recientes || r.recientes.length === 0) {
+                            listaEl.innerHTML = '<span class="text-gray-500">Sin errores recientes en este periodo.</span>';
+                        } else {
+                            listaEl.innerHTML = r.recientes.map((item) =>
+                                `<div class="py-1 border-b border-gray-200 last:border-b-0">[${escHtmlErr(item.fecha)}] <strong>${escHtmlErr(item.nivel)}</strong> ${escHtmlErr(item.categoria)} (x${item.ocurrencias || 1}): ${escHtmlErr(item.mensaje)}</div>`
+                            ).join('');
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            const btnReabrirConsolas = document.getElementById('btn-reabrir-consolas');
+            if (btnReabrirConsolas) {
+                btnReabrirConsolas.addEventListener('click', async () => {
+                    if (!window.nexusAPI || typeof window.nexusAPI.reabrirConsolas !== 'function') return;
+                    await window.nexusAPI.reabrirConsolas();
+                });
+            }
+            const btnEnviarErrores = document.getElementById('btn-enviar-errores-ahora');
+            if (btnEnviarErrores) {
+                btnEnviarErrores.addEventListener('click', async () => {
+                    const st = document.getElementById('err-accion-status');
+                    if (st) st.textContent = '⏳ Sellando y enviando reporte .md al VPS...';
+                    try {
+                        const res = await window.nexusAPI.enviarErroresAhora();
+                        await cargarResumenErrores();
+                        if (st) {
+                            const sub = res && res.resultado ? res.resultado.subidos || 0 : 0;
+                            const pend = res && res.resumen ? res.resumen.pendientesCount || 0 : 0;
+                            st.textContent = `✅ Periodo sellado. Subidos: ${sub} | Pendientes: ${pend}`;
+                        }
+                    } catch (e) {
+                        if (st) st.textContent = `❌ Error: ${e.message}`;
+                    }
+                });
+            }
+            const btnAbrirCarpetaErr = document.getElementById('btn-abrir-carpeta-errores');
+            if (btnAbrirCarpetaErr) {
+                btnAbrirCarpetaErr.addEventListener('click', async () => {
+                    if (!window.nexusAPI || typeof window.nexusAPI.abrirCarpetaErrores !== 'function') return;
+                    await window.nexusAPI.abrirCarpetaErrores();
+                });
+            }
+
             init();
+            cargarResumenErrores();
         })();
     </script>
 </body>

@@ -115,3 +115,52 @@ test('Contrato IPC entre preload.js y main.js permanece simétrico y sin duplica
         assert.ok(handleCounts.has(ch), `Canal IPC invocado en preload.js sin handler en main.js: ${ch}`);
     }
 });
+
+test('template-factura adapta A4 al 100% para Presupuesto y Nota de Entrega sin doble padding', () => {
+    for (const tipoDoc of ['PRESUPUESTO / COTIZACIÓN', 'NOTA DE ENTREGA']) {
+        const html = tf.generarHTMLFactura({
+            tipoDocumento: tipoDoc,
+            factura: { numero: 'PRE-00000008', control: 'S/N', fecha: '2026-12-04', tasaCambio: 1011.73 },
+            items: [
+                { nombre: 'SERVICIO INSTALACION', cantidad: 5, precio: 213.87, total: 1069.35 },
+                { nombre: 'BALANZA DIGITAL', cantidad: 4, precio: 380, total: 1520 },
+            ],
+        }, 'A4');
+
+        assert.ok(html.includes('size: 210mm 297mm;'), `${tipoDoc}: @page debe definir tamaño A4 exacto`);
+        assert.ok(html.includes('margin: 0;'), `${tipoDoc}: @page no debe agregar márgenes extra`);
+
+        const printBlockMatch = html.match(/@media\s+print\s*\{([\s\S]*?)\n\s{8}\}/);
+        assert.ok(printBlockMatch, 'Debe existir bloque @media print');
+        const printCss = printBlockMatch[1];
+
+        assert.ok(/html\s*\{[^}]*padding:\s*0\s*!important;/i.test(printCss), 'html en @media print debe tener padding: 0 !important para evitar doble margen');
+        assert.ok(/body\s*\{[^}]*width:\s*100%\s*!important;/i.test(printCss), 'body en @media print debe ocupar width: 100% !important');
+        assert.ok(/body\s*\{[^}]*min-height:\s*296\.5mm\s*!important;/i.test(printCss), 'body en @media print debe llenar el alto A4 (296.5mm)');
+        assert.ok(/body\s*\{[^}]*overflow:\s*visible\s*!important;/i.test(printCss), 'body en @media print debe permitir overflow visible para múltiples páginas');
+        assert.equal(printCss.includes('html, body'), false, 'No se debe agrupar html, body en una misma regla con padding');
+    }
+});
+
+test('main.js y configuracion.html soportan formato A4 sin marginsType obsoleto', () => {
+    const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+    const startGen = main.indexOf("ipcMain.handle('generar-pdf-factura'");
+    const endGen = main.indexOf("ipcMain.handle('imprimir-pdf-factura'");
+    assert.ok(startGen !== -1 && endGen > startGen);
+    const blockGen = main.slice(startGen, endGen);
+
+    assert.ok(blockGen.includes("marginType: 'none'"), 'generar-pdf-factura debe usar marginType: none');
+    assert.ok(blockGen.includes('preferCSSPageSize: true'), 'generar-pdf-factura debe usar preferCSSPageSize: true');
+    assert.ok(blockGen.includes("printOptions.pageSize = 'A4'"), 'generar-pdf-factura debe soportar pageSize A4');
+    assert.equal(blockGen.includes('marginsType:'), false, 'No debe usar marginsType obsoleto de Electron antiguo');
+
+    const startImp = endGen;
+    const endImp = main.indexOf("ipcMain.handle('guardar-pdf-factura'");
+    assert.ok(endImp > startImp);
+    const blockImp = main.slice(startImp, endImp);
+    assert.ok(blockImp.includes("printOptions.pageSize = 'A4'"), 'imprimir-pdf-factura debe soportar pageSize A4');
+    assert.ok(blockImp.includes("dialogPrintOptions.pageSize = 'A4'"), 'dialogPrintOptions debe soportar pageSize A4');
+
+    const cfgHtml = fs.readFileSync(path.join(ROOT, 'public/index_cajera/configuracion/configuracion.html'), 'utf8');
+    assert.ok(cfgHtml.includes('<option value="A4">'), 'configuracion.html debe ofrecer opción A4');
+});

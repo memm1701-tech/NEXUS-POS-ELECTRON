@@ -47,13 +47,35 @@
         </div>
 
         <div class="p-4 border-b border-gray-200 text-left">
-            <label for="config-show-console" class="flex items-center justify-between text-gray-700 font-medium cursor-pointer">
-                <div>
-                    <span class="text-lg">Mostrar Inicialización con Consola (DevTools)</span>
-                    <p class="text-xs text-gray-500 font-normal mt-0.5">Abre la ventana de consola técnica al iniciar la aplicación para visualizar logs del sistema en ejecuciones compiladas.</p>
+            <div class="flex items-center justify-between gap-4">
+                <label for="config-show-console" class="flex-1 text-gray-700 font-medium cursor-pointer">
+                    <span class="text-lg">Mostrar Inicialización con Consola (CMD + DevTools)</span>
+                    <p class="text-xs text-gray-500 font-normal mt-0.5">Mantiene abiertas la consola de sistema (CMD) y Chrome DevTools al navegar entre pantallas.</p>
+                </label>
+                <div class="flex items-center gap-3">
+                    <button type="button" id="btn-reabrir-consolas-cajera" class="px-3 py-1.5 text-xs font-bold bg-gray-800 hover:bg-gray-900 text-white cursor-pointer">
+                        Reabrir Consolas
+                    </button>
+                    <input type="checkbox" id="config-show-console" class="h-5 w-5 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
                 </div>
-                <input type="checkbox" id="config-show-console" class="h-5 w-5 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
-            </label>
+            </div>
+        </div>
+
+        <div class="p-4 border-b border-gray-200 text-left bg-gray-50">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <span class="text-sm font-bold text-gray-800">Registro Automático de Errores (.md → VPS cada 48h)</span>
+                    <p id="cajera-err-resumen" class="text-xs text-gray-500 mt-0.5">Cargando estado del registro...</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-enviar-errores-cajera" class="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                        Enviar Ahora
+                    </button>
+                    <button type="button" id="btn-abrir-carpeta-errores-cajera" class="px-3 py-1.5 text-xs font-bold bg-gray-200 hover:bg-gray-300 text-gray-800 cursor-pointer">
+                        Abrir Carpeta
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- CONFIGURACIÓN DE RED LOCAL (MAESTRA / CAJA HIJA) -->
@@ -172,7 +194,7 @@
         </div>
 
         <div class="space-y-4 text-left p-6 border border-gray-200 bg-white rounded-none">
-            <!-- Header con título y conmutador tipo Translate / Tabs -->
+            <!-- Header con título, conmutador tipo Translate / Tabs y Checkbox Habilitar -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
                 <div>
                     <h2 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
@@ -180,14 +202,20 @@
                     </h2>
                     <p class="text-sm text-gray-500">Seleccione el modo y dispositivo de impresión para sus comprobantes y facturas.</p>
                 </div>
-                <!-- Botones tipo Translate / Segmented Control -->
-                <div class="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200 self-start sm:self-auto">
-                    <button type="button" id="tab-printer-thermal" class="px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 bg-[#2D3748] text-white shadow-sm flex items-center gap-2">
-                        <i class="fas fa-receipt"></i> Impresora Térmica (58/80 mm)
-                    </button>
-                    <button type="button" id="tab-printer-standard" class="px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 text-gray-600 hover:text-gray-900 flex items-center gap-2">
-                        <i class="fas fa-file-invoice"></i> Impresora Estándar (Carta / Oficio)
-                    </button>
+                <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                    <!-- Botones tipo Translate / Segmented Control -->
+                    <div class="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
+                        <button type="button" id="tab-printer-thermal" class="px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 bg-[#2D3748] text-white shadow-sm flex items-center gap-2">
+                            <i class="fas fa-receipt"></i> Impresora Térmica (58/80 mm)
+                        </button>
+                        <button type="button" id="tab-printer-standard" class="px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 text-gray-600 hover:text-gray-900 flex items-center gap-2">
+                            <i class="fas fa-file-invoice"></i> Impresora Estándar (Carta / Oficio)
+                        </button>
+                    </div>
+                    <label for="config-enable-printer" class="flex items-center cursor-pointer bg-white border border-gray-200 px-4 py-2 rounded-none shadow-sm">
+                        <span class="mr-3 text-sm font-bold text-gray-700">Habilitar</span>
+                        <input type="checkbox" id="config-enable-printer" checked class="h-6 w-6 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
+                    </label>
                 </div>
             </div>
 
@@ -222,6 +250,7 @@
                     <div class="space-y-2">
                         <label for="printer-standard-paper-select" class="block text-sm font-medium text-gray-700">Formato de Hoja Estándar:</label>
                         <select id="printer-standard-paper-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
+                            <option value="A4">Tamaño A4 (210 x 297 mm)</option>
                             <option value="CARTA">Tamaño Carta (Letter)</option>
                             <option value="OFICIO">Tamaño Oficio (Legal)</option>
                             <option value="MEDIA_CARTA">Media Carta (Half Letter / Memo)</option>
@@ -331,6 +360,7 @@
     const scaleVpsUrl = document.getElementById('scaleVpsUrl');
     const scaleBaudRate = document.getElementById('scaleBaudRate');
     const enableScaleCheckbox = document.getElementById('config-enable-scale'); 
+    const enablePrinterCheckbox = document.getElementById('config-enable-printer');
     const multicurrencyCheckbox = document.getElementById('config-multicurrency');
     const validarEliminarCheckbox = document.getElementById('config-validar-eliminar');
     const showConsoleCheckbox = document.getElementById('config-show-console');
@@ -784,9 +814,15 @@
         let basculaLoaded = false;
 
         try {
-            const facturaDataRaw = await window.nexusAPI.obtenerConfiguracion('config_factura');
+            const [facturaDataRaw, habilitarImpresionRaw] = await Promise.all([
+                window.nexusAPI.obtenerConfiguracion('config_factura'),
+                window.nexusAPI.obtenerConfiguracion('habilitar_impresion')
+            ]);
+
+            let parsedFacturaData = null;
             if (facturaDataRaw) {
                 const data = JSON.parse(facturaDataRaw);
+                parsedFacturaData = data;
 
                 // 1. Pestaña de tipo de impresora activa
                 const savedPrinterType = data.tipoImpresora || 'TERMICA';
@@ -805,13 +841,13 @@
 
                 // 3. Impresora Estándar
                 const savedStandardPrinter = data.impresoraEstandarSeleccionada;
-                const savedStandardPaper = data.tamañoPapelEstandar || 'CARTA';
+                const savedStandardPaper = data.tamañoPapelEstandar || 'A4';
                 if (savedStandardPrinter && impresorasValidas.includes(savedStandardPrinter)) {
                     if (printerStandardSelect) printerStandardSelect.value = savedStandardPrinter;
                 }
                 if (printerStandardPaperSelect) {
-                    const validPapers = ['CARTA', 'OFICIO', 'MEDIA_CARTA'];
-                    printerStandardPaperSelect.value = validPapers.includes(savedStandardPaper) ? savedStandardPaper : 'CARTA';
+                    const validPapers = ['A4', 'CARTA', 'OFICIO', 'MEDIA_CARTA'];
+                    printerStandardPaperSelect.value = validPapers.includes(savedStandardPaper) ? savedStandardPaper : 'A4';
                 }
 
                 // 4. Logotipo PNG
@@ -841,6 +877,17 @@
                 updateLogoUI('');
                 if (multicurrencyCheckbox) multicurrencyCheckbox.checked = false; 
             }
+
+            if (enablePrinterCheckbox) {
+                let isPrinterEnabled = true;
+                if (habilitarImpresionRaw !== null && habilitarImpresionRaw !== undefined && String(habilitarImpresionRaw).trim() !== '') {
+                    const norm = String(habilitarImpresionRaw).trim().toLowerCase();
+                    isPrinterEnabled = (norm !== 'false' && norm !== '0');
+                } else if (parsedFacturaData && parsedFacturaData.enablePrinter !== undefined) {
+                    isPrinterEnabled = (parsedFacturaData.enablePrinter !== false);
+                }
+                enablePrinterCheckbox.checked = isPrinterEnabled;
+            }
         } catch (error) {
             console.error("Error al cargar Factura:", error);
         }
@@ -853,6 +900,17 @@
         } catch (error) {
             console.error("Error al cargar preferencia de consola:", error);
         }
+
+        try {
+            if (window.nexusAPI && typeof window.nexusAPI.obtenerResumenErrores === 'function') {
+                const respErr = await window.nexusAPI.obtenerResumenErrores();
+                const resumenEl = document.getElementById('cajera-err-resumen');
+                if (resumenEl && respErr && respErr.exito && respErr.resumen) {
+                    const r = respErr.resumen;
+                    resumenEl.textContent = `Periodo: ${r.totalEventosPeriodo || 0} eventos (${r.erroresUnicosPeriodo || 0} únicos) | Pendientes: ${r.pendientesCount || 0} | Último envío: ${r.ultimoEnvio || 'Nunca'}`;
+                }
+            }
+        } catch (_) {}
 
         try {
             const basculaDataRaw = await window.nexusAPI.obtenerConfiguracion('config_bascula');
@@ -970,6 +1028,10 @@
             facturaData.ultimoCambio = (function(){let d=new Date();let c=new Date(d.getTime()+(d.getTimezoneOffset()*60000)-(4*3600000));let p=(n)=>String(n).padStart(2,'0');return c.getFullYear()+'-'+p(c.getMonth()+1)+'-'+p(c.getDate())+' '+p(c.getHours())+':'+p(c.getMinutes())+':'+p(c.getSeconds());})();
             facturaData.modificadoPor = userId;
             
+            // Estado habilitar/deshabilitar impresión
+            const enablePrinterState = enablePrinterCheckbox ? enablePrinterCheckbox.checked : true;
+            facturaData.enablePrinter = enablePrinterState;
+
             // Tipo de impresora activa
             facturaData.tipoImpresora = currentActivePrinterType;
 
@@ -999,6 +1061,7 @@
             }
 
             await window.nexusAPI.guardarConfiguracion('config_factura', JSON.stringify(facturaData));
+            await window.nexusAPI.guardarConfiguracion('habilitar_impresion', enablePrinterState ? 'true' : 'false');
             await window.nexusAPI.guardarConfiguracion('config_auto_productos', JSON.stringify(window.autoProductsSelected));
             console.log("💾 [CONFIG] Productos automáticos guardados en SQLite:", window.autoProductsSelected);
             if (showConsoleCheckbox) {
@@ -1080,6 +1143,38 @@
     }
 
     saveConfigBtn.addEventListener('click', saveConfiguration);
+
+    const btnReabrirConsCajera = document.getElementById('btn-reabrir-consolas-cajera');
+    if (btnReabrirConsCajera) {
+        btnReabrirConsCajera.addEventListener('click', async () => {
+            if (window.nexusAPI && typeof window.nexusAPI.reabrirConsolas === 'function') {
+                await window.nexusAPI.reabrirConsolas();
+            }
+        });
+    }
+    const btnEnviarErrCajera = document.getElementById('btn-enviar-errores-cajera');
+    if (btnEnviarErrCajera) {
+        btnEnviarErrCajera.addEventListener('click', async () => {
+            const resumenEl = document.getElementById('cajera-err-resumen');
+            if (resumenEl) resumenEl.textContent = '⏳ Sellando y enviando reporte .md...';
+            try {
+                const res = await window.nexusAPI.enviarErroresAhora();
+                const r = res && res.resumen ? res.resumen : {};
+                const sub = res && res.resultado ? res.resultado.subidos || 0 : 0;
+                if (resumenEl) resumenEl.textContent = `✅ Subidos: ${sub} | Pendientes: ${r.pendientesCount || 0} | Último envío: ${r.ultimoEnvio || 'Nunca'}`;
+            } catch (e) {
+                if (resumenEl) resumenEl.textContent = `❌ Error: ${e.message}`;
+            }
+        });
+    }
+    const btnAbrirCarpetaCajera = document.getElementById('btn-abrir-carpeta-errores-cajera');
+    if (btnAbrirCarpetaCajera) {
+        btnAbrirCarpetaCajera.addEventListener('click', async () => {
+            if (window.nexusAPI && typeof window.nexusAPI.abrirCarpetaErrores === 'function') {
+                await window.nexusAPI.abrirCarpetaErrores();
+            }
+        });
+    }
 
     function iniciarBuscadorAutoProductos() {
         const searchInput = document.getElementById('auto-product-search');

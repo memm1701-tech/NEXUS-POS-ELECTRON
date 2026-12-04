@@ -511,9 +511,21 @@ async function imprimirReciboGasto(gastoData) {
     let printerName = null;
     let printerSize = "58"; 
     try {
+        const habRaw = await window.nexusAPI.obtenerConfiguracion('habilitar_impresion');
+        if (habRaw !== null && habRaw !== undefined && String(habRaw).trim() !== '') {
+            const norm = String(habRaw).trim().toLowerCase();
+            if (norm === 'false' || norm === '0') {
+                console.log("⏸️ [GASTOS] Impresión deshabilitada en Configuración General. Se omite recibo.");
+                return;
+            }
+        }
         const configDataRaw = await window.nexusAPI.obtenerConfiguracion('config_factura');
         if (configDataRaw) {
             const configFactura = JSON.parse(configDataRaw);
+            if ((habRaw === null || habRaw === undefined || String(habRaw).trim() === '') && configFactura.enablePrinter === false) {
+                console.log("⏸️ [GASTOS] Impresión deshabilitada en config_factura. Se omite recibo.");
+                return;
+            }
             printerName = configFactura.impresoraSeleccionada;
             if(configFactura.tamañoImpresora) printerSize = configFactura.tamañoImpresora;
         }

@@ -38,27 +38,49 @@ async function cargarMetodosFacturacion() {
 
     try {
 
-        const ip = (window.nexusAPI && typeof window.nexusAPI.obtenerIpMaestro === 'function')
+        const containerPre = document.getElementById('dynamic-payment-methods-container');
 
-            ? (await window.nexusAPI.obtenerIpMaestro() || '127.0.0.1')
+        if (!containerPre) return;
 
-            : '127.0.0.1';
+        let metodosLista = [];
 
-        const resp = await fetch(`http://${ip}:3000/api/maestro/metodos-pago`);
+        try {
 
-        if (!resp.ok) throw new Error("Error HTTP " + resp.status);
+            const ip = (window.nexusAPI && typeof window.nexusAPI.obtenerIpMaestro === 'function')
 
-        const metodos = await resp.json();
+                ? (await window.nexusAPI.obtenerIpMaestro() || '127.0.0.1')
 
-        
+                : '127.0.0.1';
 
-        window.metodosPagoDinámicos = metodos.data || [];
+            const resp = await fetch(`http://${ip}:3000/api/maestro/metodos-pago`, { signal: AbortSignal.timeout(4000) });
 
-        
+            if (!resp.ok) throw new Error("Error HTTP " + resp.status);
+
+            const metodos = await resp.json();
+
+            metodosLista = metodos.data || [];
+
+        } catch (errFetch) {
+
+            if (window.nexusAPI && typeof window.nexusAPI.obtenerMetodosPagoLocal === 'function') {
+
+                const resLocal = await window.nexusAPI.obtenerMetodosPagoLocal();
+
+                metodosLista = Array.isArray(resLocal) ? resLocal : (resLocal?.data || []);
+
+            } else {
+
+                throw errFetch;
+
+            }
+
+        }
 
         const container = document.getElementById('dynamic-payment-methods-container');
 
         if (!container) return;
+
+        window.metodosPagoDinámicos = metodosLista;
 
         container.innerHTML = '';
 
@@ -196,7 +218,7 @@ async function cargarMetodosFacturacion() {
 
                 } else {
 
-                    checkPMHideLogic();
+                    if (typeof window.checkPMHideLogic === 'function') window.checkPMHideLogic();
 
                 }
 
@@ -218,7 +240,19 @@ async function cargarMetodosFacturacion() {
 
 // Ejecutar directamente porque facturacion.html se carga dinámicamente vía fetch/innerHTML
 
-setTimeout(() => {
+var __metodosToken = (window.__metodosFacturacionToken = (window.__metodosFacturacionToken || 0) + 1);
+
+if (window.__metodosFacturacionTimer) {
+
+    clearTimeout(window.__metodosFacturacionTimer);
+
+}
+
+window.__metodosFacturacionTimer = setTimeout(() => {
+
+    window.__metodosFacturacionTimer = null;
+
+    if (window.__metodosFacturacionToken !== __metodosToken) return;
 
     cargarMetodosFacturacion();
 
@@ -674,7 +708,7 @@ setTimeout(() => {
 
     <div class="w-full lg:flex-1 lg:max-w-xl">
 
-        <h2 class="text-lg sm:text-xl font-bold text-gray-800 mb-2">Seleccionar Cliente (C)</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-gray-800 mb-2">Seleccionar Cliente (F7)</h2>
 
         <div class="flex items-center space-x-2">
 
@@ -732,7 +766,7 @@ setTimeout(() => {
 
                 class="bg-[#2D3748] hover:bg-[#1A202C] text-white font-bold py-2 px-3 sm:px-5 rounded-none shadow-md transition duration-200 flex items-center justify-center text-xs sm:text-sm whitespace-nowrap">
 
-            <i class="fas fa-boxes mr-1.5 sm:mr-2"></i> CATÁLOGO (P)
+            <i class="fas fa-boxes mr-1.5 sm:mr-2"></i> CATÁLOGO (F8)
 
         </button>
 
@@ -870,7 +904,7 @@ setTimeout(() => {
 
                         <div class="flex-1">
 
-                            <h3 class="text-lg font-medium text-gray-700">Buscar codigo (barra)</h3>
+                            <h3 class="text-lg font-medium text-gray-700">Buscar código (Alt+B)</h3>
 
                             <div class="autocomplete-container">
 
@@ -951,18 +985,6 @@ setTimeout(() => {
                    class="mt-1 block w-full rounded-none border-gray-300 shadow-sm p-3 text-lg text-right bg-gray-100" 
 
                    placeholder="Peso (Kg)">
-
-            
-
-            <button id="btn-tara" onclick="window.tarearBalanza()" title="Aplicar Tara"
-
-                    class="mt-1 px-6 min-w-[85px] flex-shrink-0 flex flex-col justify-center items-center rounded-none bg-[#2D3748] hover:bg-black text-white shadow-sm transition-all active:scale-95">
-
-                <i class="fas fa-balance-scale-left text-sm mb-0.5"></i>
-
-                <span class="text-[10px] font-bold">TARA</span>
-
-            </button>
 
         </div>
 
@@ -1124,6 +1146,32 @@ setTimeout(() => {
 
                     </div>
 
+                </div>
+
+                <div id="barra-atajos-facturacion" class="w-full bg-gray-50 border-y border-gray-200 px-4 py-2.5 my-2 md:col-span-10">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600 uppercase tracking-wide">
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F1</kbd> Productos</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F2</kbd> Cobrar</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F3</kbd> Confirmar</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F4</kbd> Guardar</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F6</kbd> Presupuesto</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F7</kbd> Cliente</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F8</kbd> Catálogo</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">F9</kbd> Cantidad</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">Alt+B</kbd> Código</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">N*</kbd> Multiplicar</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">+/-</kbd> ±1 Cant.</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">Alt+Supr</kbd> Quitar</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">Alt+1/2/3</kbd> Tarifa</span>
+                        <span class="text-gray-300 select-none">|</span>
+                        <span class="font-bold text-gray-500 whitespace-nowrap">Pagos:</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">↑↓</kbd> Mover</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">T</kbd> Total</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">R</kbd> Restante</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">L</kbd> Limpiar</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">V</kbd> Vuelto</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-800 font-bold text-[11px]">Enter</kbd> Procesar</span>
+                    </div>
                 </div>
 
 
@@ -1314,7 +1362,10 @@ setTimeout(() => {
 
             <div class="space-y-4">
 
-                <h3 class="text-lg font-semibold text-gray-700 mb-3 border-b pb-1">Ingreso de Pagos</h3>
+                <div class="flex items-center justify-between gap-2 mb-3 border-b pb-1">
+                    <h3 class="text-lg font-semibold text-gray-700">Ingreso de Pagos</h3>
+                    <span class="text-xs text-gray-500 font-medium">Atajos: <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 text-gray-700 font-bold">↑↓</kbd> Mover · <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 text-gray-700 font-bold">T</kbd> Total · <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 text-gray-700 font-bold">R</kbd> Restante · <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 text-gray-700 font-bold">L</kbd> Limpiar · <kbd class="px-1.5 py-0.5 bg-gray-100 border border-gray-300 text-gray-700 font-bold">V</kbd> Vuelto</span>
+                </div>
 
                 <div class="grid grid-cols-2 gap-4" id="dynamic-payment-methods-container">
 
@@ -1466,15 +1517,18 @@ setTimeout(() => {
 
                 <div class="space-y-3 flex flex-col">
 
-                    <h3 class="text-xl font-bold mb-3 border-b pb-2 text-green-700 flex justify-between items-center">
+                    <h3 class="text-xl font-bold mb-3 border-b pb-2 text-green-700 flex justify-between items-center gap-2">
 
-                        Vuelto (Cambio)
+                        <span>Vuelto (Cambio)</span>
 
-                        <button type="button" onclick="window.addVueltoRow()" id="btn-add-vuelto-header" class="hidden text-sm bg-[#2D3748] hover:bg-[#1A202C] text-white px-2 py-1 rounded-none shadow">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500 font-medium"><kbd class="px-1.5 py-0.5 bg-white border border-gray-300 text-gray-700 font-bold">R</kbd> Restante</span>
+                            <button type="button" onclick="window.addVueltoRow()" id="btn-add-vuelto-header" class="hidden text-sm bg-[#2D3748] hover:bg-[#1A202C] text-white px-2 py-1 rounded-none shadow">
 
-                            <i class="fas fa-plus"></i> Añadir
+                                <i class="fas fa-plus"></i> Añadir
 
-                        </button>
+                            </button>
+                        </div>
 
                     </h3> 
 
@@ -3502,7 +3556,88 @@ setTimeout(() => {
 
 <script type="module">
 
+const __mountedMetodosToken = window.__metodosFacturacionToken || 0;
 
+if (typeof window.__limpiarVistaActiva === 'function') {
+    try { window.__limpiarVistaActiva(); } catch (_) {}
+}
+
+const __facturacionAbort = new AbortController();
+const __facturacionSignal = __facturacionAbort.signal;
+const __viewToken = (window.__facturacionViewToken = (window.__facturacionViewToken || 0) + 1);
+const isVistaActiva = () => window.__facturacionViewToken === __viewToken && !!document.getElementById('cart-items');
+
+window.isProcessingSale = false;
+window.isInjectingAutoProducts = false;
+window.isSavingInvoice = false;
+window.exactTotalBs = 0;
+window.exactTotalUsd = 0;
+window.faltanteBsActual = 0;
+window.esPagoDeDeuda = null;
+window.currentProcessingSaleId = null;
+window.clienteCreditoSeleccionado = null;
+window.ncPagosReintegro = null;
+window.ultimoComprobanteHKA = null;
+window.currentGeneratedPDFData = null;
+window.multiplicadorCantidadActivo = null;
+window.indiceEliminarPendiente = null;
+
+window.__limpiarVistaActiva = () => {
+    try { __facturacionAbort.abort(); } catch (_) {}
+    if (typeof scanTimer !== 'undefined' && scanTimer) {
+        clearTimeout(scanTimer);
+        scanTimer = null;
+    }
+    if (typeof _filterDebounceTimer !== 'undefined' && _filterDebounceTimer) {
+        clearTimeout(_filterDebounceTimer);
+        _filterDebounceTimer = null;
+    }
+    if (typeof extendedSearchTimeout !== 'undefined' && extendedSearchTimeout) {
+        clearTimeout(extendedSearchTimeout);
+        extendedSearchTimeout = null;
+    }
+    if (window.__sseReconexionTimer) {
+        clearTimeout(window.__sseReconexionTimer);
+        window.__sseReconexionTimer = null;
+    }
+    if (window.__debounceCambioProductosSSE) {
+        clearTimeout(window.__debounceCambioProductosSSE);
+        window.__debounceCambioProductosSSE = null;
+    }
+    if (window.__metodosFacturacionTimer && window.__metodosFacturacionToken === __mountedMetodosToken) {
+        clearTimeout(window.__metodosFacturacionTimer);
+        window.__metodosFacturacionTimer = null;
+    }
+    if (window.receptorActivoSSE) {
+        try { window.receptorActivoSSE.close(); } catch (_) {}
+        window.receptorActivoSSE = null;
+    }
+    if (window.__tasaActualizadaHandler) {
+        window.removeEventListener('tasaActualizadaBackground', window.__tasaActualizadaHandler);
+    }
+    if (window.__categoriasActualizadasHandler) {
+        window.removeEventListener('categoriasActualizadasBackground', window.__categoriasActualizadasHandler);
+    }
+    if (window.productosActualizadosHandler) {
+        window.removeEventListener('productosActualizadosBackground', window.productosActualizadosHandler);
+        if (window.parent && window.parent !== window) {
+            try { window.parent.removeEventListener('productosActualizadosBackground', window.productosActualizadosHandler); } catch (_) {}
+        }
+    }
+    window.getCartLength = null;
+    window.isProcessingSale = false;
+    window.isInjectingAutoProducts = false;
+    window.isSavingInvoice = false;
+};
+
+function escapeHtmlFacturacion(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 function updateWeightUI(isEnabled) {
 
@@ -3626,50 +3761,11 @@ function updateWeightUI(isEnabled) {
 
 
 
-window.tarearBalanza = function() {
-
-    if (window.nexusAPI && window.nexusAPI.tarearBalanza) {
-
-        window.nexusAPI.tarearBalanza();
-
-        
-
-        // Efecto visual inmediato para que la cajera sepa que funcionó
-
-        const input = document.getElementById('cantidad');
-
-        if(input) {
-
-            input.value = "0.000";
-
-            input.classList.add('bg-blue-100', 'text-blue-800');
-
-            setTimeout(() => {
-
-                input.classList.remove('bg-blue-100', 'text-blue-800');
-
-            }, 300);
-
-        }
-
-        
-
-        if (typeof messageBox === 'function') messageBox("Báscula puesta a cero (Tara aplicada).", 'bg-gray-800');
-
-    } else {
-
-        console.warn("La API de la báscula no está disponible.");
-
-    }
-
-};
-
-
-
 if (window.__tasaActualizadaHandler) {
     window.removeEventListener('tasaActualizadaBackground', window.__tasaActualizadaHandler);
 }
 window.__tasaActualizadaHandler = (e) => {
+    if (!isVistaActiva()) return;
     const pModal = document.getElementById('payment-modal');
     if (pModal && !pModal.classList.contains('hidden') && pModal.style.display !== 'none') return;
 
@@ -3695,17 +3791,18 @@ window.__tasaActualizadaHandler = (e) => {
         }
     }
 };
-window.addEventListener('tasaActualizadaBackground', window.__tasaActualizadaHandler);
+window.addEventListener('tasaActualizadaBackground', window.__tasaActualizadaHandler, { signal: __facturacionSignal });
 
 if (window.__categoriasActualizadasHandler) {
     window.removeEventListener('categoriasActualizadasBackground', window.__categoriasActualizadasHandler);
 }
 window.__categoriasActualizadasHandler = () => {
+    if (!isVistaActiva()) return;
     if (typeof cargarCategorias === 'function') {
         cargarCategorias();
     }
 };
-window.addEventListener('categoriasActualizadasBackground', window.__categoriasActualizadasHandler);
+window.addEventListener('categoriasActualizadasBackground', window.__categoriasActualizadasHandler, { signal: __facturacionSignal });
 
 
 
@@ -3836,6 +3933,8 @@ async function loadBasculaConfigAndInitSocket() {
                 // 3. RECEPTOR: Escuchar el evento que enviará Electron
 
                 window.nexusAPI.onPesoRecibido((pesoPuro) => {
+
+                    if (!isVistaActiva()) return;
 
                     // Validar si estamos en modo manual
 
@@ -4075,7 +4174,10 @@ const style = document.createElement('style');
 
     `;
 
-    document.head.appendChild(style);
+    if (!document.getElementById('facturacion-dynamic-styles')) {
+        style.id = 'facturacion-dynamic-styles';
+        document.head.appendChild(style);
+    }
 
 
 
@@ -4361,7 +4463,9 @@ function filterProducts(query, type, resultsId) {
 
     let globalCategories = [];
 
-    window.dolarExchangeRate = 1.00;
+    if (!(typeof window.dolarExchangeRate === 'number' && window.dolarExchangeRate > 0)) {
+        window.dolarExchangeRate = 1.00;
+    }
 
     let printerSize = "58";
 
@@ -4471,11 +4575,489 @@ function applyHighlight(items, focusIndex) {
 
 }
 
+window.aplicarAtajoMontoPago = function(inputElement, modo) {
+
+    if (!inputElement || (modo !== 'total' && modo !== 'restante')) return;
+
+    let totalBs = Number(window.exactTotalBs) || 0;
+
+    const tasaActual = (typeof window.dolarExchangeRate === 'number' && window.dolarExchangeRate > 0) ? window.dolarExchangeRate : 1;
+
+    const porcentajePercibido = parseFloat(document.getElementById('monto-percibido')?.value) || 0;
+
+    if (porcentajePercibido > 0) {
+
+        totalBs += totalBs * (porcentajePercibido / 100);
+
+    }
+
+    if (totalBs <= 0) return;
+
+    const esDivisa = (inputElement.getAttribute('data-moneda') || 'BS').toUpperCase() === 'USD';
+
+    const aplicaIgtf = typeof currentEmissionMode !== 'undefined' &&
+        currentEmissionMode !== 'TICKET_NO_FISCAL' &&
+        typeof isSujetoPasivoEspecial !== 'undefined' &&
+        isSujetoPasivoEspecial === true;
+
+    const redondearUsdSinDeficit = (rawUsd, otrosBs, otrosUsd, vueltoUsd) => {
+
+        const positivo = Math.max(0, rawUsd);
+
+        let usd = Math.round(positivo * 100) / 100;
+
+        const calcularCubiertoBs = (usdCandidato) => {
+
+            const usdTotal = otrosUsd + usdCandidato;
+
+            const dolaresNetos = Math.max(0, usdTotal - vueltoUsd);
+
+            const brutoTotalBs = usdTotal * tasaActual;
+
+            const faltanteAntesUsd = Math.max(0, totalBs - otrosBs);
+
+            let igtfBs = 0;
+
+            if (aplicaIgtf && dolaresNetos > 0) {
+
+                const baseIgtf = Math.min(dolaresNetos * tasaActual, faltanteAntesUsd);
+
+                igtfBs = baseIgtf * 0.03;
+
+            }
+
+            return otrosBs + (brutoTotalBs - igtfBs);
+
+        };
+
+        if (totalBs - calcularCubiertoBs(usd) > 0.01) {
+
+            usd = Math.ceil((positivo - 1e-9) * 100) / 100;
+
+        }
+
+        return usd;
+
+    };
+
+    let valorFinal = 0;
+
+    if (modo === 'total') {
+
+        if (!esDivisa) {
+
+            valorFinal = Math.max(0, totalBs);
+
+        } else {
+
+            const rawUsd = aplicaIgtf ? ((totalBs * 1.03) / tasaActual) : (totalBs / tasaActual);
+
+            valorFinal = redondearUsdSinDeficit(rawUsd, 0, 0, 0);
+
+        }
+
+    } else {
+
+        let otrosBsPagados = 0;
+
+        let otrosDolarPagados = 0;
+
+        document.querySelectorAll('.payment-input').forEach(inp => {
+
+            if (inp === inputElement) return;
+
+            const val = parseFloat(inp.value) || 0;
+
+            if (val <= 0) return;
+
+            const moneda = (inp.getAttribute('data-moneda') || 'BS').toUpperCase();
+
+            if (moneda === 'USD') otrosDolarPagados += val;
+
+            else otrosBsPagados += val;
+
+        });
+
+        let totalVueltoDolar = 0;
+
+        document.querySelectorAll('.vuelto-input').forEach(inp => {
+
+            const val = parseFloat(inp.value) || 0;
+
+            if (val <= 0) return;
+
+            const moneda = (inp.getAttribute('data-moneda') || 'BS').toUpperCase();
+
+            if (moneda === 'USD') totalVueltoDolar += val;
+
+        });
+
+        if (!esDivisa) {
+
+            if (!aplicaIgtf || otrosDolarPagados <= 0) {
+
+                valorFinal = Math.max(0, totalBs - otrosBsPagados - (otrosDolarPagados * tasaActual));
+
+            } else {
+
+                const dolaresNetos = Math.max(0, otrosDolarPagados - totalVueltoDolar);
+
+                const valorBrutoOtrosUsdBs = otrosDolarPagados * tasaActual;
+
+                const limiteNetoUsdBs = dolaresNetos * tasaActual;
+
+                let fObjetivo = valorBrutoOtrosUsdBs / 1.03;
+
+                if (fObjetivo >= limiteNetoUsdBs) {
+
+                    fObjetivo = valorBrutoOtrosUsdBs - (limiteNetoUsdBs * 0.03);
+
+                }
+
+                valorFinal = Math.max(0, totalBs - otrosBsPagados - fObjetivo);
+
+            }
+
+        } else {
+
+            const faltanteAntesDeDolares = Math.max(0, totalBs - otrosBsPagados);
+
+            if (faltanteAntesDeDolares <= 0.005) {
+
+                valorFinal = 0;
+
+            } else {
+
+                let rawUsd = 0;
+
+                if (!aplicaIgtf) {
+
+                    rawUsd = Math.max(0, (faltanteAntesDeDolares / tasaActual) - otrosDolarPagados);
+
+                } else {
+
+                    let dolarTotalObjetivo = (faltanteAntesDeDolares * 1.03) / tasaActual;
+
+                    if (totalVueltoDolar > 0 && Math.max(0, dolarTotalObjetivo - totalVueltoDolar) * tasaActual < faltanteAntesDeDolares) {
+
+                        dolarTotalObjetivo = (faltanteAntesDeDolares / tasaActual - 0.03 * totalVueltoDolar) / 0.97;
+
+                    }
+
+                    rawUsd = Math.max(0, dolarTotalObjetivo - otrosDolarPagados);
+
+                }
+
+                valorFinal = rawUsd <= 0.005
+                    ? 0
+                    : redondearUsdSinDeficit(rawUsd, otrosBsPagados, otrosDolarPagados, totalVueltoDolar);
+
+            }
+
+        }
+
+    }
+
+    const textoValor = valorFinal > 0.005 ? valorFinal.toFixed(2) : '';
+
+    inputElement.value = textoValor;
+
+    if (typeof window.getDynamicPagoMovilInput === 'function' && inputElement === window.getDynamicPagoMovilInput()) {
+
+        const pmMonto = document.getElementById('pm-monto');
+
+        if (pmMonto) pmMonto.value = textoValor;
+
+    }
+
+    inputElement.dispatchEvent(new Event('input', { bubbles: true }));
+
+    if (typeof calculatePaymentSummary === 'function') calculatePaymentSummary();
+
+    if (typeof inputElement.select === 'function') inputElement.select();
+
+};
+
+window.multiplicadorCantidadActivo = null;
+
+window.extraerMultiplicadorBusqueda = function(rawValue) {
+
+    const texto = String(rawValue || '').trim();
+
+    const match = texto.match(/^(\d+(?:[.,]\d+)?)\s*\*\s*(.*)$/);
+
+    if (!match) return { multiplicador: null, termino: texto };
+
+    const parsed = parseFloat(match[1].replace(',', '.'));
+
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 99999) {
+
+        return { multiplicador: parsed, termino: match[2].trim() };
+
+    }
+
+    return { multiplicador: null, termino: texto };
+
+};
+
+window.enfocarCantidadUltimoItem = function() {
+
+    if (window.modoOperacion === 'ANULACION_NO_FISCAL') return;
+
+    if (!Array.isArray(cart) || cart.length === 0) return;
+
+    const inputs = document.querySelectorAll('#cart-items .quantity-input');
+
+    if (inputs.length === 0) return;
+
+    const ultimo = inputs[inputs.length - 1];
+
+    ultimo.focus();
+
+    if (typeof ultimo.select === 'function') ultimo.select();
+
+};
+
+window.ajustarCantidadUltimoItem = function(delta) {
+
+    if (window.modoOperacion === 'ANULACION_NO_FISCAL') return;
+
+    if (!Array.isArray(cart) || cart.length === 0) return;
+
+    const idx = cart.length - 1;
+
+    const item = cart[idx];
+
+    if (!item || item.id === 'PAGO-DEUDA') return;
+
+    const actual = Number(item.cantidad) || 1;
+
+    const nueva = Math.round((actual + delta) * 1000) / 1000;
+
+    if (nueva <= 0) return;
+
+    if (typeof updateCartItemQuantity === 'function') updateCartItemQuantity(idx, nueva);
+
+};
+
+window.eliminarUltimoItemCarrito = function() {
+
+    if (window.modoOperacion === 'ANULACION_NO_FISCAL') return;
+
+    if (!Array.isArray(cart) || cart.length === 0) return;
+
+    const idx = cart.length - 1;
+
+    if (typeof removeCartItem === 'function') removeCartItem(idx);
+
+    else if (typeof window.removeItemFromCart === 'function') window.removeItemFromCart(idx);
+
+};
+
+window.cambiarTarifaItemRapido = function(tier) {
+
+    if (!['p1', 'p2', 'p3'].includes(tier)) return;
+
+    if (window.modoOperacion === 'ANULACION_NO_FISCAL') return;
+
+    if (!Array.isArray(cart) || cart.length === 0) return;
+
+    let idx = cart.length - 1;
+
+    const activeRow = document.activeElement?.closest?.('#cart-items tr');
+
+    if (activeRow && activeRow.parentElement) {
+
+        const rowIdx = Array.from(activeRow.parentElement.children).indexOf(activeRow);
+
+        if (rowIdx >= 0 && rowIdx < cart.length) idx = rowIdx;
+
+    }
+
+    if (typeof window.updateItemTier === 'function') window.updateItemTier(idx, tier);
+
+};
+
+window.limpiarMontosPago = function(inputEnfocado) {
+
+    document.querySelectorAll('.payment-input').forEach(inp => { inp.value = ''; });
+
+    const pmMonto = document.getElementById('pm-monto');
+
+    if (pmMonto) pmMonto.value = '';
+
+    if (typeof checkPMHideLogic === 'function') checkPMHideLogic();
+
+    if (typeof calculatePaymentSummary === 'function') calculatePaymentSummary();
+
+    const destino = (inputEnfocado && inputEnfocado.classList && inputEnfocado.classList.contains('payment-input'))
+        ? inputEnfocado
+        : document.querySelector('#dynamic-payment-methods-container .payment-input');
+
+    if (destino) {
+
+        destino.focus();
+
+        if (typeof destino.select === 'function') destino.select();
+
+    }
+
+};
+
+window.navegarInputLista = function(selector, inputActual, direccion) {
+
+    const lista = Array.from(document.querySelectorAll(selector)).filter(el => !el.disabled && !el.closest('.hidden') && el.style.display !== 'none');
+
+    if (lista.length === 0) return;
+
+    const idx = lista.indexOf(inputActual);
+
+    const siguienteIdx = idx === -1 ? 0 : (idx + direccion + lista.length) % lista.length;
+
+    const destino = lista[siguienteIdx];
+
+    if (destino) {
+
+        destino.focus();
+
+        if (typeof destino.select === 'function') destino.select();
+
+    }
+
+};
+
+window.aplicarAtajoVueltoRestante = function(vueltoInput) {
+
+    if (!vueltoInput) return;
+
+    let totalBs = Number(window.exactTotalBs) || 0;
+
+    const tasaActual = (typeof window.dolarExchangeRate === 'number' && window.dolarExchangeRate > 0) ? window.dolarExchangeRate : 1;
+
+    const porcentajePercibido = parseFloat(document.getElementById('monto-percibido')?.value) || 0;
+
+    if (porcentajePercibido > 0) totalBs += totalBs * (porcentajePercibido / 100);
+
+    const aplicaIgtf = typeof currentEmissionMode !== 'undefined' &&
+        currentEmissionMode !== 'TICKET_NO_FISCAL' &&
+        typeof isSujetoPasivoEspecial !== 'undefined' &&
+        isSujetoPasivoEspecial === true;
+
+    let totalBsPurosPagados = 0;
+
+    let dolarInput = 0;
+
+    document.querySelectorAll('.payment-input').forEach(inp => {
+
+        const val = parseFloat(inp.value) || 0;
+
+        if (val <= 0) return;
+
+        const moneda = (inp.getAttribute('data-moneda') || 'BS').toUpperCase();
+
+        if (moneda === 'USD') dolarInput += val;
+
+        else totalBsPurosPagados += val;
+
+    });
+
+    let otrosVueltoBs = 0;
+
+    let otrosVueltoUsd = 0;
+
+    document.querySelectorAll('.vuelto-input').forEach(inp => {
+
+        if (inp === vueltoInput) return;
+
+        const val = parseFloat(inp.value) || 0;
+
+        if (val <= 0) return;
+
+        const moneda = (inp.getAttribute('data-moneda') || 'BS').toUpperCase();
+
+        if (moneda === 'USD') otrosVueltoUsd += val;
+
+        else otrosVueltoBs += val;
+
+    });
+
+    const faltanteAntesDeDolares = Math.max(0, totalBs - totalBsPurosPagados);
+
+    const calcularCambioPendienteBs = (vueltoUsdCandidato) => {
+
+        const totalVueltoDolar = otrosVueltoUsd + Math.max(0, vueltoUsdCandidato);
+
+        const dolaresNetos = Math.max(0, dolarInput - totalVueltoDolar);
+
+        const valorBrutoDolaresBs = dolaresNetos * tasaActual;
+
+        const valorBrutoTotalDolaresBs = dolarInput * tasaActual;
+
+        let montoIgtfBs = 0;
+
+        if (aplicaIgtf && dolaresNetos > 0) {
+
+            const baseParaIgtfBs = Math.min(valorBrutoDolaresBs, faltanteAntesDeDolares);
+
+            montoIgtfBs = baseParaIgtfBs * 0.03;
+
+        }
+
+        const poderAdquisitivoDolarBs = valorBrutoTotalDolaresBs - montoIgtfBs;
+
+        const montoPagadoBs = totalBsPurosPagados + poderAdquisitivoDolarBs;
+
+        const faltanteBs = totalBs - montoPagadoBs;
+
+        if (faltanteBs >= -0.01) return 0;
+
+        const cambioTotalBs = Math.abs(faltanteBs);
+
+        const totalVueltoDadoBs = otrosVueltoBs + (totalVueltoDolar * tasaActual);
+
+        return Math.max(0, cambioTotalBs - totalVueltoDadoBs);
+
+    };
+
+    const esDivisa = (vueltoInput.getAttribute('data-moneda') || 'BS').toUpperCase() === 'USD';
+
+    let valorFinal = 0;
+
+    if (!esDivisa) {
+
+        valorFinal = calcularCambioPendienteBs(0);
+
+    } else {
+
+        let v = Math.max(0, calcularCambioPendienteBs(0) / tasaActual);
+
+        for (let iter = 0; iter < 3; iter++) {
+
+            v = Math.max(0, v + (calcularCambioPendienteBs(v) / tasaActual));
+
+        }
+
+        valorFinal = v;
+
+    }
+
+    vueltoInput.value = valorFinal > 0.005 ? valorFinal.toFixed(2) : '';
+
+    vueltoInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    if (typeof calculatePaymentSummary === 'function') calculatePaymentSummary();
+
+    if (typeof vueltoInput.select === 'function') vueltoInput.select();
+
+};
+
 
 
 
 
 document.addEventListener('keydown', (event) => {
+
+    if (!isVistaActiva()) return;
 
     const activeElement = document.activeElement;
 
@@ -4571,6 +5153,229 @@ document.addEventListener('keydown', (event) => {
 
     }
 
+    // Atajos rápidos en campos de métodos de pago: T = Total, R = Restante/Faltante
+
+    if (
+
+        isPaymentVisible &&
+
+        activeElement &&
+
+        activeElement.classList &&
+
+        activeElement.classList.contains('payment-input') &&
+
+        !event.ctrlKey &&
+
+        !event.altKey &&
+
+        !event.metaKey &&
+
+        !event.isComposing &&
+
+        (keyLower === 't' || keyLower === 'r')
+
+    ) {
+
+        event.preventDefault();
+
+        event.stopPropagation();
+
+        window.aplicarAtajoMontoPago(activeElement, keyLower === 't' ? 'total' : 'restante');
+
+        return;
+
+    }
+
+    // Atajos adicionales dentro del modal de pagos: L (Limpiar), ↑/↓ (Navegar), V (Vuelto), R/↑/↓ en Vuelto
+
+    if (isPaymentVisible && !event.ctrlKey && !event.altKey && !event.metaKey) {
+
+        const esPaymentInput = activeElement && activeElement.classList && activeElement.classList.contains('payment-input');
+
+        const esVueltoInput = activeElement && activeElement.classList && activeElement.classList.contains('vuelto-input');
+
+        if (esPaymentInput && keyLower === 'l' && !event.isComposing) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.limpiarMontosPago(activeElement);
+
+            return;
+
+        }
+
+        if (esPaymentInput && (key === 'ArrowDown' || key === 'ArrowUp')) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.navegarInputLista('#dynamic-payment-methods-container .payment-input', activeElement, key === 'ArrowDown' ? 1 : -1);
+
+            return;
+
+        }
+
+        if ((esPaymentInput || !isInputActive) && keyLower === 'v' && !event.isComposing) {
+
+            const vueltoCol = document.getElementById('vuelto-column');
+
+            if (vueltoCol && !vueltoCol.classList.contains('hidden')) {
+
+                event.preventDefault();
+
+                event.stopPropagation();
+
+                const primerVuelto = document.querySelector('#vuelto-dinamico-container .vuelto-input') || document.getElementById('vuelto-select-metodo');
+
+                if (primerVuelto) {
+
+                    primerVuelto.focus();
+
+                    if (typeof primerVuelto.select === 'function') primerVuelto.select();
+
+                }
+
+                return;
+
+            }
+
+        }
+
+        if (esVueltoInput && keyLower === 'r' && !event.isComposing) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.aplicarAtajoVueltoRestante(activeElement);
+
+            return;
+
+        }
+
+        if (esVueltoInput && (key === 'ArrowDown' || key === 'ArrowUp')) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.navegarInputLista('#vuelto-dinamico-container .vuelto-input', activeElement, key === 'ArrowDown' ? 1 : -1);
+
+            return;
+
+        }
+
+    }
+
+    const hayModalSecundarioAbierto = () => {
+
+        const ids = [
+            'modal-seguridad-admin', 'modal-doc-fiscales', 'modal-buscar-factura',
+            'modal-pago-anulacion', 'modal-pago-nc', 'modal-retencion-iva',
+            'modal-buscar-presupuestos', 'modal-adjudicar-credito', 'modal-prompt-pago',
+            'extended-search-modal'
+        ];
+
+        return ids.some(id => {
+
+            const el = document.getElementById(id);
+
+            return el && !el.classList.contains('hidden') && el.style.display !== 'none';
+
+        });
+
+    };
+
+    // Atajos rápidos en facturación (fuera del modal de pagos y sin modales secundarios bloqueantes)
+
+    if (!isPaymentVisible && !hayModalSecundarioAbierto()) {
+
+        // Enter editando cantidad en tabla del carrito: confirma cambio y vuelve a productos
+
+        if (key === 'Enter' && activeElement && activeElement.classList && activeElement.classList.contains('quantity-input')) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            activeElement.dispatchEvent(new Event('change', { bubbles: true }));
+
+            document.getElementById('product-search')?.focus();
+
+            return;
+
+        }
+
+        // Alt+B: ir al buscador de código de barras
+
+        if (event.altKey && !event.ctrlKey && !event.metaKey && keyLower === 'b') {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            const bc = document.getElementById('barcode-search');
+
+            if (bc) { bc.focus(); bc.select(); }
+
+            return;
+
+        }
+
+        // Alt+Supr (Delete): quitar último producto del carrito
+
+        if (event.altKey && !event.ctrlKey && !event.metaKey && (key === 'Delete' || event.code === 'Delete')) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.eliminarUltimoItemCarrito();
+
+            return;
+
+        }
+
+        // Alt+1 / Alt+2 / Alt+3: cambiar tarifa P1 / P2 / P3 del último producto (o fila enfocada)
+
+        if (event.altKey && !event.ctrlKey && !event.metaKey && (key === '1' || key === '2' || key === '3')) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.cambiarTarifaItemRapido('p' + key);
+
+            return;
+
+        }
+
+        // +/- (Numpad o Alt+ / Alt-): sumar o restar 1 al último producto del carrito
+
+        const esDeltaMas = (event.altKey && !event.ctrlKey && !event.metaKey && (key === '+' || event.code === 'NumpadAdd' || key === '=')) ||
+            (!event.ctrlKey && !event.altKey && !event.metaKey && event.code === 'NumpadAdd' && (!isInputActive || ((activeElement.id === 'product-search' || activeElement.id === 'barcode-search') && activeElement.value.trim() === '')));
+
+        const esDeltaMenos = (event.altKey && !event.ctrlKey && !event.metaKey && (key === '-' || event.code === 'NumpadSubtract')) ||
+            (!event.ctrlKey && !event.altKey && !event.metaKey && event.code === 'NumpadSubtract' && (!isInputActive || ((activeElement.id === 'product-search' || activeElement.id === 'barcode-search') && activeElement.value.trim() === '')));
+
+        if (esDeltaMas || esDeltaMenos) {
+
+            event.preventDefault();
+
+            event.stopPropagation();
+
+            window.ajustarCantidadUltimoItem(esDeltaMas ? 1 : -1);
+
+            return;
+
+        }
+
+    }
+
 
 
     // Atajos que requieren que NO haya un input activo Y que el escáner NO esté acumulando
@@ -4641,9 +5446,17 @@ document.addEventListener('keydown', (event) => {
 
     if (key.startsWith('F')) {
 
-        // No bloqueamos F12 (Consola) ni F5 (Refrescar) si no es necesario
+        // No bloqueamos F12 (Consola); bloqueamos F5 fuera de pagos para no recargar y perder el carrito
 
-        if (key === 'F12' || (key === 'F5' && !isPaymentVisible)) return;
+        if (key === 'F12') return;
+
+        if (key === 'F5' && !isPaymentVisible) {
+
+            event.preventDefault();
+
+            return;
+
+        }
 
 
 
@@ -4666,6 +5479,24 @@ document.addEventListener('keydown', (event) => {
         if (key === 'F6' && !isPaymentVisible) {
 
             if (typeof window.toggleModoPresupuesto === 'function') window.toggleModoPresupuesto();
+
+            return;
+
+        }
+
+        if (key === 'F7' && !isPaymentVisible && !hayModalSecundarioAbierto()) {
+
+            const clientInput = document.getElementById('client-search');
+
+            if (clientInput) { clientInput.focus(); clientInput.select(); }
+
+            return;
+
+        }
+
+        if (key === 'F9' && !isPaymentVisible && !hayModalSecundarioAbierto()) {
+
+            window.enfocarCantidadUltimoItem();
 
             return;
 
@@ -4743,7 +5574,13 @@ document.addEventListener('keydown', (event) => {
 
     // Si hay un input activo (excepto los de búsqueda), ignoramos la acumulación del escáner
 
-    if (isInputActive) return;
+    if (isInputActive || isPaymentVisible || window.isProcessingSale) {
+        if (scannedBarcode.length > 0) {
+            scannedBarcode = '';
+            clearTimeout(scanTimer);
+        }
+        return;
+    }
 
 
 
@@ -4823,7 +5660,7 @@ document.addEventListener('keydown', (event) => {
 
     }
 
-});
+}, { signal: __facturacionSignal });
 
 
 
@@ -4995,7 +5832,51 @@ window.diagnosticarAutoProductos = async function() {
 
 
 
+function invalidarTransaccionEnCurso() {
+    window.currentProcessingSaleId = null;
+}
+
+function recalcularExactTotalDesdeCart() {
+    let totalBaseImponibleBs = 0;
+    let totalExentoBs = 0;
+    let totalIvaBs = 0;
+    const safeTasa = (typeof window.dolarExchangeRate === 'number' && window.dolarExchangeRate > 0) ? window.dolarExchangeRate : 1;
+
+    for (const item of cart) {
+        if (!item) continue;
+        const isDivisa = item.moneda === 'USD' || item.isUSD === true;
+        const precioItem = item.precio !== undefined ? item.precio : (item.price || 0);
+        const cantidadItem = item.cantidad || 0;
+        const tasaItem = (item.tasa !== undefined && item.tasa > 0) ? item.tasa : safeTasa;
+        let tasaAlicuota = (item.tasaIva !== undefined && item.tasaIva !== null) ? parseFloat(item.tasaIva) : 16;
+        if (typeof currentEmissionMode !== 'undefined' && currentEmissionMode === 'TICKET_NO_FISCAL') {
+            tasaAlicuota = 0;
+        }
+        const baseUnitariaOriginal = precioItem * cantidadItem;
+        const ivaUnitarioOriginal = baseUnitariaOriginal * (tasaAlicuota / 100);
+        const baseBs = isDivisa
+            ? Math.round((baseUnitariaOriginal * tasaItem) * 100) / 100
+            : Math.round(baseUnitariaOriginal * 100) / 100;
+        const ivaBs = isDivisa
+            ? Math.round((ivaUnitarioOriginal * tasaItem) * 100) / 100
+            : Math.round(ivaUnitarioOriginal * 100) / 100;
+
+        if (tasaAlicuota === 0) totalExentoBs += baseBs;
+        else {
+            totalBaseImponibleBs += baseBs;
+            totalIvaBs += ivaBs;
+        }
+    }
+
+    const exactTotalBs = totalBaseImponibleBs + totalExentoBs + totalIvaBs;
+    window.exactTotalBs = exactTotalBs;
+    window.exactTotalUsd = exactTotalBs / safeTasa;
+    return { totalBaseImponibleBs, totalExentoBs, totalIvaBs, exactTotalBs };
+}
+
 async function updateCartAndRender(producto, cantidad) {
+
+    if (window.isProcessingSale) return;
 
     // 🛡️ REGLA DE EXCLUSIVIDAD: No mezclar productos regulares con pagos de deuda
 
@@ -5032,6 +5913,7 @@ async function updateCartAndRender(producto, cantidad) {
         if (window.autoProductosConfig && window.autoProductosConfig.length > 0) {
 
             window.isInjectingAutoProducts = true;
+            try {
 
             const currentProdId = producto ? (producto.producto_ID || producto.id) : null;
 
@@ -5119,9 +6001,11 @@ async function updateCartAndRender(producto, cantidad) {
 
             }
 
+            } finally {
 
+                window.isInjectingAutoProducts = false;
 
-            window.isInjectingAutoProducts = false;
+            }
 
         }
 
@@ -5333,6 +6217,10 @@ async function updateCartAndRender(producto, cantidad) {
 
         datos_json: datosJsonObj,
 
+        es_compuesto: (producto.es_compuesto === 1 || producto.es_compuesto === true || (datosJsonObj && (datosJsonObj.es_compuesto === 1 || datosJsonObj.es_compuesto === true))) ? 1 : 0,
+
+        componentes: Array.isArray(producto.componentes) ? producto.componentes : (datosJsonObj && Array.isArray(datosJsonObj.componentes) ? datosJsonObj.componentes : []),
+
         tasaIva: porcentajeIva,
 
         baseImponible: baseImponibleItem,
@@ -5347,7 +6235,9 @@ async function updateCartAndRender(producto, cantidad) {
 
 
 
-    const indexExistente = cart.findIndex(item => item.id === itemCarrito.id);
+    const indexExistente = (itemCarrito.id !== undefined && itemCarrito.id !== null)
+        ? cart.findIndex(item => item && item.id !== undefined && item.id !== null && String(item.id) === String(itemCarrito.id))
+        : -1;
 
     
 
@@ -5373,6 +6263,8 @@ async function updateCartAndRender(producto, cantidad) {
 
 
 
+    invalidarTransaccionEnCurso();
+
     localStorage.setItem('cart', JSON.stringify(cart));
 
     renderCart();
@@ -5382,6 +6274,8 @@ async function updateCartAndRender(producto, cantidad) {
 
 
 window.updateItemTier = async function(index, newTier) {
+
+    if (window.isProcessingSale) return;
 
     if (!cart || !cart[index]) return;
 
@@ -5615,6 +6509,8 @@ window.updateItemTier = async function(index, newTier) {
 
 
 
+    invalidarTransaccionEnCurso();
+
     localStorage.setItem('cart', JSON.stringify(cart));
 
     renderCart();
@@ -5628,6 +6524,8 @@ window.updateItemTier = async function(index, newTier) {
 // 🔄 FUNCIÓN INTELIGENTE: Refresca los precios de los productos en el carrito respetando su nivel (P1, P2 o P3)
 
 window.refrescarPreciosCarrito = async function() {
+
+    if (window.isProcessingSale) return;
 
     if (!Array.isArray(cart) || cart.length === 0) return;
 
@@ -5925,6 +6823,8 @@ window.refrescarPreciosCarrito = async function() {
 
     if (huboCambios) {
 
+        invalidarTransaccionEnCurso();
+
         localStorage.setItem('cart', JSON.stringify(cart));
 
         renderCart();
@@ -6187,7 +7087,9 @@ function renderCart() {
 
         const nombreItem = item.nombre || item.name || 'Producto';
 
-        const tasaItem = item.tasa !== undefined ? item.tasa : dolarExchangeRate;
+        const safeTasa = (typeof window.dolarExchangeRate === 'number' && window.dolarExchangeRate > 0) ? window.dolarExchangeRate : 1;
+
+        const tasaItem = (item.tasa !== undefined && item.tasa > 0) ? item.tasa : safeTasa;
 
         const tierActual = item.tier || 'p1'; 
 
@@ -6251,7 +7153,7 @@ function renderCart() {
 
             itemTotalBs = baseBs + ivaBs;
 
-            itemTotalUsd = itemTotalBs / dolarExchangeRate;
+            itemTotalUsd = itemTotalBs / safeTasa;
 
         }
 
@@ -6357,7 +7259,7 @@ function renderCart() {
 
                     ${tierCellHTML}
 
-                    <span class="truncate max-w-xs">${nombreItem}</span>
+                    <span class="truncate max-w-xs">${escapeHtmlFacturacion(nombreItem)}</span>
 
                 </div>
 
@@ -6397,9 +7299,11 @@ function renderCart() {
 
     // 🔥 SINCRONIZACIÓN PERFECTA: El total exacto del sistema se basa estrictamente en la sumatoria ya redondeada
 
+    const safeTasaGlobal = (typeof window.dolarExchangeRate === 'number' && window.dolarExchangeRate > 0) ? window.dolarExchangeRate : 1;
+
     window.exactTotalBs = totalBaseImponibleBs + totalExentoBs + totalIvaBs;
 
-    window.exactTotalUsd = window.exactTotalBs / dolarExchangeRate;
+    window.exactTotalUsd = window.exactTotalBs / safeTasaGlobal;
 
 
 
@@ -6593,6 +7497,8 @@ window.seleccionarBorrador = async function(id) {
 
 function updateCartItemQuantity(index, newQuantity) {
 
+    if (window.isProcessingSale) return;
+
     const quantity = parseFloat(newQuantity);
 
     
@@ -6613,6 +7519,8 @@ function updateCartItemQuantity(index, newQuantity) {
 
     const item = cart[index];
 
+    if (!item) return;
+
     item.cantidad = quantity; 
 
     
@@ -6629,6 +7537,8 @@ function updateCartItemQuantity(index, newQuantity) {
 
 
 
+    invalidarTransaccionEnCurso();
+
     localStorage.setItem('cart', JSON.stringify(cart));
 
     renderCart();
@@ -6639,9 +7549,15 @@ function updateCartItemQuantity(index, newQuantity) {
 
 async function processBarcodeScan(barcode) {
 
-    if (!isAuthReady) return; 
+    if (!isAuthReady || window.isProcessingSale) return; 
 
-    barcode = String(barcode || '').trim();
+    const parsedScan = (typeof window.extraerMultiplicadorBusqueda === 'function')
+        ? window.extraerMultiplicadorBusqueda(barcode)
+        : { multiplicador: null, termino: String(barcode || '').trim() };
+
+    const multScan = parsedScan.multiplicador !== null ? parsedScan.multiplicador : window.multiplicadorCantidadActivo;
+
+    barcode = parsedScan.termino;
 
     if (!barcode) return;
 
@@ -6707,9 +7623,9 @@ async function processBarcodeScan(barcode) {
 
             } else {
 
-                // Todo producto unitario escaneado por código de barras entra con 1 unidad exacta
+                // Todo producto unitario escaneado por código de barras entra con 1 unidad exacta (o el multiplicador activo)
 
-                quantity = 1;
+                quantity = (typeof multScan === 'number' && multScan > 0) ? multScan : 1;
 
             }
 
@@ -6720,6 +7636,8 @@ async function processBarcodeScan(barcode) {
 
 
             // Limpieza de interfaz y reseteo seguro
+
+            window.multiplicadorCantidadActivo = null;
 
             selectedProduct = null; 
 
@@ -7449,6 +8367,8 @@ window.cerrarModalVIP = cerrarModalVIP;
 
 function removeCartItem(index, fuerzaEjecucion = false) {
 
+    if (window.isProcessingSale) return;
+
     if (index < 0 || index >= cart.length) {
 
         console.error("❌ Intento de eliminar un índice inexistente:", index);
@@ -7477,6 +8397,8 @@ function removeCartItem(index, fuerzaEjecucion = false) {
 
     const itemEliminado = cart[index];
 
+    if (!itemEliminado) return;
+
     const nombreProducto = itemEliminado.nombre || "Producto";
 
 
@@ -7500,6 +8422,8 @@ function removeCartItem(index, fuerzaEjecucion = false) {
 
 
     // 4. Continuamos con tu lógica original de guardado y UI
+
+    invalidarTransaccionEnCurso();
 
     localStorage.setItem('cart', JSON.stringify(cart));
 
@@ -7571,6 +8495,8 @@ function processAndRenderItem(itemToAdd, quantity) {
 
 window.addItem = async function(targetInputId) {
 
+    if (window.isProcessingSale) return;
+
     // 🛡️ REGLA DE EXCLUSIVIDAD: No mezclar productos regulares con pagos de deuda
 
     const tienePagoDeuda = cart.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
@@ -7609,7 +8535,9 @@ window.addItem = async function(targetInputId) {
 
         const manualInput = document.getElementById('manual-quantity');
 
-        cantidad = parseFloat(manualInput ? manualInput.value : 1) || 1;
+        cantidad = (typeof window.multiplicadorCantidadActivo === 'number' && window.multiplicadorCantidadActivo > 0)
+            ? window.multiplicadorCantidadActivo
+            : (parseFloat(manualInput ? manualInput.value : 1) || 1);
 
     } else {
 
@@ -7642,6 +8570,8 @@ window.addItem = async function(targetInputId) {
 
 
     // --- LIMPIEZA Y RESETEO DE INTERFAZ ---
+
+    window.multiplicadorCantidadActivo = null;
 
     const manualInput = document.getElementById('manual-quantity');
 
@@ -7691,11 +8621,27 @@ window.addItem = async function(targetInputId) {
 
 
 
-function clearCart() {
+function clearCart(forzarPostVenta = false) {
+
+    if (window.isProcessingSale && !forzarPostVenta) return;
 
     // 1. Vaciar el array global y actualizar la vista
 
     cart = [];
+
+    localStorage.setItem('cart', '[]');
+
+    lastScannedCodeGlobal = '';
+
+    lastScannedTimestamp = 0;
+
+    scannedBarcode = '';
+
+    window.exactTotalBs = 0;
+
+    window.exactTotalUsd = 0;
+
+    window.faltanteBsActual = 0;
 
     
 
@@ -7703,7 +8649,7 @@ function clearCart() {
 
     window.esPagoDeDeuda = null; 
 
-    window.currentProcessingSaleId = null;
+    invalidarTransaccionEnCurso();
 
 
 
@@ -7723,13 +8669,9 @@ function clearCart() {
 
     
 
-    // 2. Limpiar todos los campos de pago (Métodos de pago dinámicos)
+    // 2. Limpiar todos los campos de pago (Métodos de pago dinámicos) y vueltos dinámicos
 
-    document.querySelectorAll('.payment-input').forEach(el => el.value = '');
-
-    
-
-    // Limpiar vueltos
+    document.querySelectorAll('.payment-input, .vuelto-input').forEach(el => el.value = '');
 
     ['vuelto-efectivo-amount', 'vuelto-dolar-amount', 'vuelto-pago-movil-amount'].forEach(id => {
 
@@ -8275,20 +9217,6 @@ window.openExtendedSearchModal = async function() {
 
 window.closeExtendedSearchModal = function() {
 
-    // Busca el modal con el ID que proporcionaste y lo elimina del HTML
-
-    const modal = document.getElementById('extended-search-modal');
-
-    if (modal) modal.remove();
-
-    window.extendedSelectedProduct = null;
-
-};
-
-
-
-window.closeExtendedSearchModal = function() {
-
     const modal = document.getElementById('extended-search-modal');
 
     if (modal) {
@@ -8567,15 +9495,13 @@ window.renderExtendedList = async function() {
 
                 if (window.globalStockCache && window.globalStockCache.length > 0) {
 
-                    const prodInv = window.globalStockCache.find(inv => inv.producto_id === p.id || inv.id === p.id || inv.producto_ID === p.id);
-
-                    if (prodInv) {
-
-                        stockDisp = parseFloat(prodInv.stock_sucursal ?? prodInv.stock ?? prodInv.cantidad_real ?? 0);
-
-                    }
+                    stockDisp = window.calcularStockDisponibleProductoCaja(p, window.globalStockCache);
 
                 }
+
+                const badgeCompCat = (p.es_compuesto === 1 && Array.isArray(p.componentes) && p.componentes.length > 0)
+                    ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[9px] font-extrabold">COMPUESTO</span>`
+                    : '';
 
 
 
@@ -8595,7 +9521,7 @@ window.renderExtendedList = async function() {
 
                         <div class="flex flex-col">
 
-                            <span class="text-xs font-bold text-gray-800 uppercase leading-tight">${p.nombre}</span>
+                            <span class="text-xs font-bold text-gray-800 uppercase leading-tight">${p.nombre}${badgeCompCat}</span>
 
                             <span class="text-[10px] text-gray-500 font-mono">${p.codigo || 'S/C'}</span>
 
@@ -8723,19 +9649,49 @@ window.addSelectedToCart = async function() {
 
 
 
-async function imprimirTicketNoFiscal(saleData) {   
+async function esImpresionHabilitadaConfig(configFacturaObj = null) {
+    try {
+        if (window.nexusAPI && typeof window.nexusAPI.obtenerConfiguracion === 'function') {
+            const valRaw = await window.nexusAPI.obtenerConfiguracion('habilitar_impresion');
+            if (valRaw !== null && valRaw !== undefined && String(valRaw).trim() !== '') {
+                const norm = String(valRaw).trim().toLowerCase();
+                return norm !== 'false' && norm !== '0';
+            }
+            if (!configFacturaObj) {
+                const cfgRaw = await window.nexusAPI.obtenerConfiguracion('config_factura');
+                if (cfgRaw) configFacturaObj = JSON.parse(cfgRaw);
+            }
+        }
+        if (configFacturaObj && configFacturaObj.enablePrinter !== undefined) {
+            return configFacturaObj.enablePrinter !== false;
+        }
+    } catch (e) {
+        console.warn("⚠️ [IMPRESIÓN] Error validando habilitar_impresion, asumiendo true:", e);
+    }
+    return true;
+}
 
+async function imprimirTicketNoFiscal(saleData) {
+    const impresionActiva = await esImpresionHabilitadaConfig();
+    if (!impresionActiva) {
+        console.log("⏸️ [FACTURACIÓN] Impresión deshabilitada en Configuración General. Se omite la impresión del ticket.");
+        return { success: true, skipped: true };
+    }
     await printInvoice(saleData);
-
 }
 
 
 
 async function processSale() {
 
+    if (window.isProcessingSale) return;
+
     const confirmBtn = document.getElementById('btn-confirm-payment');
 
-    
+    // Recalcular el total exacto desde el carrito real antes de validar pagos
+    if (window.modoOperacion !== 'NOTA_CREDITO') {
+        recalcularExactTotalDesdeCart();
+    }
 
     // Recalcular pagos al instante con los valores actuales en pantalla
 
@@ -8811,9 +9767,11 @@ async function processSale() {
 
     const totalElement = document.getElementById('total');
 
-    let total = parseFloat(totalElement ? totalElement.textContent.replace(/[^\d.]/g, '') : '0'); 
+    let total = (window.exactTotalBs > 0) ? window.exactTotalBs : parseFloat(totalElement ? totalElement.textContent.replace(/[^\d.]/g, '') : '0'); 
 
     let originalCartBackup = null;
+
+    let cartSnapshot = JSON.parse(JSON.stringify(cart));
 
 
 
@@ -8847,9 +9805,11 @@ async function processSale() {
 
         // En modo Invertido de NC, el cart tiene los que se LLEVA, pero debemos facturar los que DEVUELVE.
 
-        originalCartBackup = [...cart];
+        originalCartBackup = JSON.parse(JSON.stringify(cart));
 
-        cart = productosDevueltos; // Mutamos temporalmente el cart para que la lógica de DB e Impresora tome los devueltos
+        cartSnapshot = JSON.parse(JSON.stringify(productosDevueltos));
+
+        cart = cartSnapshot; // Mutamos temporalmente el cart para que la lógica de DB e Impresora tome los devueltos
 
         
 
@@ -8915,6 +9875,8 @@ async function processSale() {
 
     if (!clienteActivo) {
 
+        if (originalCartBackup) { cart = [...originalCartBackup]; }
+
         window.isProcessingSale = false;
 
         if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = 'Confirmar Venta (F3)'; }
@@ -8927,7 +9889,7 @@ async function processSale() {
 
     // 🛡️ DETECCIÓN DE PAGO DE DEUDA Y DESVÍO DE MODO ELECTRÓNICO
 
-    const esPagoDeuda = cart.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
+    const esPagoDeuda = cartSnapshot.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
 
     const backupEmissionMode = currentEmissionMode;
 
@@ -9015,7 +9977,11 @@ async function processSale() {
 
                 if (inventarioActual && inventarioActual.length > 0) {
 
-                    for (const item of cart) {
+                    // Consolidamos requerimientos físicos de productos simples y componentes de productos compuestos
+
+                    const requeridoPorId = new Map();
+
+                    for (const item of cartSnapshot) {
 
                         const nombreUp = String(item.nombre || '').toUpperCase();
 
@@ -9023,19 +9989,53 @@ async function processSale() {
 
                         if (nombreUp.includes('ABONO') || nombreUp.includes('DEUDA') || nombreUp.includes('SERVICIO')) continue;
 
-                        
+                        const comps = window.extraerComponentesProductoCaja ? window.extraerComponentesProductoCaja(item) : [];
 
-                        // 2. CORRECCIÓN: Buscamos por producto_id, que es como viene de la base de datos
+                        if (comps.length > 0) {
 
-                        const prodInv = inventarioActual.find(p => p.producto_id === item.id || p.id === item.id || p.producto_ID === item.id);
+                            for (const c of comps) {
+
+                                const cId = String(c.producto_id || c.id);
+
+                                const cantComp = (parseFloat(c.cantidad) || 0) * (parseFloat(item.cantidad) || 0);
+
+                                if (!cId || cantComp <= 0) continue;
+
+                                const prev = requeridoPorId.get(cId) || { nombre: c.nombre || cId, cantidad: 0, origenes: [] };
+
+                                prev.cantidad = Number((prev.cantidad + cantComp).toFixed(4));
+
+                                if (!prev.origenes.includes(item.nombre)) prev.origenes.push(item.nombre);
+
+                                requeridoPorId.set(cId, prev);
+
+                            }
+
+                        } else {
+
+                            const pId = String(item.id);
+
+                            const prev = requeridoPorId.get(pId) || { nombre: item.nombre, cantidad: 0, origenes: [] };
+
+                            prev.cantidad = Number((prev.cantidad + (parseFloat(item.cantidad) || 0)).toFixed(4));
+
+                            requeridoPorId.set(pId, prev);
+
+                        }
+
+                    }
+
+                    for (const [reqId, reqInfo] of requeridoPorId.entries()) {
+
+                        const prodInv = inventarioActual.find(p => p.producto_id === reqId || p.id === reqId || p.producto_ID === reqId);
 
                         const stockDisp = prodInv ? parseFloat(prodInv.stock_sucursal ?? prodInv.stock ?? prodInv.cantidad_real ?? 0) : 0;
 
-                        
+                        if (stockDisp < reqInfo.cantidad) {
 
-                        if (stockDisp < item.cantidad) {
+                            const sufijo = reqInfo.origenes.length > 0 ? ` (requerido por: ${reqInfo.origenes.join(', ')})` : '';
 
-                            throw new Error(`Stock insuficiente para: ${item.nombre}. Disponible: ${stockDisp}`);
+                            throw new Error(`Stock insuficiente para: ${reqInfo.nombre}${sufijo}. Disponible: ${stockDisp}, Requerido: ${reqInfo.cantidad}`);
 
                         }
 
@@ -9317,17 +10317,17 @@ async function processSale() {
 
                 // 🔥 MODIFICACIÓN: Detectar abonos de deuda para emitir como Documento No Fiscal en HKA
 
-                const esPagoDeuda = cart.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
+                const esPagoDeudaHka = cartSnapshot.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
 
-                if (esPagoDeuda) {
+                if (esPagoDeudaHka) {
 
                     console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
 
-                    tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cart, pagosRecopilados, nroFacturaOficial);
+                    tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
 
                 } else {
 
-                    tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cart, pagosRecopilados, nroFacturaOficial);
+                    tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
 
                 }
 
@@ -9407,7 +10407,7 @@ async function processSale() {
 
             const payloadStock = {
 
-                items: cart,
+                items: cartSnapshot,
 
                 sucursalId: window.branchId,
 
@@ -9437,75 +10437,111 @@ async function processSale() {
 
         } else {
 
-            // 2. NOTA DE CRÉDITO: Reintegrar (SUMAR) stock
+            // 2. NOTA DE CRÉDITO: Reintegrar (SUMAR) stock (expandiendo compuestos)
 
             confirmBtn.textContent = 'Reintegrando Stock...';
 
-            for (const item of cart) {
+            const reintegrosNC = new Map();
+
+            for (const item of cartSnapshot) {
 
                 const nombreUp = String(item.nombre || '').toUpperCase();
 
-                // Filtramos abonos o servicios para no sumarlos al stock físico
+                if (nombreUp.includes('ABONO') || nombreUp.includes('DEUDA') || nombreUp.includes('SERVICIO')) continue;
 
-                if (!nombreUp.includes('ABONO') && !nombreUp.includes('DEUDA') && !nombreUp.includes('SERVICIO')) {
+                const comps = window.extraerComponentesProductoCaja ? window.extraerComponentesProductoCaja(item) : [];
 
-                    try {
+                if (comps.length > 0) {
 
-                        await window.nexusAPI.guardarStockSucursal({
+                    for (const c of comps) {
 
-                            productoId: item.id,
+                        const cId = String(c.producto_id || c.id);
 
-                            producto_id: item.id,
+                        const cantComp = c.cantidad_total > 0 ? c.cantidad_total : ((parseFloat(c.cantidad) || 0) * (parseFloat(item.cantidad) || 0));
 
-                            sucursalId: window.branchId,
+                        if (cId && cantComp > 0) {
 
-                            sucursal_id: window.branchId,
+                            const prev = reintegrosNC.get(cId) || { id: cId, nombre: c.nombre || cId, cantidad: 0 };
 
-                            companyId: window.companyId,
+                            prev.cantidad = Number((prev.cantidad + cantComp).toFixed(4));
 
-                            company_id: window.companyId,
-
-                            cantidad: item.cantidad,
-
-                            operacion: 'SUMAR' 
-
-                        });
-
-                        
-
-                        // ☁️ ENCOLAR REINTEGRO PARA VPS
-
-                        if (window.nexusAPI.encolarSincronizacion) {
-
-                            await window.nexusAPI.encolarSincronizacion({ 
-
-                                operacion: 'UPSERT', 
-
-                                tabla: 'movimientos_stock', 
-
-                                datos: {
-
-                                    company_id: window.companyId,
-
-                                    sucursal_id: window.branchId,
-
-                                    producto_id: item.id,
-
-                                    operacion: 'sumar',
-
-                                    cantidad: item.cantidad
-
-                                }
-
-                            });
+                            reintegrosNC.set(cId, prev);
 
                         }
 
-                    } catch (errStock) {
+                    }
 
-                        console.error(`Error al reintegrar ${item.nombre}:`, errStock);
+                } else if (item.id && item.cantidad > 0) {
+
+                    const pId = String(item.id);
+
+                    const prev = reintegrosNC.get(pId) || { id: pId, nombre: item.nombre, cantidad: 0 };
+
+                    prev.cantidad = Number((prev.cantidad + (parseFloat(item.cantidad) || 0)).toFixed(4));
+
+                    reintegrosNC.set(pId, prev);
+
+                }
+
+            }
+
+            for (const itemReint of reintegrosNC.values()) {
+
+                try {
+
+                    await window.nexusAPI.guardarStockSucursal({
+
+                        productoId: itemReint.id,
+
+                        producto_id: itemReint.id,
+
+                        sucursalId: window.branchId,
+
+                        sucursal_id: window.branchId,
+
+                        companyId: window.companyId,
+
+                        company_id: window.companyId,
+
+                        cantidad: itemReint.cantidad,
+
+                        operacion: 'SUMAR' 
+
+                    });
+
+                    
+
+                    // ☁️ ENCOLAR REINTEGRO PARA VPS
+
+                    if (window.nexusAPI.encolarSincronizacion) {
+
+                        await window.nexusAPI.encolarSincronizacion({ 
+
+                            operacion: 'UPSERT', 
+
+                            tabla: 'movimientos_stock', 
+
+                            datos: {
+
+                                company_id: window.companyId,
+
+                                sucursal_id: window.branchId,
+
+                                producto_id: itemReint.id,
+
+                                operacion: 'sumar',
+
+                                cantidad: itemReint.cantidad
+
+                            }
+
+                        });
 
                     }
+
+                } catch (errStock) {
+
+                    console.error(`Error al reintegrar ${itemReint.nombre}:`, errStock);
 
                 }
 
@@ -9517,7 +10553,7 @@ async function processSale() {
 
 
 
-        const abonosEnCarrito = cart.filter(item => 
+        const abonosEnCarrito = cartSnapshot.filter(item => 
             item.id === 'PAGO-DEUDA' ||
             String(item.nombre || '').toUpperCase().includes('ABONO') || 
             String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA')
@@ -9594,7 +10630,7 @@ async function processSale() {
 
 
 
-        cart.forEach(item => {
+        cartSnapshot.forEach(item => {
 
             const factor = (item.moneda === 'USD' || item.isUSD === true) ? (item.tasa || window.dolarExchangeRate || 1) : 1;
 
@@ -9670,9 +10706,18 @@ async function processSale() {
 
 
 
+        let totalVueltoDolarSale = 0;
+        document.querySelectorAll('.vuelto-input').forEach(inp => {
+            if ((inp.getAttribute('data-moneda') || 'BS').toUpperCase() === 'USD') {
+                totalVueltoDolarSale += parseFloat(inp.value) || 0;
+            }
+        });
+        const dolaresNetosSale = Math.max(0, dolarRecibido - totalVueltoDolarSale);
+        const pctIgtfSale = (window.tasasFiscales && typeof window.tasasFiscales.igtf_porcentaje === 'number') ? window.tasasFiscales.igtf_porcentaje : 3;
+
         let montoIgtf = 0;
 
-        if (currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true && dolarRecibido > 0) {
+        if (currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true && dolaresNetosSale > 0) {
 
             // Calculamos igual que en la interfaz para que la base de datos cuadre al céntimo
 
@@ -9680,27 +10725,15 @@ async function processSale() {
 
             const faltanteAntesDolaresUsd = faltanteAntesDolaresBs / (window.dolarExchangeRate || 1);
 
-            const dolaresAplicados = Math.min(dolarRecibido, faltanteAntesDolaresUsd);
+            const dolaresAplicados = Math.min(dolaresNetosSale, faltanteAntesDolaresUsd);
 
-            montoIgtf = (dolaresAplicados * (window.dolarExchangeRate || 1)) * 0.03;
+            montoIgtf = (dolaresAplicados * (window.dolarExchangeRate || 1)) * (pctIgtfSale / 100);
 
         }
 
         console.log("Modo de Emisión actual:", currentEmissionMode);
 
         console.log("Sujeto Especial:", isSujetoPasivoEspecial);
-
-        
-
-        // SEGURO VISUAL: Re-asociamos el listener reactivo de tu frontend original
-
-        const inputDolares = window.getDynamicDolarInput();
-
-        if (inputDolares) {
-
-            inputDolares.addEventListener('input', calculatePaymentSummary);
-
-        }
 
 
 
@@ -9716,7 +10749,7 @@ async function processSale() {
 
         try {
 
-            cart.forEach(item => {
+            cartSnapshot.forEach(item => {
 
                 if (item.id === 'PAGO-DEUDA' || (item.codigo && String(item.codigo).toUpperCase() === 'DEUDA')) return;
 
@@ -9774,11 +10807,11 @@ async function processSale() {
 
             tasa_bcv: tasaActual,
 
-            items: cart, 
+            items: JSON.parse(JSON.stringify(cartSnapshot)), 
 
             metodo_pago: JSON.stringify(pagosRecopilados), 
 
-            datos_json: JSON.stringify({ productos: cart, cliente: clienteActivo, tasa: tasaActual, hka: datosExtraHKA }),
+            datos_json: JSON.stringify({ productos: cartSnapshot, cliente: clienteActivo, tasa: tasaActual, hka: datosExtraHKA }),
 
             datos_hka: datosExtraHKA
 
@@ -9872,9 +10905,11 @@ async function processSale() {
 
                 const [horas, minutos] = pmHoraVal.split(':');
 
-                hoy.setHours(horas, minutos, 0, 0);
+                hoy.setHours(parseInt(horas, 10) || 0, parseInt(minutos, 10) || 0, 0, 0);
 
-                fechaPagoStr = (function(){let d=new Date();let c=new Date(d.getTime()+(d.getTimezoneOffset()*60000)-(4*3600000));let p=(n)=>String(n).padStart(2,'0');return c.getFullYear()+'-'+p(c.getMonth()+1)+'-'+p(c.getDate())+' '+p(c.getHours())+':'+p(c.getMinutes())+':'+p(c.getSeconds());})();
+                const p = (n) => String(n).padStart(2, '0');
+
+                fechaPagoStr = hoy.getFullYear() + '-' + p(hoy.getMonth() + 1) + '-' + p(hoy.getDate()) + ' ' + p(hoy.getHours()) + ':' + p(hoy.getMinutes()) + ':' + p(hoy.getSeconds());
 
             }
 
@@ -10064,7 +11099,7 @@ async function processSale() {
 
         resetPaymentModalState();        
 
-        clearCart();
+        clearCart(true);
 
         
 
@@ -10161,6 +11196,12 @@ async function processSale() {
         }
 
         
+
+        if (originalCartBackup) {
+
+            cart = [...originalCartBackup];
+
+        }
 
         window.isProcessingSale = false;
 
@@ -10726,6 +11767,8 @@ window.actualizarGridPagos = function() {
 
 window.addEventListener('resize', () => {
 
+    if (!isVistaActiva()) return;
+
     const paymentModal = document.getElementById('payment-modal');
 
     if (paymentModal && paymentModal.style.display === 'flex') {
@@ -10734,7 +11777,7 @@ window.addEventListener('resize', () => {
 
     }
 
-});
+}, { signal: __facturacionSignal });
 
 
 
@@ -10759,6 +11802,12 @@ function resetPaymentModalState() {
     ];
 
 
+
+    document.querySelectorAll('.payment-input, .vuelto-input').forEach(input => {
+
+        input.value = '';
+
+    });
 
     paymentInputIds.forEach(id => {
 
@@ -11032,7 +12081,9 @@ function calculatePaymentSummary() {
 
 
 
-        montoIgtfBs = baseParaIgtfBs * 0.03;
+        const pctIgtfUI = (window.tasasFiscales && typeof window.tasasFiscales.igtf_porcentaje === 'number') ? window.tasasFiscales.igtf_porcentaje : 3;
+
+        montoIgtfBs = baseParaIgtfBs * (pctIgtfUI / 100);
 
         montoIgtfUsd = montoIgtfBs / tasaActual;
 
@@ -11552,6 +12603,8 @@ async function loadBorradoresFromServer() {
 
 function newInvoice() {
 
+    if (window.isProcessingSale) return;
+
     if (window.validarEliminarProducto && cart.length > 0 && !window.isSavingInvoice) {
 
         messageBox("⚠️ Por seguridad, no puede limpiar la factura actual si hay productos en el carrito.", "bg-red-600");
@@ -11564,9 +12617,33 @@ function newInvoice() {
 
     cart = [];
 
+    localStorage.setItem('cart', '[]');
+
+    lastScannedCodeGlobal = '';
+
+    lastScannedTimestamp = 0;
+
+    scannedBarcode = '';
+
+    window.exactTotalBs = 0;
+
+    window.exactTotalUsd = 0;
+
+    window.faltanteBsActual = 0;
+
+    window.esPagoDeDeuda = null;
+
+    invalidarTransaccionEnCurso();
+
     currentInvoiceId = null;
 
     selectedCustomer = null;
+
+    if (window.GestorClientes && typeof window.GestorClientes.limpiarSeleccion === 'function') {
+
+        window.GestorClientes.limpiarSeleccion();
+
+    }
 
     selectedProduct = null;
 
@@ -11598,6 +12675,8 @@ function newInvoice() {
 
 
     // 2. Limpiar todos los Inputs (Montos, Detalles, Vueltos y Buscadores)
+
+    document.querySelectorAll('.payment-input, .vuelto-input').forEach(el => { el.value = ''; });
 
     const idsParaLimpiar = [
 
@@ -11755,6 +12834,8 @@ function newInvoice() {
 
     async function loadInvoice(invoice) {
 
+        if (window.isProcessingSale) return;
+
         try {
 
             // 1. Convertir la cadena de texto de la base de datos a un array JSON real
@@ -11767,7 +12848,11 @@ function newInvoice() {
 
             }
 
-            cart = itemsArray;
+            cart = Array.isArray(itemsArray) ? itemsArray : [];
+
+            invalidarTransaccionEnCurso();
+
+            localStorage.setItem('cart', JSON.stringify(cart));
 
             currentInvoiceId = invoice.id;
 
@@ -12201,6 +13286,9 @@ function _mapearProductoCaja(p) {
 
 
 
+    let esCompuesto = p.es_compuesto === 1 || p.es_compuesto === true;
+    let componentesList = Array.isArray(p.componentes) ? p.componentes : [];
+
     if (p.datos_json) {
 
         try {
@@ -12222,6 +13310,12 @@ function _mapearProductoCaja(p) {
             else if (d.precios && d.precios.p1 && d.precios.p1.compra && !precioCompraReal) precioCompraReal = parseFloat(d.precios.p1.compra) || 0;
 
             if (d.ganancia !== undefined) gananciaReal = parseFloat(d.ganancia) || 0;
+
+            if (d.es_compuesto === 1 || d.es_compuesto === true) esCompuesto = true;
+
+            if (Array.isArray(d.componentes) && d.componentes.length > 0 && componentesList.length === 0) {
+                componentesList = d.componentes;
+            }
 
         } catch (e) {}
 
@@ -12283,11 +13377,59 @@ function _mapearProductoCaja(p) {
 
         isUSD: monedaReal === 'USD' || false,
 
-        unit: unidadReal
+        unit: unidadReal,
+
+        es_compuesto: (esCompuesto && componentesList.length > 0) ? 1 : 0,
+
+        componentes: (esCompuesto && componentesList.length > 0) ? componentesList : []
 
     };
 
 }
+
+window.extraerComponentesProductoCaja = function(item) {
+    if (!item) return [];
+    if (Array.isArray(item.componentes_descontados) && item.componentes_descontados.length > 0) {
+        return item.componentes_descontados.map(c => ({
+            producto_id: c.producto_id || c.id,
+            nombre: c.nombre || '',
+            cantidad: parseFloat(c.cantidad_unitaria ?? c.cantidad ?? 0) || 0,
+            cantidad_total: parseFloat(c.cantidad_total ?? 0) || 0
+        })).filter(c => c.producto_id && (c.cantidad > 0 || c.cantidad_total > 0));
+    }
+    if (Array.isArray(item.componentes) && item.componentes.length > 0 && (item.es_compuesto === 1 || item.es_compuesto === true)) {
+        return item.componentes.filter(c => (c.producto_id || c.id) && parseFloat(c.cantidad) > 0);
+    }
+    if (item.datos_json) {
+        try {
+            const d = typeof item.datos_json === 'string' ? JSON.parse(item.datos_json) : item.datos_json;
+            if ((d.es_compuesto === 1 || d.es_compuesto === true || item.es_compuesto === 1) && Array.isArray(d.componentes)) {
+                return d.componentes.filter(c => (c.producto_id || c.id) && parseFloat(c.cantidad) > 0);
+            }
+        } catch (_) {}
+    }
+    return [];
+};
+
+window.calcularStockDisponibleProductoCaja = function(prod, stockArray) {
+    if (!prod || !Array.isArray(stockArray) || stockArray.length === 0) return 0;
+    const comps = window.extraerComponentesProductoCaja(prod);
+    if (comps.length > 0) {
+        let minArmables = Infinity;
+        for (const c of comps) {
+            const cId = c.producto_id || c.id;
+            const cantReq = parseFloat(c.cantidad) || 0;
+            if (!cId || cantReq <= 0) continue;
+            const invHijo = stockArray.find(inv => inv.producto_id === cId || inv.id === cId || inv.producto_ID === cId);
+            const stockHijo = invHijo ? Math.max(0, parseFloat(invHijo.stock_sucursal ?? invHijo.stock ?? invHijo.cantidad_real ?? 0) || 0) : 0;
+            const arm = Math.floor((stockHijo + 1e-9) / cantReq);
+            if (arm < minArmables) minArmables = arm;
+        }
+        return Number.isFinite(minArmables) ? Math.max(0, minArmables) : 0;
+    }
+    const prodInv = stockArray.find(inv => inv.producto_id === prod.id || inv.id === prod.id || inv.producto_ID === prod.id);
+    return prodInv ? (parseFloat(prodInv.stock_sucursal ?? prodInv.stock ?? prodInv.cantidad_real ?? 0) || 0) : 0;
+};
 
 
 
@@ -12603,7 +13745,27 @@ function setupSearchListener() {
 
         
 
-        const query = event.target.value.trim(); 
+        const rawSearchVal = event.target.value;
+
+        const parsedMult = (typeof window.extraerMultiplicadorBusqueda === 'function')
+            ? window.extraerMultiplicadorBusqueda(rawSearchVal)
+            : { multiplicador: null, termino: rawSearchVal.trim() };
+
+        if (parsedMult.multiplicador !== null) {
+
+            window.multiplicadorCantidadActivo = parsedMult.multiplicador;
+
+            const manualQty = document.getElementById('manual-quantity');
+
+            if (manualQty) manualQty.value = String(parsedMult.multiplicador);
+
+        } else if (!rawSearchVal.includes('*')) {
+
+            window.multiplicadorCantidadActivo = null;
+
+        }
+
+        const query = parsedMult.termino; 
 
         
 
@@ -12773,6 +13935,8 @@ function setupSearchListener() {
 
     document.addEventListener('click', (e) => {
 
+        if (!isVistaActiva()) return;
+
         if (resultsContainer && !searchInput.contains(e.target) && !resultsContainer.contains(e.target)) {
 
             resultsContainer.style.display = 'none';
@@ -12795,7 +13959,7 @@ function setupSearchListener() {
 
         }
 
-    });
+    }, { signal: __facturacionSignal });
 
 }
 
@@ -12877,7 +14041,27 @@ function setupBarcodeSearchListener() {
 
 
 
-        const query = event.target.value.trim();
+        const rawBarcodeVal = event.target.value;
+
+        const parsedMult = (typeof window.extraerMultiplicadorBusqueda === 'function')
+            ? window.extraerMultiplicadorBusqueda(rawBarcodeVal)
+            : { multiplicador: null, termino: rawBarcodeVal.trim() };
+
+        if (parsedMult.multiplicador !== null) {
+
+            window.multiplicadorCantidadActivo = parsedMult.multiplicador;
+
+            const manualQty = document.getElementById('manual-quantity');
+
+            if (manualQty) manualQty.value = String(parsedMult.multiplicador);
+
+        } else if (!rawBarcodeVal.includes('*')) {
+
+            window.multiplicadorCantidadActivo = null;
+
+        }
+
+        const query = parsedMult.termino;
 
         if (!query) {
 
@@ -13005,6 +14189,8 @@ function setupBarcodeSearchListener() {
 
             e.preventDefault();
 
+            if (window.isProcessingSale) return;
+
             if (typeof barcodeFocus !== 'undefined' && barcodeFocus > -1 && items[barcodeFocus]) {
 
                 items[barcodeFocus].click();
@@ -13017,7 +14203,13 @@ function setupBarcodeSearchListener() {
 
 
 
-            const code = barcodeInput.value.trim();
+            const rawBarcodeEnter = barcodeInput.value.trim();
+
+            const parsedEnter = (typeof window.extraerMultiplicadorBusqueda === 'function')
+                ? window.extraerMultiplicadorBusqueda(rawBarcodeEnter)
+                : { multiplicador: null, termino: rawBarcodeEnter };
+
+            const code = parsedEnter.termino;
 
             if (!code) return;
 
@@ -13117,7 +14309,7 @@ function setupBarcodeSearchListener() {
 
                 }
 
-                processBarcodeScan(code);
+                processBarcodeScan(parsedEnter.multiplicador !== null ? `${parsedEnter.multiplicador}*${code}` : code);
 
             } else {
 
@@ -13167,13 +14359,15 @@ function setupBarcodeSearchListener() {
 
     document.addEventListener('click', (e) => {
 
+        if (!isVistaActiva()) return;
+
         if (resultsContainer && !barcodeInput.contains(e.target) && !resultsContainer.contains(e.target)) {
 
             resultsContainer.style.display = 'none';
 
         }
 
-    });
+    }, { signal: __facturacionSignal });
 
 }
 
@@ -13488,6 +14682,8 @@ const GestorClientes = {
 
             }
 
+            document.getElementById('product-search')?.focus();
+
             
 
         } else {
@@ -13774,6 +14970,8 @@ const GestorClientes = {
 
                 if (typeof messageBox === 'function') messageBox(`Cliente registrado y seleccionado.`, 'bg-green-500');
 
+                document.getElementById('product-search')?.focus();
+
             } else {
 
                 const errorMsg = resultado ? (resultado.error || resultado.mensaje) : 'Error desconocido';
@@ -14054,6 +15252,8 @@ window.getCartLength = function() {
 
     }
 
+    window.checkPMHideLogic = checkPMHideLogic;
+
 
 
 if (pmInputTrigger) {
@@ -14119,6 +15319,8 @@ if (pmInputTrigger) {
     // Funciones para abrir/cerrar modal de métodos de pago
 
 window.openPaymentModal = function() {
+
+    if (window.isProcessingSale) return;
 
     if (cart.length === 0 && window.modoOperacion !== 'NOTA_CREDITO') {
 
@@ -14344,6 +15546,8 @@ if (window.nexusAPI && typeof window.nexusAPI.onHkaAuthLog === 'function') {
 
     window.nexusAPI.onHkaAuthLog((data) => {
 
+        if (!isVistaActiva()) return;
+
         // Extraemos el texto, ya sea que venga como objeto o como string directo
 
         const texto = typeof data === 'object' ? data.mensaje : data;
@@ -14551,6 +15755,10 @@ async function fetchFacturaConfig() {
 
             window.validarEliminarProducto = (fullConfigData.validarEliminarProducto === true); 
 
+            window.impresionHabilitada = await esImpresionHabilitadaConfig(fullConfigData);
+
+            window.currentEmissionMode = currentEmissionMode;
+
             tipoEmisionFiscal = currentEmissionMode;
 
 
@@ -14574,6 +15782,8 @@ async function fetchFacturaConfig() {
             enableMulticurrency = false; 
 
             currentEmissionMode = 'TICKET_NO_FISCAL';
+
+            window.currentEmissionMode = currentEmissionMode;
 
         }
 
@@ -16111,7 +17321,7 @@ function prepararJSONGuiaDeDespacho(cliente, nroDocumento, datosTransporte) {
 
     // 👇 USO DE LA DATA DEL DROPZONE (Catálogo Multi-Selección)
 
-    const arrayProductos = window.productosSeleccionadosGuia || window.cart; // Fallback por si acaso
+    const arrayProductos = window.productosSeleccionadosGuia || cart; // Fallback por si acaso
 
     
 
@@ -19275,7 +20485,10 @@ window.cerrarModalPdfFactura = function() {
 
     const iframe = document.getElementById('iframe-preview-pdf-factura');
 
-    if (iframe) iframe.src = 'about:blank';
+    if (iframe) {
+        iframe.removeAttribute('srcdoc');
+        iframe.src = 'about:blank';
+    }
 
     if (modal) modal.classList.add('hidden');
 
@@ -19288,6 +20501,12 @@ window.cerrarModalPdfFactura = function() {
 window.imprimirPdfFacturaActual = async function() {
 
     if (!window.currentGeneratedPDFData) return;
+
+    const impresionActiva = await esImpresionHabilitadaConfig();
+    if (!impresionActiva) {
+        if (typeof messageBox === 'function') messageBox("⚠️ La impresión está deshabilitada en Configuración General.", "bg-yellow-500");
+        return;
+    }
 
     const { datosFactura, formatoPapel, impresoraEstandar } = window.currentGeneratedPDFData;
 
@@ -19364,8 +20583,9 @@ window.guardarPdfFacturaActual = async function() {
     
 
     const nroDoc = datosFactura?.factura?.numero || 'Documento';
-
-    const suggestedName = `Factura_${String(nroDoc).replace(/[^a-zA-Z0-9-_]/g, '')}.pdf`;
+    const tipoRaw = String(datosFactura?.tipoDocumento || '').toUpperCase();
+    const prefix = tipoRaw.includes('PRESUPUESTO') ? 'Presupuesto' : (tipoRaw.includes('NOTA DE ENTREGA') ? 'NotaEntrega' : 'Factura');
+    const suggestedName = `${prefix}_${String(nroDoc).replace(/[^a-zA-Z0-9-_]/g, '')}.pdf`;
 
 
 
@@ -19433,7 +20653,13 @@ window.guardarPdfFacturaActual = async function() {
 
 async function printInvoice(saleData = null) {
 
-    if (cart.length === 0 && window.modoOperacion !== 'NOTA_CREDITO') {
+    const itemsParaImprimir = (saleData && Array.isArray(saleData.items) && saleData.items.length > 0)
+
+        ? saleData.items
+
+        : cart;
+
+    if (itemsParaImprimir.length === 0 && window.modoOperacion !== 'NOTA_CREDITO') {
 
         if (typeof messageBox === 'function') messageBox("El carrito está vacío.", 'bg-red-500');
 
@@ -19479,7 +20705,7 @@ async function printInvoice(saleData = null) {
 
     let impresoraEstandar = "";
 
-    let tamañoPapelEstandar = "CARTA";
+    let tamañoPapelEstandar = "A4";
 
     let printerName = null;
 
@@ -19503,13 +20729,14 @@ async function printInvoice(saleData = null) {
 
     const configDataRaw = await window.nexusAPI.obtenerConfiguracion('config_factura');
 
-
+    let configFacturaParsed = null;
 
     if (configDataRaw) {
 
         try {
 
             const configFactura = JSON.parse(configDataRaw);
+            configFacturaParsed = configFactura;
 
             if (configFactura.tipoImpresora) tipoImpresora = configFactura.tipoImpresora;
 
@@ -19573,11 +20800,20 @@ async function printInvoice(saleData = null) {
 
     const esPresupuestoDoc = (saleData?.tipoDocumento === 'PRESUPUESTO' || window.modoOperacion === 'PRESUPUESTO' || saleData?.numero_presupuesto);
 
-
+    const impresionActiva = await esImpresionHabilitadaConfig(configFacturaParsed);
+    if ((modoDefinitivo !== 'FISCAL_HKA' || esPresupuestoDoc) && !impresionActiva) {
+        console.log("⏸️ [FACTURACIÓN] Impresión deshabilitada en Configuración General (habilitar_impresion = false). Se omite la impresión.");
+        return { success: true, skipped: true };
+    }
 
     if (tipoImpresora === 'ESTANDAR') {
+        const esNotaEntregaDoc = (!esPresupuestoDoc && modoDefinitivo === 'TICKET_NO_FISCAL');
+        let formatoPapelPdf = String(tamañoPapelEstandar || 'A4').trim().toUpperCase();
+        if ((esPresupuestoDoc || esNotaEntregaDoc) && (!formatoPapelPdf || formatoPapelPdf === 'CARTA')) {
+            formatoPapelPdf = 'A4';
+        }
 
-        console.log(`📄 [FACTURACIÓN] Modo Impresora Estándar (${tamañoPapelEstandar}) detectado. Generando PDF...`);
+        console.log(`📄 [FACTURACIÓN] Modo Impresora Estándar (${formatoPapelPdf}) detectado. Generando PDF...`);
 
         
 
@@ -19593,7 +20829,7 @@ async function printInvoice(saleData = null) {
 
         } else {
 
-            let hayDeuda = cart.some(i => String(i.nombre || '').toUpperCase().includes('DEUDA') || String(i.nombre || '').toUpperCase().includes('CREDITO') || String(i.nombre || '').toUpperCase().includes('ABONO'));
+            let hayDeuda = itemsParaImprimir.some(i => String(i.nombre || '').toUpperCase().includes('DEUDA') || String(i.nombre || '').toUpperCase().includes('CREDITO') || String(i.nombre || '').toUpperCase().includes('ABONO'));
 
             if (!hayDeuda && saleData && saleData.metodo_pago) {
 
@@ -19613,7 +20849,7 @@ async function printInvoice(saleData = null) {
 
 
 
-        const itemsLista = (saleData?.items || cart || []);
+        const itemsLista = itemsParaImprimir;
 
         const itemsPDF = itemsLista.map(it => {
 
@@ -19707,7 +20943,7 @@ async function printInvoice(saleData = null) {
 
         try {
 
-            const resPDF = await window.nexusAPI.generarPdfFactura({ datosFactura, formatoPapel: tamañoPapelEstandar });
+            const resPDF = await window.nexusAPI.generarPdfFactura({ datosFactura, formatoPapel: formatoPapelPdf });
 
             if (resPDF && resPDF.success) {
 
@@ -19721,7 +20957,7 @@ async function printInvoice(saleData = null) {
 
                     datosFactura,
 
-                    formatoPapel: tamañoPapelEstandar,
+                    formatoPapel: formatoPapelPdf,
 
                     impresoraEstandar
 
@@ -19779,7 +21015,7 @@ async function printInvoice(saleData = null) {
 
         // 🔥 MODIFICACIÓN: Detectar abonos de deuda para emitir como Documento No Fiscal en HKA
 
-        const esPagoDeuda = cart.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
+        const esPagoDeuda = itemsParaImprimir.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
 
         let tramaComandos = [];
 
@@ -19789,11 +21025,11 @@ async function printInvoice(saleData = null) {
 
             console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
 
-            tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cart, pagosFormateados, nroFactura);
+            tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
 
         } else {
 
-            tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cart, pagosFormateados, nroFactura);
+            tramaComandos = prepararComandosFacturaFiscal(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
 
         }
 
@@ -19897,7 +21133,7 @@ async function printInvoice(saleData = null) {
 
     let tableBody = "";
 
-    cart.forEach(item => {
+    itemsParaImprimir.forEach(item => {
 
         const tasaItem = item.tasa || window.dolarExchangeRate || 1;
 
@@ -19953,7 +21189,7 @@ async function printInvoice(saleData = null) {
 
         
 
-        const precioUnitarioStr = (baseBS / cant).toFixed(2);
+        const precioUnitarioStr = (cant > 0 ? (baseBS / cant) : 0).toFixed(2);
 
         const subtotalStr = baseBS.toFixed(2);
 
@@ -19969,7 +21205,11 @@ async function printInvoice(saleData = null) {
 
     const pagoDolar = parseFloat(window.getDynamicDolarInput()?.value || 0) || 0;
 
-    let montoIGTFBS = (pagoDolar > 0 && currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true) ? (pagoDolar * (window.dolarExchangeRate || 1)) * (window.tasasFiscales.igtf_porcentaje / 100) : 0;
+    let montoIGTFBS = (saleData && saleData.monto_igtf !== undefined && saleData.monto_igtf !== null)
+
+        ? (parseFloat(saleData.monto_igtf) || 0)
+
+        : ((pagoDolar > 0 && currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true) ? (pagoDolar * (window.dolarExchangeRate || 1)) * (window.tasasFiscales.igtf_porcentaje / 100) : 0);
 
     const totalConIGTF_BS = globalTotalBS + montoIGTFBS;
 
@@ -21361,6 +22601,8 @@ window.iniciarPagoDeuda = function() {
 
 
 
+        invalidarTransaccionEnCurso();
+
         cart.push({
             id: 'PAGO-DEUDA',
             codigo: 'DEUDA',
@@ -21401,6 +22643,8 @@ window.iniciarPagoDeuda = function() {
 
 document.addEventListener('click', (e) => {
 
+    if (!isVistaActiva()) return;
+
     const btnPrincipal = e.target.closest('#btn-alerta-deuda-principal');
 
     if (btnPrincipal) {
@@ -21413,7 +22657,7 @@ document.addEventListener('click', (e) => {
 
     }
 
-});
+}, { signal: __facturacionSignal });
 
 
 
@@ -21745,7 +22989,7 @@ async function iniciarDetectorCambios() {
     async function conectarSSE() {
         try {
             // Si la vista de facturación ya fue desmontada de inicio_cajera.html, no abrir ni reconectar SSE
-            if (!document.getElementById('cart-items')) return;
+            if (!isVistaActiva()) return;
 
             if (window.receptorActivoSSE) {
                 window.receptorActivoSSE.close();
@@ -21779,7 +23023,7 @@ async function iniciarDetectorCambios() {
 
             receptor.onmessage = async (event) => {
                 // Si el usuario navegó a otra vista en inicio_cajera.html, cerramos el SSE y no mostramos toasts
-                if (!document.getElementById('cart-items')) {
+                if (!isVistaActiva()) {
                     try { receptor.close(); } catch (_) {}
                     if (window.receptorActivoSSE === receptor) window.receptorActivoSSE = null;
                     return;
@@ -21793,7 +23037,7 @@ async function iniciarDetectorCambios() {
                     if (window.__debounceCambioProductosSSE) clearTimeout(window.__debounceCambioProductosSSE);
                     window.__debounceCambioProductosSSE = setTimeout(() => {
                         window.__debounceCambioProductosSSE = null;
-                        if (!document.getElementById('cart-items')) return;
+                        if (!isVistaActiva()) return;
                         allProducts = []; // Forzamos a buscar en DB/Maestro en la próxima escritura
                         if (typeof window.refrescarPreciosCarrito === 'function') {
                             window.refrescarPreciosCarrito();
@@ -21822,7 +23066,7 @@ async function iniciarDetectorCambios() {
                 receptor.close();
                 receptorActivo = null;
                 if (window.receptorActivoSSE === receptor) window.receptorActivoSSE = null;
-                if (!document.getElementById('cart-items')) return;
+                if (!isVistaActiva()) return;
 
                 console.warn(`⚠️ [SSE] Conexión perdida. Reconectando en ${sseDelay / 1000}s...`);
                 if (window.__sseReconexionTimer) clearTimeout(window.__sseReconexionTimer);
@@ -21836,31 +23080,6 @@ async function iniciarDetectorCambios() {
             console.error('❌ [SSE] Error al iniciar detector de cambios:', e.message);
         }
     }
-
-    // Registrar limpieza completa al cambiar de vista dinámica en inicio_cajera.html
-    window.__limpiarVistaActiva = () => {
-        if (window.__sseReconexionTimer) {
-            clearTimeout(window.__sseReconexionTimer);
-            window.__sseReconexionTimer = null;
-        }
-        if (window.__debounceCambioProductosSSE) {
-            clearTimeout(window.__debounceCambioProductosSSE);
-            window.__debounceCambioProductosSSE = null;
-        }
-        if (window.receptorActivoSSE) {
-            try { window.receptorActivoSSE.close(); } catch (_) {}
-            window.receptorActivoSSE = null;
-        }
-        if (window.__tasaActualizadaHandler) {
-            window.removeEventListener('tasaActualizadaBackground', window.__tasaActualizadaHandler);
-        }
-        if (window.__categoriasActualizadasHandler) {
-            window.removeEventListener('categoriasActualizadasBackground', window.__categoriasActualizadasHandler);
-        }
-        if (window.productosActualizadosHandler) {
-            window.removeEventListener('productosActualizadosBackground', window.productosActualizadosHandler);
-        }
-    };
 
     conectarSSE();
 }
@@ -22508,7 +23727,7 @@ window.ejecutarAccionAutorizada = function(tipo) {
 
             if (pTitulo) pTitulo.textContent = 'Buscar Factura Original';
 
-            if (window.currentEmissionMode === 'FISCAL_HKA') {
+            if (currentEmissionMode === 'FISCAL_HKA' || window.currentEmissionMode === 'FISCAL_HKA') {
 
                 pInstrucciones.innerHTML = 'Ingrese el <strong class="text-blue-600">número impreso</strong> en la factura (física).<br><span class="text-xs text-orange-600 font-bold">No use el número de correlativo interno.</span>';
 
@@ -23362,6 +24581,8 @@ window.iniciarModoNotaCredito = function() {
 
     cart = []; 
 
+    invalidarTransaccionEnCurso();
+
     window.productosOriginalesNC = [];
 
     productosOriginales.forEach(prod => {
@@ -23501,6 +24722,10 @@ window.iniciarModoNotaDebito = function() {
     // A DIFERENCIA DE LA NC, EL CARRITO QUEDA VACÍO
 
     cart = []; 
+
+    invalidarTransaccionEnCurso();
+
+    localStorage.setItem('cart', '[]');
 
     if (typeof renderCart === 'function') renderCart();
 
@@ -24108,6 +25333,8 @@ window.iniciarModoAnulacionNoFiscal = function() {
 
     cart = []; 
 
+    invalidarTransaccionEnCurso();
+
     productosOriginales.forEach(prod => {
 
         let cartItem = {
@@ -24596,6 +25823,10 @@ window.confirmarAnulacionFinal = async function() {
 
         cart = [];
 
+        invalidarTransaccionEnCurso();
+
+        localStorage.setItem('cart', '[]');
+
         if (typeof renderCart === 'function') renderCart();
 
         window.restablecerModoFacturaNormal();
@@ -24642,6 +25873,8 @@ if (window.productosActualizadosHandler) {
 
 window.productosActualizadosHandler = async () => {
 
+    if (!isVistaActiva() || window.isProcessingSale) return;
+
     const pModal = document.getElementById('payment-modal');
 
     if (pModal && (!pModal.classList.contains('hidden') && pModal.style.display !== 'none')) {
@@ -24680,13 +25913,15 @@ window.productosActualizadosHandler = async () => {
 
 
 
-window.addEventListener('productosActualizadosBackground', window.productosActualizadosHandler);
+window.addEventListener('productosActualizadosBackground', window.productosActualizadosHandler, { signal: __facturacionSignal });
 
 
 
 if (window.nexusAPI && typeof window.nexusAPI.onProductosCambiados === 'function') {
 
     window.nexusAPI.onProductosCambiados(async () => {
+
+        if (!isVistaActiva() || window.isProcessingSale) return;
 
         const pModal = document.getElementById('payment-modal');
 
@@ -24716,7 +25951,7 @@ if (window.parent && window.parent !== window) {
 
     try {
 
-        window.parent.addEventListener('productosActualizadosBackground', window.productosActualizadosHandler);
+        window.parent.addEventListener('productosActualizadosBackground', window.productosActualizadosHandler, { signal: __facturacionSignal });
 
     } catch(e){}
 
@@ -25571,6 +26806,8 @@ window.ejecutarCargaPresupuestoComoFactura = async function() {
     // 3. Vaciar el carrito actual para inyectar los productos del presupuesto
 
     cart = [];
+
+    invalidarTransaccionEnCurso();
 
 
 
