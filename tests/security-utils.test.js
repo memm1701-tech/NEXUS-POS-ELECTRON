@@ -39,10 +39,15 @@ test('resolveSafePublicRoute permite archivos bajo public/ y bloquea traversal o
     }
 });
 
-test('isAllowedUpdateUrl y isPrivateOrLocalOrigin validan listas blancas correctamente', () => {
+test('isAllowedUpdateUrl, isAllowedExternalUrl y isPrivateOrLocalOrigin validan listas blancas correctamente', () => {
     assert.equal(sec.isAllowedUpdateUrl('https://github.com/org/repo/releases/latest'), true);
     assert.equal(sec.isAllowedUpdateUrl('http://github.com/org/repo'), false);
     assert.equal(sec.isAllowedUpdateUrl('https://evil.example.com/update.exe'), false);
+
+    assert.equal(sec.isAllowedExternalUrl('https://api.nexusposgobal.com/politicas_privacidad'), true);
+    assert.equal(sec.isAllowedExternalUrl('http://api.nexusposgobal.com/politicas_privacidad'), false);
+    assert.equal(sec.isAllowedExternalUrl('https://evil.example.com/phishing'), false);
+    assert.equal(sec.isAllowedExternalUrl('javascript:alert(1)'), false);
 
     assert.equal(sec.isPrivateOrLocalOrigin('http://localhost:3000'), true);
     assert.equal(sec.isPrivateOrLocalOrigin('http://192.168.1.50:8080'), true);

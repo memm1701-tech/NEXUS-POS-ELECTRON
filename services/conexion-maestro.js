@@ -134,6 +134,10 @@ function crearGestorConexion({ getIpMaestro, esMaestro, escanear, ping, persisti
                         break;
                     }
                 }
+                if (!ipGuardada && !ipEncontrada) {
+                    publicar('sin_ip', { motivo: 'sin IP configurada' });
+                    break;
+                }
                 const espera = Math.min(BACKOFF_MIN_MS * Math.pow(2, intento), BACKOFF_MAX_MS);
                 intento++;
                 publicar('desconectado', { proximoIntentoMs: espera });
@@ -150,7 +154,10 @@ function crearGestorConexion({ getIpMaestro, esMaestro, escanear, ping, persisti
             if (esMaestro()) { estado = 'detenido'; return; }
             activo = true;
             const ip = getIpMaestro();
-            if (!ip) { publicar('desconectado', { motivo: 'sin IP configurada' }); return recuperar(); }
+            if (!ip) {
+                publicar('buscando', { motivo: 'buscando maestro inicial' });
+                return recuperar();
+            }
             abrirStream(ip).then((ok) => {
                 if (ok) { log('📡 Túnel con el maestro activo en', ip); publicar('conectado'); }
                 else { publicar('desconectado', { motivo: 'no responde al arrancar' }); recuperar(); }

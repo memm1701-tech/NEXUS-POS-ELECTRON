@@ -53,9 +53,12 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
+const crypto = require('crypto');
 const axios = /** @type {import('axios').AxiosStatic} */ (/** @type {unknown} */ (require('axios')));
 const cheerio = require('cheerio');
 const Database = require('better-sqlite3');
+const securityUtils = require('./services/security-utils');
+const syncResiliencia = require('./services/sync-resiliencia');
 const {
     ESQUEMA_EMPLEADOS_Y_NOMINA,
     construirFiltroEmpresaEmpleados,
@@ -84,7 +87,8 @@ function getPosDb() {
         try {
             posDb = new Database(posDbPath, { timeout: 15000 });
             posDb.pragma('journal_mode = WAL');
-            posDb.pragma('busy_timeout = 10000');
+            posDb.pragma('busy_timeout = 15000');
+            posDb.pragma('synchronous = NORMAL');
         } catch(e) {
             console.error("❌ Error abriendo nexus_pos.db en server.js:", e.message);
         }
@@ -101,7 +105,8 @@ const PORT = 3000;
 
 // Habilitar CORS para que otras computadoras de la red puedan entrar
 server.use(cors());
-server.use(express.json());
+server.use(express.json({ limit: '50mb' }));
+server.use(express.urlencoded({ limit: '50mb', extended: true }));
 server.use((req, res, next) => {
     const inicioMs = Date.now();
     res.on('finish', () => {
@@ -153,8 +158,88 @@ if (fs.existsSync(configPath)) {
 if (config.isServer) {
     const serverDb = new Database(serverDbPath, { timeout: 15000 });
     serverDb.pragma('journal_mode = WAL');
-    serverDb.pragma('busy_timeout = 10000');
+    serverDb.pragma('busy_timeout = 15000');
+    serverDb.pragma('synchronous = NORMAL');
     getPosDb();
+
+    const SHARED_DEFAULT_ENC_KEY = crypto.scryptSync("NexusGlobalSecretoAdmin2026", "saltingNexus", 32);
+    const ENV_ENC_KEY = process.env.NEXUS_ENC_KEY ? securityUtils.deriveAesKey(process.env.NEXUS_ENC_KEY) : null;
+
+    function getCandidateDecryptionKeys() {
+        const keys = [SHARED_DEFAULT_ENC_KEY];
+        if (ENV_ENC_KEY && !ENV_ENC_KEY.equals(SHARED_DEFAULT_ENC_KEY)) {
+            keys.push(ENV_ENC_KEY);
+        }
+        if (process.env.NEXUS_LEGACY_ENC_KEY) {
+            keys.push(securityUtils.deriveAesKey(process.env.NEXUS_LEGACY_ENC_KEY));
+        }
+        return keys;
+    }
+
+    function decryptClaveMaestro(text) {
+        return securityUtils.decryptWithKeys(text, getCandidateDecryptionKeys());
+    }
+
+    function parsePermisosSafeMaestro(permisosRaw) {
+        if (!permisosRaw) return null;
+        if (typeof permisosRaw === 'object') return permisosRaw;
+        try {
+            const parsed = JSON.parse(String(permisosRaw));
+            return (parsed && typeof parsed === 'object') ? parsed : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    const sleepSab = new Int32Array(new SharedArrayBuffer(4));
+    function ejecutarTransaccionInmediata(dbConn, fn, maxReintentos = 4) {
+        const tx = dbConn.transaction(fn);
+        for (let intento = 1; intento <= maxReintentos; intento++) {
+            try {
+                return tx.immediate();
+            } catch (err) {
+                const msg = String(err && err.message || '');
+                const esBusy = err && (err.code === 'SQLITE_BUSY' || /database is locked|SQLITE_BUSY/i.test(msg));
+                if (!esBusy || intento >= maxReintentos) {
+                    throw err;
+                }
+                try { Atomics.wait(sleepSab, 0, 0, 50 * intento); } catch (_) {}
+            }
+        }
+    }
+
+    function limpiarFilaProductoParaStream(row, { sinImagen = false } = {}) {
+        const copia = { ...row };
+        if (sinImagen) {
+            copia.imagen = '';
+            copia.datos_json = syncResiliencia.sanitizarDatosJsonSinImagenDuplicada(copia.datos_json, 'strip');
+        } else if (copia.imagen) {
+            copia.datos_json = syncResiliencia.sanitizarDatosJsonSinImagenDuplicada(copia.datos_json, copia.imagen);
+        }
+        return copia;
+    }
+
+    function enviarProductosEnStream(res, stmt, params = [], { sinImagen = false } = {}) {
+        const iterador = stmt.iterate(...params);
+        res.status(200);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.write('[');
+        let primero = true;
+        try {
+            for (const row of iterador) {
+                const filaLimpia = limpiarFilaProductoParaStream(row, { sinImagen });
+                res.write((primero ? '' : ',') + JSON.stringify(filaLimpia));
+                primero = false;
+            }
+            res.end(']');
+        } catch (errStream) {
+            if (!res.headersSent) {
+                res.status(500).json({ error: errStream.message });
+            } else {
+                try { res.end(); } catch (_) {}
+            }
+        }
+    }
     
     // Inicialización de Tablas Maestras automatizada con ESQUEMA_MAESTRO
     const ESQUEMA_MAESTRO = {
@@ -165,9 +250,10 @@ if (config.isServer) {
         cuentas_por_cobrar: { id: "INTEGER PRIMARY KEY AUTOINCREMENT", company_id: "TEXT", branch_id: "TEXT", cliente_id: "TEXT", cliente_rif: "TEXT", rif_cliente: "TEXT", cliente_nombre: "TEXT", monto_bs: "REAL DEFAULT 0", monto_usd: "REAL DEFAULT 0", tasa_emision: "REAL DEFAULT 0", monto: "REAL DEFAULT 0", factura_nro: "TEXT", monto_pagado: "REAL DEFAULT 0", fecha: "TEXT", estado: "TEXT DEFAULT 'PENDIENTE'", concepto: "TEXT", tipo_movimiento: "TEXT", metodo_pago: "TEXT", referencia: "TEXT", estado_sync: "INTEGER DEFAULT 0" },
         abonos_cuentas_cobrar: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cuenta_id: "INTEGER", factura_nro: "TEXT", cliente_id: "TEXT", cliente_nombre: "TEXT", monto_bs: "REAL DEFAULT 0", monto_usd: "REAL DEFAULT 0", tasa_bcv: "REAL DEFAULT 1", metodo_pago: "TEXT DEFAULT 'EFECTIVO'", referencia: "TEXT DEFAULT ''", nota: "TEXT DEFAULT ''", usuario: "TEXT DEFAULT ''", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", estado_sync: "INTEGER DEFAULT 0" },
         facturas_borradores: { id: "TEXT PRIMARY KEY", cliente_nombre: "TEXT", cliente_id: "TEXT", items: "TEXT", subtotal: "REAL DEFAULT 0", iva: "REAL DEFAULT 0", total: "REAL DEFAULT 0", metodos_pago: "TEXT", fecha: "INTEGER", usuario_id: "TEXT", sucursal_id: "TEXT", company_id: "TEXT" },
-        cierres_caja_maestros: { id: "TEXT PRIMARY KEY", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", total_ventas_bs: "REAL DEFAULT 0", total_ventas_usd: "REAL DEFAULT 0", total_gastos_bs: "REAL DEFAULT 0", total_gastos_usd: "REAL DEFAULT 0", total_ingresos_bs: "REAL DEFAULT 0", total_diferencia_bs: "REAL DEFAULT 0", total_diferencia_usd: "REAL DEFAULT 0", detalle_pagos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
+        cierres_caja_maestros: { id: "TEXT PRIMARY KEY", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", total_ventas_bs: "REAL DEFAULT 0", total_ventas_usd: "REAL DEFAULT 0", total_gastos_bs: "REAL DEFAULT 0", total_gastos_usd: "REAL DEFAULT 0", total_ingresos_bs: "REAL DEFAULT 0", total_diferencia_bs: "REAL DEFAULT 0", total_diferencia_usd: "REAL DEFAULT 0", detalle_pagos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_modificacion: "DATETIME DEFAULT (datetime('now', '-4 hours'))", sync_intentos: "INTEGER DEFAULT 0", sync_ultimo_error: "TEXT DEFAULT ''", sync_proximo_intento: "TEXT DEFAULT NULL" },
         reportes_fiscales_cierre: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", tipo_reporte: "TEXT", numero_z: "TEXT", fecha_emision: "TEXT", hora_emision: "TEXT", ultima_factura: "TEXT", exento: "REAL DEFAULT 0", base_imponible_tasa_1: "REAL DEFAULT 0", impuesto_tasa_1: "REAL DEFAULT 0", base_imponible_tasa_2: "REAL DEFAULT 0", impuesto_tasa_2: "REAL DEFAULT 0", base_imponible_tasa_3: "REAL DEFAULT 0", impuesto_tasa_3: "REAL DEFAULT 0", igtf: "REAL DEFAULT 0", raw_data: "TEXT", estado_sync: "INTEGER DEFAULT 0", fecha_registro: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
         movimientos_caja_locales: { id: "TEXT PRIMARY KEY", tipo: "TEXT", concepto: "TEXT", monto: "REAL DEFAULT 0", monto_usd: "REAL DEFAULT 0", metodo_pago: "TEXT", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", cashier_id: "TEXT", company_id: "TEXT", branch_id: "TEXT", estado_cierre: "INTEGER DEFAULT 0" },
+        pagos_moviles_locales: { id: "TEXT PRIMARY KEY", venta_id: "TEXT", numero_factura: "TEXT", banco_receptor: "TEXT", referencia: "TEXT", telefono_origen: "TEXT", monto: "REAL DEFAULT 0", fecha_pago: "DATETIME DEFAULT (datetime('now', '-4 hours'))", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", estado_cierre: "INTEGER DEFAULT 0" },
         ventas_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_factura: "TEXT", numero_control: "TEXT", cliente_nombre: "TEXT", cliente_rif: "TEXT", monto_exento: "REAL DEFAULT 0", base_imponible: "REAL DEFAULT 0", monto_iva: "REAL DEFAULT 0", total_iva: "REAL DEFAULT 0", monto_igtf: "REAL DEFAULT 0", monto_total: "REAL DEFAULT 0", tasa_bcv: "REAL DEFAULT 1", metodo_pago: "TEXT", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0", estado_sync_maestro: "INTEGER DEFAULT 1", sync_server: "INTEGER DEFAULT 0", fecha_emision: "DATETIME DEFAULT (datetime('now', '-4 hours'))", estado_cierre: "INTEGER DEFAULT 0", es_nota_credito: "INTEGER DEFAULT 0", es_nota_debito: "INTEGER DEFAULT 0", factura_afectada: "TEXT", monto_factura_afectada: "REAL DEFAULT 0", fecha_factura_afectada: "TEXT", comprobante_retencion_id: "TEXT DEFAULT NULL", ganancia_venta: "REAL DEFAULT 0", estado: "TEXT DEFAULT 'EMITIDA'", es_anulada: "INTEGER DEFAULT 0", alicuota_iva: "REAL DEFAULT 16", ventas_exportacion: "REAL DEFAULT 0", iva_retenido_cliente: "REAL DEFAULT 0", numero_comprobante_retencion_cliente: "TEXT DEFAULT ''", fecha_retencion_cliente: "TEXT DEFAULT ''", ultima_sincronizacion: "TEXT DEFAULT NULL" },
         presupuestos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_presupuesto: "TEXT UNIQUE", cliente_nombre: "TEXT", cliente_rif: "TEXT", cliente_direccion: "TEXT", cliente_telefono: "TEXT", subtotal: "REAL DEFAULT 0", monto_iva: "REAL DEFAULT 0", monto_total: "REAL DEFAULT 0", tasa_bcv: "REAL DEFAULT 1", moneda: "TEXT DEFAULT 'USD'", validez_dias: "INTEGER DEFAULT 1", estado: "TEXT DEFAULT 'EMITIDO'", fecha_emision: "DATETIME DEFAULT (datetime('now', '-4 hours'))", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0" },
         configuraciones_maestras: { clave: "TEXT PRIMARY KEY", valor: "TEXT" },
@@ -658,17 +744,6 @@ server.post('/api/maestro/registrar-guia-despacho', (req, res) => {
 server.post('/api/maestro/guardar-clave-admin', (req, res) => {
         const c = req.body;
         try {
-            // Asegurar que la tabla tenga las columnas permisos, is_master y code_hash
-            try {
-                serverDb.prepare("ALTER TABLE claves_admin_maestras ADD COLUMN permisos TEXT").run();
-            } catch(e) { /* Columna opcional ya existente en migración */ }
-            try {
-                serverDb.prepare("ALTER TABLE claves_admin_maestras ADD COLUMN is_master INTEGER DEFAULT 0").run();
-            } catch(e) { /* Columna opcional ya existente en migración */ }
-            try {
-                serverDb.prepare("ALTER TABLE claves_admin_maestras ADD COLUMN code_hash TEXT").run();
-            } catch(e) { /* Columna opcional ya existente en migración */ }
-
             const permisosStr = typeof c.permisos === 'object' ? JSON.stringify(c.permisos) : (c.permisos || null);
             const isMasterVal = (c.is_master === 1 || c.is_master === true || c.is_master === '1' || c.is_master === 'true' || c.isMaster === true || c.isMaster === 1) ? 1 : 0;
 
@@ -693,17 +768,6 @@ server.post('/api/maestro/guardar-clave-admin', (req, res) => {
 
     server.get('/api/maestro/obtener-claves-admin/:companyId', (req, res) => {
         try {
-            // Asegurar columnas existentes
-            try {
-                serverDb.prepare("ALTER TABLE claves_admin_maestras ADD COLUMN permisos TEXT").run();
-            } catch(e) { /* Columna opcional ya existente en migración */ }
-            try {
-                serverDb.prepare("ALTER TABLE claves_admin_maestras ADD COLUMN is_master INTEGER DEFAULT 0").run();
-            } catch(e) { /* Columna opcional ya existente en migración */ }
-            try {
-                serverDb.prepare("ALTER TABLE claves_admin_maestras ADD COLUMN code_hash TEXT").run();
-            } catch(e) { /* Columna opcional ya existente en migración */ }
-
             const claves = serverDb.prepare('SELECT * FROM claves_admin_maestras WHERE company_id = ? ORDER BY updatedAt DESC').all(req.params.companyId);
             res.json(claves);
         } catch (e) {
@@ -717,6 +781,68 @@ server.post('/api/maestro/guardar-clave-admin', (req, res) => {
             res.json({ exito: true });
         } catch (e) {
             res.status(500).json({ error: e.message });
+        }
+    });
+
+    server.post('/api/maestro/validar-clave-admin', (req, res) => {
+        try {
+            const body = req.body || {};
+            const inputCode = typeof body.code === 'string' ? body.code.trim() : '';
+            const companyId = body.companyId || body.company_id || '';
+            const accion = body.accion || 'any';
+            if (!inputCode || inputCode.length < 4 || !companyId) {
+                return res.json({ valid: false, authorized: false });
+            }
+
+            let claves = [];
+            try {
+                claves = serverDb.prepare('SELECT * FROM claves_admin_maestras WHERE company_id = ? ORDER BY updatedAt DESC').all(companyId);
+            } catch (_) {}
+            if (!Array.isArray(claves) || claves.length === 0) {
+                const activeDb = getPosDb();
+                if (activeDb) {
+                    try {
+                        claves = activeDb.prepare('SELECT * FROM claves_admin_locales WHERE company_id = ? ORDER BY updatedAt DESC').all(companyId);
+                    } catch (_) {}
+                }
+            }
+
+            let matched = null;
+            for (const c of (claves || [])) {
+                let matches = false;
+                if (c.code_hash && securityUtils.verifyPassword(inputCode, c.code_hash)) {
+                    matches = true;
+                } else if (c.encryptedCode) {
+                    const decrypted = decryptClaveMaestro(c.encryptedCode);
+                    if (decrypted !== 'ERROR_DESCIFRADO' && securityUtils.timingSafeEqualStr(decrypted, inputCode)) {
+                        matches = true;
+                    }
+                }
+                if (matches) {
+                    matched = {
+                        ...c,
+                        permisos: parsePermisosSafeMaestro(c.permisos),
+                        is_master: (c.is_master === 1 || c.is_master === true || c.is_master === '1' || c.is_master === 'true')
+                    };
+                    break;
+                }
+            }
+
+            if (!matched) {
+                return res.json({ valid: false, authorized: false });
+            }
+
+            const authorized = securityUtils.validarPermisoDeClave(matched, accion);
+            res.json({
+                valid: true,
+                authorized,
+                ownerName: matched.ownerName || 'Administrador',
+                is_master: Boolean(matched.is_master),
+                permisos: matched.permisos
+            });
+        } catch (e) {
+            console.error("❌ Error validando clave admin en Maestro:", e.message);
+            res.status(500).json({ valid: false, authorized: false, error: e.message });
         }
     });
 
@@ -742,12 +868,37 @@ server.get('/api/maestro/buscar-factura/:criterio', (req, res) => {
 });
 
     server.get('/api/tasas', async (req, res) => {
+        const fuentesVps = [
+            process.env.NEXUS_TASAS_API_URL,
+            'https://api.nexusposgobal.com/api/tasas',
+            'http://68.168.218.147:3002/api/tasas'
+        ].filter(Boolean);
+
+        for (const apiEndpoint of fuentesVps) {
+            try {
+                const respVps = await axios.get(apiEndpoint, { timeout: 8000 });
+                const r = respVps && respVps.data && respVps.data.rates ? respVps.data.rates : null;
+                if (r && (r.USD || r.usd || r.DOLAR || r.dolar)) {
+                    return res.json({
+                        rates: {
+                            USD: r.USD ?? r.usd ?? r.DOLAR ?? r.dolar,
+                            EUR: r.EUR ?? r.eur ?? r.EURO,
+                            CNY: r.CNY ?? r.cny ?? r.YUAN,
+                            TRY: r.TRY ?? r.try ?? r.LIRA,
+                            RUB: r.RUB ?? r.rub ?? r.RUBLO
+                        },
+                        fuente: 'VPS_TASAS'
+                    });
+                }
+            } catch (_) {}
+        }
+
         const url = 'https://www.bcv.org.ve/';
         try {
-            console.log("🌐 Master: Solicitando tasas al BCV...");
+            console.log("🌐 Master: Solicitando tasas al BCV (fallback)...");
             const { data } = await axios.get(url, axiosConfigBCV);
             const $ = cheerio.load(data);
-            
+
             const rates = {};
             const currencyMap = { 'dolar': 'USD', 'euro': 'EUR', 'yuan': 'CNY', 'lira': 'TRY', 'rublo': 'RUB' };
 
@@ -759,8 +910,15 @@ server.get('/api/maestro/buscar-factura/:criterio', (req, res) => {
                     if (currencyValue) rates[label] = currencyValue;
                 }
             });
-            res.json({ rates });
+            return res.json({ rates, fuente: 'BCV_SCRAPER' });
         } catch (error) {
+            const activeDb = getPosDb() || serverDb;
+            try {
+                const rowUlt = activeDb.prepare("SELECT valor FROM historial_tasas ORDER BY fecha DESC LIMIT 1").get();
+                if (rowUlt && rowUlt.valor > 0) {
+                    return res.json({ rates: { USD: String(rowUlt.valor) }, fuente: 'SQLITE_FALLBACK' });
+                }
+            } catch (_) {}
             res.status(500).json({ error: 'Error en conexión BCV.' });
         }
     });
@@ -938,7 +1096,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
     server.post('/api/maestro/obtener-correlativo', (req, res) => {
     const { tipo } = req.body;
     try {
-        const transaccion = serverDb.transaction(() => {
+        const resultado = ejecutarTransaccionInmediata(serverDb, () => {
             let row = serverDb.prepare('SELECT ultimo_numero, prefijo FROM correlativos_maestros WHERE tipo = ?').get(tipo);
 
             if (!row) {
@@ -967,7 +1125,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
             };
         });
         
-        res.json(transaccion());
+        res.json(resultado);
     } catch (e) { 
         console.error("❌ Error en Maestro (obtener-correlativo):", e.message);
         res.status(500).json({ error: e.message }); 
@@ -991,7 +1149,8 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 : (prod.datos_json && typeof prod.datos_json === 'object' ? { ...prod.datos_json } : { ...prod });
             datosJsonObj.es_compuesto = infoComp.esCompuesto;
             datosJsonObj.componentes = infoComp.componentes;
-            const datosJsonStr = JSON.stringify(datosJsonObj);
+            const imagenColumna = prod.imagen || '';
+            const datosJsonStr = syncResiliencia.sanitizarDatosJsonSinImagenDuplicada(datosJsonObj, imagenColumna);
 
             const stmt = activeDb.prepare(`
                 INSERT INTO productos_locales (
@@ -1244,10 +1403,6 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
         // 🛡️ CANDADO DE IDEMPOTENCIA EN API MAESTRO: Si la transacción ya descontó stock, no volver a descontar
         if (refFactura) {
             try {
-                serverDb.prepare("ALTER TABLE movimientos_stock_maestro ADD COLUMN referencia_id TEXT").run();
-            } catch (eAlter) { /* Columna referencia_id ya existente en migración */ }
-
-            try {
                 const yaDescontado = serverDb.prepare(`
                     SELECT id FROM movimientos_stock_maestro 
                     WHERE referencia_id = ? AND tipo_movimiento = 'VENTA' LIMIT 1
@@ -1271,9 +1426,9 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 return res.json({ exito: true });
             }
 
-            const transaccion = serverDb.transaction((productos) => {
+            ejecutarTransaccionInmediata(serverDb, () => {
                 // Validación de existencias
-                for (const item of productos) {
+                for (const item of itemsExpandidos) {
                     const itemId = item.id || item.producto_id;
                     const sIdTarget = sIdGlobal || item.sucursalId || item.sucursal_id;
                     
@@ -1290,7 +1445,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 }
                 
                 // Descuento y registro en Kardex
-                for (const item of productos) { 
+                for (const item of itemsExpandidos) { 
                     const itemId = item.id || item.producto_id;
                     const sIdTarget = sIdGlobal || item.sucursalId || item.sucursal_id;
                     console.log(`📉 VENTA - DESCONTANDO: ${item.cantidad} unidades | ID: ${itemId}`);
@@ -1317,7 +1472,6 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                     }
                 }
             });
-            transaccion(itemsExpandidos);
             console.log(`✅ [API MAESTRO] Descuento de stock por venta exitoso.\n`);
             if (process.send) {
                 try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
@@ -1959,6 +2113,7 @@ server.get('/api/maestro/inventario/:companyId', (req, res) => {
     try {
         const companyId = req.params.companyId;
         const desde = req.query.desde;
+        const sinImagen = req.query.sinImagen === '1' || req.query.sinImagen === 'true' || req.query.incluirImagen === '0';
         const activeDb = getPosDb() || serverDb;
         let query = 'SELECT * FROM productos_locales WHERE 1=1';
         let params = [];
@@ -1971,10 +2126,10 @@ server.get('/api/maestro/inventario/:companyId', (req, res) => {
             params.push(desde);
         }
         query += ' ORDER BY nombre ASC';
-        const rows = activeDb.prepare(query).all(...params);
-        res.json(rows || []);
-    } catch(e) {
-        res.json([]);
+        const stmt = activeDb.prepare(query);
+        enviarProductosEnStream(res, stmt, params, { sinImagen });
+    } catch (e) {
+        if (!res.headersSent) res.json([]);
     }
 });
 
@@ -1992,6 +2147,22 @@ server.get('/api/maestro/categorias-local', (req, res) => {
         }
     } catch (error) {
         console.error("❌ Error en Maestro obteniendo categorias locales:", error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+server.get('/api/maestro/categorias/:companyId', (req, res) => {
+    try {
+        const empresaId = req.params.companyId;
+        const activeDb = getPosDb() || serverDb;
+        if (empresaId && empresaId !== 'undefined' && empresaId !== 'null') {
+            const rows = activeDb.prepare('SELECT * FROM categorias_locales WHERE company_id = ? AND COALESCE(status, 1) != -1 ORDER BY nombre ASC').all(empresaId);
+            return res.json(rows);
+        }
+        const rows = activeDb.prepare('SELECT * FROM categorias_locales WHERE COALESCE(status, 1) != -1 ORDER BY nombre ASC').all();
+        res.json(rows);
+    } catch (error) {
+        console.error("❌ Error en Maestro obteniendo categorias por empresa:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2141,17 +2312,52 @@ server.get('/api/maestro/buscar-producto-por-codigo', (req, res) => {
 server.get('/api/maestro/obtener-productos', (req, res) => {
     try {
         const empresaId = req.query.empresaId;
+        const sinImagen = req.query.sinImagen === '1' || req.query.sinImagen === 'true' || req.query.incluirImagen === '0';
+        const limitParam = req.query.limit !== undefined ? parseInt(req.query.limit, 10) : null;
+        const offsetParam = req.query.offset !== undefined ? Math.max(0, parseInt(req.query.offset, 10) || 0) : 0;
         const activeDb = getPosDb() || serverDb;
-        let stmt;
+
+        let sql = `SELECT * FROM productos_locales WHERE status != -1`;
+        const params = [];
         if (empresaId && empresaId !== 'undefined') {
-            stmt = activeDb.prepare(`SELECT * FROM productos_locales WHERE company_id = ? AND status != -1 ORDER BY nombre ASC`);
-            res.json(stmt.all(empresaId));
-        } else {
-            stmt = activeDb.prepare(`SELECT * FROM productos_locales WHERE status != -1 ORDER BY nombre ASC`);
-            res.json(stmt.all());
+            sql += ` AND company_id = ?`;
+            params.push(empresaId);
         }
+        sql += ` ORDER BY nombre ASC`;
+        if (Number.isInteger(limitParam) && limitParam > 0) {
+            sql += ` LIMIT ? OFFSET ?`;
+            params.push(limitParam, offsetParam);
+        }
+
+        const stmt = activeDb.prepare(sql);
+        enviarProductosEnStream(res, stmt, params, { sinImagen });
     } catch (error) {
         console.error("❌ Error en Maestro obteniendo productos:", error.message);
+        if (!res.headersSent) res.status(500).json({ error: error.message });
+    }
+});
+
+server.get('/api/maestro/producto-imagen/:id', (req, res) => {
+    try {
+        const prodId = req.params.id;
+        if (!prodId) return res.status(400).json({ error: 'ID requerido' });
+        const activeDb = getPosDb() || serverDb;
+        const row = activeDb.prepare('SELECT id, imagen, datos_json FROM productos_locales WHERE id = ? LIMIT 1').get(prodId);
+        if (!row) return res.status(404).json({ error: 'Producto no encontrado' });
+
+        let imagen = row.imagen || '';
+        if (!imagen && row.datos_json) {
+            try {
+                const parsed = JSON.parse(row.datos_json);
+                if (parsed && (parsed.imagen || parsed.image)) {
+                    imagen = parsed.imagen || parsed.image;
+                }
+            } catch (_) {}
+        }
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        res.json({ id: row.id, imagen });
+    } catch (error) {
+        console.error("❌ Error en Maestro obteniendo imagen de producto:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2163,6 +2369,7 @@ server.get('/api/maestro/obtener-productos-paginados', (req, res) => {
         const offset = parseInt(req.query.offset) || 0;
         const letterFilter = req.query.letterFilter || '';
         const searchQuery = req.query.searchQuery || '';
+        const sinImagen = req.query.sinImagen === '1' || req.query.sinImagen === 'true' || req.query.incluirImagen === '0';
         const activeDb = getPosDb() || serverDb;
 
         let baseQuery = `FROM productos_locales WHERE status != -1`;
@@ -2190,19 +2397,31 @@ server.get('/api/maestro/obtener-productos-paginados', (req, res) => {
         const countResult = countStmt.get(...params);
         const totalCount = countResult ? countResult.total : 0;
 
-        let data = [];
         if (limit === -1) {
             const dataStmt = activeDb.prepare(`SELECT * ${baseQuery} ORDER BY nombre ASC`);
-            data = dataStmt.all(...params);
-        } else {
-            const dataStmt = activeDb.prepare(`SELECT * ${baseQuery} ORDER BY nombre ASC LIMIT ? OFFSET ?`);
-            data = dataStmt.all(...params, limit, offset);
+            res.status(200);
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.write('{"data":[');
+            let primero = true;
+            for (const row of dataStmt.iterate(...params)) {
+                const filaLimpia = limpiarFilaProductoParaStream(row, { sinImagen });
+                res.write((primero ? '' : ',') + JSON.stringify(filaLimpia));
+                primero = false;
+            }
+            return res.end(`],"totalCount":${Number(totalCount) || 0}}`);
         }
 
+        const dataStmt = activeDb.prepare(`SELECT * ${baseQuery} ORDER BY nombre ASC LIMIT ? OFFSET ?`);
+        const rawRows = dataStmt.all(...params, limit, offset);
+        const data = rawRows.map(r => limpiarFilaProductoParaStream(r, { sinImagen }));
         res.json({ data, totalCount });
     } catch (error) {
         console.error("❌ Error en Maestro obteniendo productos paginados:", error.message);
-        res.status(500).json({ data: [], totalCount: 0, error: error.message });
+        if (!res.headersSent) {
+            res.status(500).json({ data: [], totalCount: 0, error: error.message });
+        } else {
+            try { res.end(); } catch (_) {}
+        }
     }
 });
 
@@ -2524,6 +2743,57 @@ server.get('/api/maestro/cxc/abonos', (req, res) => {
 });
 
 // Endpoint para recibir cierres de las laptops de la red
+server.post('/api/maestro/registrar-pago-movil', (req, res) => {
+    try {
+        const p = req.body || {};
+        const id = p.id || `PM-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const ventaId = p.venta_id || p.ventaId || '';
+        const numeroFactura = p.numero_factura || p.numeroFactura || '';
+        const bancoReceptor = p.banco_receptor || p.bancoReceptor || '';
+        const referencia = p.referencia || '';
+        const telefonoOrigen = p.telefono_origen || p.telefonoOrigen || '';
+        const monto = parseFloat(p.monto || 0) || 0;
+        const fechaPago = p.fecha_pago || p.fechaPago || getCaracasTime();
+        const companyId = p.company_id || p.companyId || '';
+        const branchId = p.branch_id || p.branchId || 'principal';
+        const cashierId = p.cashier_id || p.cashierId || '';
+
+        const sqlInsert = `
+            INSERT OR REPLACE INTO pagos_moviles_locales (
+                id, venta_id, numero_factura, banco_receptor, referencia,
+                telefono_origen, monto, fecha_pago, company_id, branch_id,
+                cashier_id, estado_cierre
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        `;
+
+        ejecutarTransaccionInmediata(serverDb, () => {
+            serverDb.prepare(sqlInsert).run(
+                id, ventaId, numeroFactura, bancoReceptor, referencia,
+                telefonoOrigen, monto, fechaPago, companyId, branchId, cashierId
+            );
+        });
+
+        const activePosDb = getPosDb();
+        if (activePosDb) {
+            try {
+                ejecutarTransaccionInmediata(activePosDb, () => {
+                    activePosDb.prepare(sqlInsert).run(
+                        id, ventaId, numeroFactura, bancoReceptor, referencia,
+                        telefonoOrigen, monto, fechaPago, companyId, branchId, cashierId
+                    );
+                });
+            } catch (ePos) {
+                console.warn("⚠️ [PAGO MOVIL MAESTRO] No se pudo replicar en posDb:", ePos.message);
+            }
+        }
+
+        res.json({ success: true, exito: true, id });
+    } catch (error) {
+        console.error("❌ Error en Maestro registrando pago móvil:", error.message);
+        res.status(500).json({ success: false, exito: false, error: error.message });
+    }
+});
+
 server.post('/api/maestro/registrar-cierre', (req, res) => {
     const c = req.body;
     console.log(`\n🏁 [API MAESTRO] Recibiendo Cierre Z de Caja: ${c.cashierId} | Sucursal: ${c.branchId}`);

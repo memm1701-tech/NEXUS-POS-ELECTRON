@@ -11,10 +11,23 @@
         document.body.appendChild(banner);
         return banner;
     }
-    function mostrar(texto, color, autoOcultarMs) {
+    function mostrar(texto, color, autoOcultarMs, accionBtn) {
         const b = getBanner();
         clearTimeout(ocultarTimer);
-        b.textContent = texto; b.style.background = color; b.style.display = 'block';
+        b.textContent = '';
+        const span = document.createElement('span');
+        span.textContent = texto;
+        b.appendChild(span);
+        if (accionBtn && accionBtn.label && typeof accionBtn.onClick === 'function') {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = accionBtn.label;
+            btn.style.cssText = 'margin-left:10px;padding:2px 10px;border:1px solid rgba(255,255,255,.7);border-radius:6px;background:rgba(0,0,0,.2);color:#fff;cursor:pointer;font:600 11px sans-serif';
+            btn.addEventListener('click', accionBtn.onClick);
+            b.appendChild(btn);
+        }
+        b.style.background = color;
+        b.style.display = 'block';
         if (autoOcultarMs) ocultarTimer = setTimeout(() => { b.style.display = 'none'; }, autoOcultarMs);
     }
 
@@ -22,7 +35,18 @@
     api.onEstadoServidorMaestro((p) => {
         window.estadoServidorMaestro = p;
         window.dispatchEvent(new CustomEvent('maestro-estado', { detail: p }));
-        if (p.estado === 'desconectado' || p.estado === 'buscando') {
+        if (p.estado === 'sin_ip') {
+            huboCaida = true;
+            mostrar(
+                '⚠️ Caja Hija sin IP de Servidor Maestro configurada. Configúrala en Configuración General o busca en la red:',
+                '#d97706',
+                0,
+                {
+                    label: 'Buscar Maestro',
+                    onClick: () => { try { api.reconectarServidorMaestro(); } catch (_) {} }
+                }
+            );
+        } else if (p.estado === 'desconectado' || p.estado === 'buscando') {
             huboCaida = true;
             mostrar('⚠️ Sin conexión con la Caja Maestra — reconectando automáticamente…', '#dc2626');
         } else if (p.estado === 'conectado' && huboCaida) {

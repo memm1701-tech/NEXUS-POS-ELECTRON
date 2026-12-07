@@ -582,27 +582,34 @@ function rellenarHuecosGraficaTasas({ db, masterDbDirect } = {}, hastaFechaISO =
  * Consulta las tasas oficiales (USD, EUR, CNY, TRY, RUB) desde nuestra API de Nexus (con fallback directo al BCV).
  */
 async function obtenerTasaActualApiNexus({ db, apiUrl } = {}) {
-    const endpoint = apiUrl || process.env.NEXUS_TASAS_API_URL || NEXUS_TASAS_API_DEFAULT;
+    const endpoints = [
+        apiUrl,
+        process.env.NEXUS_TASAS_API_URL,
+        'https://api.nexusposgobal.com/api/tasas',
+        NEXUS_TASAS_API_DEFAULT
+    ].filter(Boolean);
 
-    // 1. Fuente principal: Nuestra API de Nexus
-    try {
-        const resp = await axios.get(endpoint, { timeout: 10000 });
-        const rates = resp.data && resp.data.rates ? resp.data.rates : null;
-        if (rates) {
-            const val = parseNumeroTasa(rates.USD ?? rates.usd ?? rates.DOLAR ?? rates.dolar);
-            if (!isNaN(val)) {
-                return {
-                    valor: val,
-                    valor_eur: parseNumeroTasa(rates.EUR ?? rates.eur ?? rates.EURO) || 0,
-                    valor_cny: parseNumeroTasa(rates.CNY ?? rates.cny ?? rates.YUAN) || 0,
-                    valor_try: parseNumeroTasa(rates.TRY ?? rates.try ?? rates.LIRA) || 0,
-                    valor_rub: parseNumeroTasa(rates.RUB ?? rates.rub ?? rates.RUBLO) || 0,
-                    fuente: 'NEXUS_API'
-                };
+    // 1. Fuente principal: Nuestra API de Nexus en VPS
+    for (const endpoint of endpoints) {
+        try {
+            const resp = await axios.get(endpoint, { timeout: 10000 });
+            const rates = resp.data && resp.data.rates ? resp.data.rates : null;
+            if (rates) {
+                const val = parseNumeroTasa(rates.USD ?? rates.usd ?? rates.DOLAR ?? rates.dolar);
+                if (!isNaN(val)) {
+                    return {
+                        valor: val,
+                        valor_eur: parseNumeroTasa(rates.EUR ?? rates.eur ?? rates.EURO) || 0,
+                        valor_cny: parseNumeroTasa(rates.CNY ?? rates.cny ?? rates.YUAN) || 0,
+                        valor_try: parseNumeroTasa(rates.TRY ?? rates.try ?? rates.LIRA) || 0,
+                        valor_rub: parseNumeroTasa(rates.RUB ?? rates.rub ?? rates.RUBLO) || 0,
+                        fuente: 'NEXUS_API'
+                    };
+                }
             }
+        } catch (err) {
+            console.warn(`⚠️ [GRAFICA TASAS] API Nexus (${endpoint}) no disponible, intentando siguiente fuente: ${err.message}`);
         }
-    } catch (err) {
-        console.warn(`⚠️ [GRAFICA TASAS] API Nexus (${endpoint}) no disponible, usando fallback: ${err.message}`);
     }
 
     // 2. Fallback directo al portal oficial del BCV

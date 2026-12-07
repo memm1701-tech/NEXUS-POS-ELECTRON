@@ -4369,13 +4369,13 @@ function filterProducts(query, type, resultsId) {
 
 
 
-            // 2. Si no hay resultados por IPC y tenemos conexión HTTP directa con el Maestro
-
-            if ((!Array.isArray(resultadosDB) || resultadosDB.length === 0) && window.SERVER_URL) {
+            // 2. Si no hay resultados por IPC y tenemos conexión HTTP directa con el Maestro local
+            const maestroUrlFilter = obtenerUrlMaestroLocal();
+            if ((!Array.isArray(resultadosDB) || resultadosDB.length === 0) && maestroUrlFilter) {
 
                 try {
 
-                    const resp = await fetch(`${window.SERVER_URL}/api/maestro/buscar-productos-local?query=${encodeURIComponent(query.trim())}&empresaId=${window.companyId || ''}`, {
+                    const resp = await fetch(`${maestroUrlFilter}/api/maestro/buscar-productos-local?query=${encodeURIComponent(query.trim())}&empresaId=${window.companyId || ''}`, {
 
                         signal: AbortSignal.timeout(4000)
 
@@ -6602,8 +6602,8 @@ window.refrescarPreciosCarrito = async function() {
 
 
             // 3. Consultar al Servidor Maestro vía HTTP (primero por ID único, luego por código real)
-
-            if (!prodActualizado && window.SERVER_URL) {
+            const maestroUrlProd = obtenerUrlMaestroLocal();
+            if (!prodActualizado && maestroUrlProd) {
 
                 try {
 
@@ -6611,7 +6611,7 @@ window.refrescarPreciosCarrito = async function() {
 
                     if (identQuery) {
 
-                        const resp = await fetch(`${window.SERVER_URL}/api/maestro/buscar-producto-por-codigo?codigo=${encodeURIComponent(identQuery)}&empresaId=${window.companyId || ''}`, {
+                        const resp = await fetch(`${maestroUrlProd}/api/maestro/buscar-producto-por-codigo?codigo=${encodeURIComponent(identQuery)}&empresaId=${window.companyId || ''}`, {
 
                             signal: AbortSignal.timeout(4000)
 
@@ -13455,11 +13455,12 @@ async function fetchProducts() {
 
 
 
-        if ((!Array.isArray(categoriasDB) || categoriasDB.length === 0) && window.SERVER_URL) {
+        const maestroUrlCats = obtenerUrlMaestroLocal();
+        if ((!Array.isArray(categoriasDB) || categoriasDB.length === 0) && maestroUrlCats) {
 
             try {
 
-                const resp = await fetch(`${window.SERVER_URL}/api/maestro/categorias-local?empresaId=${window.companyId}`, {
+                const resp = await fetch(`${maestroUrlCats}/api/maestro/categorias-local?empresaId=${window.companyId}`, {
 
                     signal: AbortSignal.timeout(4000)
 
@@ -14127,11 +14128,12 @@ function setupBarcodeSearchListener() {
 
 
 
-                if ((!Array.isArray(resultadosDB) || resultadosDB.length === 0) && window.SERVER_URL) {
+                const maestroUrlBarcode = obtenerUrlMaestroLocal();
+                if ((!Array.isArray(resultadosDB) || resultadosDB.length === 0) && maestroUrlBarcode) {
 
                     try {
 
-                        const resp = await fetch(`${window.SERVER_URL}/api/maestro/buscar-productos-local?query=${encodeURIComponent(query)}&empresaId=${window.companyId || ''}`, {
+                        const resp = await fetch(`${maestroUrlBarcode}/api/maestro/buscar-productos-local?query=${encodeURIComponent(query)}&empresaId=${window.companyId || ''}`, {
 
                             signal: AbortSignal.timeout(4000)
 
@@ -14259,11 +14261,12 @@ function setupBarcodeSearchListener() {
 
                 
 
-                if ((!rawDB || rawDB.error) && window.SERVER_URL) {
+                const maestroUrlScan = obtenerUrlMaestroLocal();
+                if ((!rawDB || rawDB.error) && maestroUrlScan) {
 
                     try {
 
-                        const resp = await fetch(`${window.SERVER_URL}/api/maestro/buscar-producto-por-codigo?codigo=${encodeURIComponent(code)}&empresaId=${window.companyId || ''}`, {
+                        const resp = await fetch(`${maestroUrlScan}/api/maestro/buscar-producto-por-codigo?codigo=${encodeURIComponent(code)}&empresaId=${window.companyId || ''}`, {
 
                             signal: AbortSignal.timeout(4000)
 
@@ -22761,6 +22764,14 @@ window.chequearDeudaGlobal = async function(rif) {
 
 
 
+function obtenerUrlMaestroLocal() {
+    if (!window.esCajaHija) return null;
+    const candidata = window.MAESTRO_LOCAL_URL || window.SERVER_URL;
+    if (!candidata || typeof candidata !== 'string') return null;
+    if (!/:3000(?:\/|$)/.test(candidata)) return null;
+    return candidata.replace(/\/+$/, '');
+}
+
 async function asegurarConfiguracionRedMaestra() {
 
     try {
@@ -22783,7 +22794,8 @@ async function asegurarConfiguracionRedMaestra() {
 
             if (window.esCajaHija && ipSegura && ipSegura !== 'localhost') {
 
-                window.SERVER_URL = `http://${ipSegura}:3000`;
+                window.MAESTRO_LOCAL_URL = `http://${ipSegura}:3000`;
+                window.SERVER_URL = window.MAESTRO_LOCAL_URL;
 
             }
 

@@ -368,14 +368,44 @@
     function convertFileToBase64(file) {
         return new Promise((resolve, reject) => {
             const LIMITE_15MB = 15 * 1024 * 1024; // 15MB
-            if (file.size > LIMITE_15MB) { 
+            if (file.size > LIMITE_15MB) {
                 reject(new Error("El archivo es demasiado grande. El límite máximo es de 15MB."));
                 return;
             }
             const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
+            reader.onload = () => {
+                const rawResult = reader.result;
+                if (!file.type || !file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+                    return resolve(rawResult);
+                }
+                const img = new Image();
+                img.onerror = () => resolve(rawResult);
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        const MAX_DIM = 800;
+                        const scale = Math.min(1, MAX_DIM / Math.max(img.width || 1, 1), MAX_DIM / Math.max(img.height || 1, 1));
+                        canvas.width = Math.max(1, Math.round(img.width * scale));
+                        canvas.height = Math.max(1, Math.round(img.height * scale));
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                        const mime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+                        let q = 0.75;
+                        let out = canvas.toDataURL(mime, q);
+                        while (out.length > 140000 && q > 0.45) {
+                            q = Math.max(0.45, q - 0.1);
+                            out = canvas.toDataURL(mime, q);
+                        }
+                        resolve(out);
+                    } catch (_) {
+                        resolve(rawResult);
+                    }
+                };
+                img.src = rawResult;
+            };
             reader.onerror = error => reject(error);
-            reader.readAsDataURL(file); 
+            reader.readAsDataURL(file);
         });
     }
 
@@ -455,7 +485,7 @@
 
     // --- 5. COMUNICACIÓN CON SERVIDOR MAESTRO Y BASE LOCAL ---
     const TIENDA_API_URLS = [
-        'https://tienda.nexusposgobal.com/api/maestro/configuracion_tienda',
+        'https://api.nexusposgobal.com/api/maestro/configuracion_tienda',
         'http://68.168.218.147:4010/api/maestro/configuracion_tienda'
     ];
 
@@ -478,6 +508,11 @@
                     signal: controller.signal
                 });
                 clearTimeout(timeoutId);
+                if (response.status === 403 || response.status >= 500) {
+                    lastError = new Error(`HTTP ${response.status} en ${baseUrl}`);
+                    console.warn(`[Tienda Online] Respuesta HTTP ${response.status} en ${baseUrl}${endpointPath}, probando respaldo...`);
+                    continue;
+                }
                 return response;
             } catch (err) {
                 lastError = err;

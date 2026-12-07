@@ -20,6 +20,13 @@ const ALLOWED_UPDATE_HOSTS = new Set([
     'tienda.nexusposgobal.com'
 ]);
 
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+    'api.nexusposgobal.com',
+    'tienda.nexusposgobal.com',
+    'nexusposgobal.com',
+    'www.nexusposgobal.com'
+]);
+
 /**
  * Computes a salted scrypt password hash string ("scrypt:<saltHex>:<derivedHex>").
  */
@@ -251,6 +258,20 @@ function isAllowedUpdateUrl(urlStr) {
 }
 
 /**
+ * Validates that an external browser URL uses HTTPS and points to an allowlisted Nexus host.
+ */
+function isAllowedExternalUrl(urlStr) {
+    if (typeof urlStr !== 'string' || !urlStr.trim()) return false;
+    try {
+        const u = new URL(urlStr.trim());
+        if (u.protocol !== 'https:') return false;
+        return ALLOWED_EXTERNAL_HOSTS.has(u.hostname.toLowerCase());
+    } catch (_) {
+        return false;
+    }
+}
+
+/**
  * Validates whether a URL belongs to local app assets inside the packaged/repo directory.
  */
 function isTrustedLocalAppUrl(urlStr, appRootDir) {
@@ -371,6 +392,7 @@ function isPrivateOrLocalOrigin(origin) {
 
 module.exports = {
     ALLOWED_UPDATE_HOSTS,
+    ALLOWED_EXTERNAL_HOSTS,
     hashPassword,
     verifyPassword,
     timingSafeEqualStr,
@@ -381,6 +403,7 @@ module.exports = {
     validarPermisoDeClave,
     resolveSafePublicRoute,
     isAllowedUpdateUrl,
+    isAllowedExternalUrl,
     isTrustedLocalAppUrl,
     sanitizeEnvSingleLine,
     sanitizePrinterShareName,

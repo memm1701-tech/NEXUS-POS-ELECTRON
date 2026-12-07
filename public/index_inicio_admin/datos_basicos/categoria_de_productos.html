@@ -770,9 +770,10 @@ async function cargarCategoriasDesdeLocal() {
 async function cargarProductosDesdeLocal() {
     try {
         const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
-        if (!api) return;
+        if (!api || typeof api.obtenerProductosLocal !== 'function') return;
 
-        const productosDB = await api.obtenerInventarioLocal();
+        const productosDB = await api.obtenerProductosLocal(companyId);
+        if (!Array.isArray(productosDB)) return;
         
         // Mapear al formato que espera la vista
         allProducts = productosDB.map(row => ({
