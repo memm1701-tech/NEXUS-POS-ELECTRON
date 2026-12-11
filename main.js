@@ -11386,6 +11386,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
         v.estado = v.estado || 'EMITIDA';
+        v.fecha_emision = v.fecha_emision || getCaracasTime();
 
 
 
@@ -12016,6 +12017,7 @@ async function reconciliarVentasPendientesMaestro() {
                             total_iva = COALESCE(excluded.total_iva, ventas_locales.total_iva),
                             monto_igtf = COALESCE(excluded.monto_igtf, ventas_locales.monto_igtf),
                             monto_total = COALESCE(excluded.monto_total, ventas_locales.monto_total),
+                            metodo_pago = COALESCE(excluded.metodo_pago, ventas_locales.metodo_pago),
                             datos_json = COALESCE(excluded.datos_json, ventas_locales.datos_json),
                             estado = COALESCE(excluded.estado, ventas_locales.estado),
                             es_anulada = COALESCE(excluded.es_anulada, ventas_locales.es_anulada),
@@ -12536,13 +12538,14 @@ function extraerIdsConfirmadosVps(respData, fallbackIds = []) {
     if (!respData || respData.exito === false || respData.ok === false || respData.success === false) {
         return [];
     }
-    const listaExplicita = Array.isArray(respData.ids_procesados) ? respData.ids_procesados
+    const listaExplicita = Array.isArray(respData.confirmados) ? respData.confirmados
+        : (Array.isArray(respData.ids_procesados) ? respData.ids_procesados
         : (Array.isArray(respData.procesados) ? respData.procesados
         : (Array.isArray(respData.inserted_ids) ? respData.inserted_ids
         : (Array.isArray(respData.synced_ids) ? respData.synced_ids
         : (Array.isArray(respData.ids) ? respData.ids
         : (Array.isArray(respData.fechas) ? respData.fechas
-        : (Array.isArray(respData.rifs) ? respData.rifs : null))))));
+        : (Array.isArray(respData.rifs) ? respData.rifs : null)))))));
     if (listaExplicita) {
         return listaExplicita.map(x => String(typeof x === 'object' && x !== null ? (x.id ?? x.rif ?? x.fecha ?? '') : x)).filter(Boolean);
     }
@@ -12857,7 +12860,6 @@ const VENTA_COOLDOWN_MS = 5 * 60 * 1000;
 const ventasFallidasCooldown = new Map();
 let isSyncingVentas = false;
 let ventaGet404Avisado = false;
-let ventaResumen404Avisado = false;
 const columnasSyncVentasAseguradas = new WeakSet();
 
 function asegurarColumnaUltimaSyncVentas(dbConn) {
@@ -12890,18 +12892,6 @@ function elegirMarcaMayorVenta(a, b) {
         return msB > msA ? nb : na;
     }
     return nb > na ? nb : na;
-}
-
-function esTimestampVpsDistinto(vpsTs, localTs) {
-    const vStr = normalizarTimestampVentaIso(vpsTs);
-    const lStr = normalizarTimestampVentaIso(localTs);
-    if (!vStr || !lStr) return false;
-    const vMs = Date.parse(vStr);
-    const lMs = Date.parse(lStr);
-    if (Number.isFinite(vMs) && Number.isFinite(lMs)) {
-        return vMs !== lMs;
-    }
-    return vStr !== lStr;
 }
 
 function limpiarCooldownVentasExpirado() {
@@ -13304,7 +13294,7 @@ function normalizarVentaDescargadaVps(raw, companyIdFallback) {
             monto_igtf: numeroSeguroVenta(raw.monto_igtf, 0),
             monto_total: numeroSeguroVenta(raw.monto_total, 0),
             tasa_bcv: tasaSafe > 0 ? tasaSafe : 1,
-            metodo_pago: String(raw.metodo_pago || ''),
+            metodo_pago: (raw.metodo_pago && typeof raw.metodo_pago === 'object') ? JSON.stringify(raw.metodo_pago) : String(raw.metodo_pago || ''),
             datos_json: jsonLimpio,
             fecha_emision: String(raw.fecha_emision || getCaracasTime()),
             estado_cierre: parseInt(raw.estado_cierre, 10) || 0,
@@ -13460,317 +13450,25 @@ function guardarVentasDescargadasConAislamiento(listaRaw, companyId, targetDb) {
     return { insertadas, actualizadas, omitidasEscudo, errores, ultimaMarca };
 }
 
-function obtenerMapaVentasLocales(targetDb, compId) {
-    asegurarColumnaUltimaSyncVentas(targetDb);
-    const mapaLocal = new Map();
-    const sql = `
-        SELECT id, ultima_sincronizacion, estado, es_anulada, sync_server, estado_sync, iva_retenido_cliente
-        FROM ventas_locales
-        WHERE company_id = ?
-    `;
-    const filas = targetDb.prepare(sql).all(compId);
-    for (const r of filas) {
-        if (r && r.id) mapaLocal.set(String(r.id).trim(), r);
-    }
-
-    if (db && db !== targetDb) {
-        try {
-            asegurarColumnaUltimaSyncVentas(db);
-            const filasLocal = db.prepare(sql).all(compId);
-            for (const r of filasLocal) {
-                if (!r || !r.id) continue;
-                const idStr = String(r.id).trim();
-                const prev = mapaLocal.get(idStr);
-                if (!prev) {
-                    mapaLocal.set(idStr, r);
-                } else if (r.sync_server === 0 || r.estado_sync === 0) {
-                    // Conservar bandera de Escudo Local si cualquiera de las DB tiene cambios pendientes
-                    mapaLocal.set(idStr, { ...prev, sync_server: 0, estado_sync: 0 });
-                }
-            }
-        } catch (eMirror) {
-            console.warn('⚠️ [RECONCILIACIÓN VENTAS] No se pudo combinar escudo local con db:', eMirror.message);
-        }
-    }
-
-    return mapaLocal;
-}
-
-function sellarUltimaSyncVentasLocales(targetDb, itemsPorSellar) {
-    if (!Array.isArray(itemsPorSellar) || itemsPorSellar.length === 0) return 0;
-    asegurarColumnaUltimaSyncVentas(targetDb);
-    const stmt = targetDb.prepare(`
-        UPDATE ventas_locales
-        SET ultima_sincronizacion = ?
-        WHERE id = ? AND sync_server = 1 AND (ultima_sincronizacion IS NULL OR ultima_sincronizacion = '')
-    `);
-    let selladas = 0;
-    targetDb.transaction(() => {
-        for (const item of itemsPorSellar) {
-            if (!item || !item.id || !item.ultimaSync) continue;
-            const info = stmt.run(item.ultimaSync, item.id);
-            if (info && info.changes > 0) selladas++;
-        }
-    })();
-    return selladas;
-}
-
-async function descargarLoteVentasPorIdsConAislamiento(endpoint, compId, idsChunk) {
-    if (!Array.isArray(idsChunk) || idsChunk.length === 0) {
-        return { noDisponible: false, lista: [], fallidas: [], redCaida: false };
-    }
-    try {
-        const resp = await axios.post(endpoint, { companyId: compId, company_id: compId, ids: idsChunk }, {
-            timeout: 25000,
-            validateStatus: (s) => (s >= 200 && s < 500) || s === 501
-        });
-
-        if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
-            return { noDisponible: true, status: resp.status, lista: [], fallidas: [], redCaida: false };
-        }
-
-        if (resp.status >= 200 && resp.status < 300) {
-            const data = resp.data;
-            const lista = Array.isArray(data)
-                ? data
-                : (Array.isArray(data?.ventas) ? data.ventas : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.data) ? data.data : null)));
-            if (!Array.isArray(lista)) {
-                return {
-                    noDisponible: false,
-                    lista: [],
-                    fallidas: idsChunk.map(id => ({ id, motivo: 'Formato inesperado en respuesta /por-ids del VPS' })),
-                    redCaida: false
-                };
-            }
-            return { noDisponible: false, lista, fallidas: [], redCaida: false };
-        }
-
-        const errMsg = (resp.data && (resp.data.error || resp.data.message || resp.data.motivo)) || `HTTP ${resp.status}`;
-        if (idsChunk.length > 1) {
-            const mitad = Math.ceil(idsChunk.length / 2);
-            const r1 = await descargarLoteVentasPorIdsConAislamiento(endpoint, compId, idsChunk.slice(0, mitad));
-            if (r1.noDisponible || r1.redCaida) return r1;
-            const r2 = await descargarLoteVentasPorIdsConAislamiento(endpoint, compId, idsChunk.slice(mitad));
-            return {
-                noDisponible: r2.noDisponible,
-                status: r2.status,
-                lista: [...r1.lista, ...r2.lista],
-                fallidas: [...r1.fallidas, ...r2.fallidas],
-                redCaida: r2.redCaida
-            };
-        }
-
-        return { noDisponible: false, lista: [], fallidas: [{ id: idsChunk[0], motivo: errMsg }], redCaida: false };
-    } catch (err) {
-        return { noDisponible: false, lista: [], fallidas: [], redCaida: true, error: err.message };
-    }
-}
-
 async function reconciliarVentasMultisucursal(args = {}) {
-    if (isSyncingVentas) {
-        return { exito: true, enCurso: true, insertadas: 0, actualizadas: 0, omitidasEscudo: 0, errores: [] };
-    }
-    const { companyId = null, batchSize = 50, serverUrl = null } = args || {};
-    if (!puedeSincronizarVpsVentas(serverUrl)) {
-        return { exito: true, omitido: true, insertadas: 0, actualizadas: 0, omitidasEscudo: 0, errores: [] };
-    }
-
-    const compId = String(companyId || (typeof getActiveCompanyId === 'function' ? getActiveCompanyId() : '') || '').trim();
-    if (!compId) {
-        return { exito: false, error: 'Sin companyId activo', insertadas: 0, actualizadas: 0, omitidasEscudo: 0, errores: [] };
-    }
-
-    isSyncingVentas = true;
-    try {
-        const baseUrl = obtenerUrlVps(serverUrl);
-        const targetDb = (config.isServer && masterDbDirect) ? masterDbDirect : db;
-        const sizeSafe = Math.min(Math.max(parseInt(batchSize, 10) || 50, 1), 100);
-
-        const mapaLocal = obtenerMapaVentasLocales(targetDb, compId);
-
-        const urlResumen = `${baseUrl}/api/maestro/ventas/resumen/${encodeURIComponent(compId)}`;
-        const respResumen = await axios.get(urlResumen, {
-            timeout: 30000,
-            validateStatus: (s) => (s >= 200 && s < 300) || s === 404 || s === 405 || s === 501
-        });
-
-        if (respResumen.status === 404 || respResumen.status === 405 || respResumen.status === 501) {
-            if (!ventaResumen404Avisado) {
-                ventaResumen404Avisado = true;
-                console.log(`ℹ️ [RECONCILIACION VENTAS] Ruta GET /api/maestro/ventas/resumen/:companyId aún no disponible en VPS (${respResumen.status}).`);
-            }
-            return {
-                exito: false,
-                noDisponible: true,
-                status: respResumen.status,
-                insertadas: 0,
-                actualizadas: 0,
-                omitidasEscudo: 0,
-                errores: []
-            };
-        }
-
-        ventaResumen404Avisado = false;
-        const rawData = respResumen.data;
-        const resumen = Array.isArray(rawData)
-            ? rawData
-            : (Array.isArray(rawData?.resumen) ? rawData.resumen : (Array.isArray(rawData?.ventas) ? rawData.ventas : (Array.isArray(rawData?.items) ? rawData.items : (Array.isArray(rawData?.data) ? rawData.data : null))));
-
-        if (!Array.isArray(resumen)) {
-            return {
-                exito: false,
-                error: 'Formato inesperado en respuesta GET /resumen de ventas del VPS',
-                insertadas: 0,
-                actualizadas: 0,
-                omitidasEscudo: 0,
-                errores: []
-            };
-        }
-
-        const serverTimeIso = normalizarTimestampVentaIso(rawData?.serverTime || rawData?.ultimaMarca || '');
-        const idsFaltantes = [];
-        const idsVistos = new Set();
-        const porSellarLocal = [];
-        let omitidasEscudo = 0;
-        let maxMarcaResumen = '';
-
-        for (const item of resumen) {
-            if (!item || typeof item !== 'object') continue;
-            const id = String(item.id || '').trim();
-            if (!id || idsVistos.has(id)) continue;
-            idsVistos.add(id);
-
-            const vpsTs = normalizarTimestampVentaIso(item.ultima_sincronizacion || item.updated_at || item.fecha_modificacion || '');
-            if (vpsTs) {
-                maxMarcaResumen = elegirMarcaMayorVenta(maxMarcaResumen, vpsTs);
-            }
-
-            const local = mapaLocal.get(id);
-            if (!local) {
-                idsFaltantes.push(id);
-                continue;
-            }
-
-            // ESCUDO LOCAL: no sobrescribir ventas pendientes de subir al VPS
-            if (local.sync_server === 0 || local.sync_server === null || local.estado_sync === 0) {
-                omitidasEscudo++;
-                continue;
-            }
-
-            const estadoLocal = String(local.estado || 'EMITIDA').trim().toUpperCase();
-            const estadoVps = String(item.estado || 'EMITIDA').trim().toUpperCase();
-            const anuladaLocal = parseInt(local.es_anulada, 10) || 0;
-            const anuladaVps = parseInt(item.es_anulada, 10) || 0;
-            const retCambio = (item.iva_retenido_cliente !== undefined && item.iva_retenido_cliente !== null)
-                ? Math.abs(numeroSeguroVenta(local.iva_retenido_cliente, 0) - numeroSeguroVenta(item.iva_retenido_cliente, 0)) > 0.009
-                : false;
-
-            if (estadoLocal !== estadoVps || anuladaLocal !== anuladaVps || retCambio) {
-                idsFaltantes.push(id);
-                continue;
-            }
-
-            if (local.ultima_sincronizacion) {
-                if (vpsTs && esTimestampVpsDistinto(vpsTs, local.ultima_sincronizacion)) {
-                    idsFaltantes.push(id);
-                }
-            } else if (vpsTs) {
-                // Registro histórico ya sincronizado sin sello local: sellar sin re-descargar JSON completo
-                porSellarLocal.push({ id, ultimaSync: vpsTs });
-            }
-        }
-
-        const selladasLocal = sellarUltimaSyncVentasLocales(targetDb, porSellarLocal);
-
-        let totalInsertadas = 0;
-        let totalActualizadas = 0;
-        let maxMarcaDescargada = '';
-        const erroresTotales = [];
-        let redCaida = false;
-
-        const endpointPorIds = `${baseUrl}/api/maestro/ventas/por-ids`;
-        for (let i = 0; i < idsFaltantes.length; i += sizeSafe) {
-            const chunk = idsFaltantes.slice(i, i + sizeSafe);
-            const resChunk = await descargarLoteVentasPorIdsConAislamiento(endpointPorIds, compId, chunk);
-
-            if (resChunk.noDisponible) {
-                if (!ventaResumen404Avisado) {
-                    ventaResumen404Avisado = true;
-                    console.log(`ℹ️ [RECONCILIACION VENTAS] Ruta POST /api/maestro/ventas/por-ids aún no disponible en VPS (${resChunk.status}).`);
-                }
-                return {
-                    exito: false,
-                    noDisponible: true,
-                    status: resChunk.status,
-                    insertadas: totalInsertadas,
-                    actualizadas: totalActualizadas,
-                    omitidasEscudo,
-                    errores: erroresTotales.slice(0, 20)
-                };
-            }
-
-            if (resChunk.fallidas.length > 0) {
-                erroresTotales.push(...resChunk.fallidas);
-            }
-
-            if (resChunk.lista.length > 0) {
-                const resGuardado = guardarVentasDescargadasConAislamiento(resChunk.lista, compId, targetDb);
-                totalInsertadas += resGuardado.insertadas;
-                totalActualizadas += resGuardado.actualizadas;
-                omitidasEscudo += resGuardado.omitidasEscudo;
-                if (resGuardado.errores.length > 0) erroresTotales.push(...resGuardado.errores);
-                if (resGuardado.ultimaMarca) {
-                    maxMarcaDescargada = elegirMarcaMayorVenta(maxMarcaDescargada, resGuardado.ultimaMarca);
-                }
-            }
-
-            if (resChunk.redCaida) {
-                redCaida = true;
-                console.warn(`⚠️ [RECONCILIACION VENTAS] Lote interrumpido por red/servidor: ${resChunk.error || ''}`);
-                break;
-            }
-        }
-
-        const ultimaMarca = !redCaida
-            ? (elegirMarcaMayorVenta(maxMarcaResumen, maxMarcaDescargada) || serverTimeIso || new Date().toISOString())
-            : null;
-
-        console.log(`🔍 [RECONCILIACION VENTAS] Resumen VPS: ${resumen.length}, Faltantes/Cambios: ${idsFaltantes.length}, Insertadas: ${totalInsertadas}, Actualizadas: ${totalActualizadas}, Selladas: ${selladasLocal}, Escudo local: ${omitidasEscudo}, Errores: ${erroresTotales.length}`);
-
-        return {
-            exito: !redCaida,
-            redCaida,
-            totalResumen: resumen.length,
-            faltantesDetectadas: idsFaltantes.length,
-            selladasLocal,
-            insertadas: totalInsertadas,
-            actualizadas: totalActualizadas,
-            omitidasEscudo,
-            erroresCount: erroresTotales.length,
-            errores: erroresTotales.slice(0, 20),
-            ultimaMarca
-        };
-    } catch (err) {
-        console.warn(`⚠️ [RECONCILIACION VENTAS] Enlace en pausa: ${err.message}`);
-        return {
-            exito: false,
-            redCaida: true,
-            error: err.message,
-            insertadas: 0,
-            actualizadas: 0,
-            omitidasEscudo: 0,
-            errores: []
-        };
-    } finally {
-        isSyncingVentas = false;
-    }
+    // El VPS no implementa GET /api/maestro/ventas/resumen/:companyId ni POST /api/maestro/ventas/por-ids
+    // (GET /resumen/:companyId colisiona con GET /:branchId/:companyId usando branchId="resumen").
+    return {
+        exito: false,
+        noDisponible: true,
+        status: 404,
+        insertadas: 0,
+        actualizadas: 0,
+        omitidasEscudo: 0,
+        errores: []
+    };
 }
 
 async function descargarVentasDesdeServidor(args = {}) {
     if (isSyncingVentas) {
         return { exito: true, enCurso: true, insertadas: 0, actualizadas: 0, omitidasEscudo: 0, errores: [] };
     }
-    const { companyId = null, desde = '2000-01-01T00:00:00.000Z', limit = 100, maxPaginas = 5, serverUrl = null } = args || {};
+    const { companyId = null, desde = '2000-01-01', limit = 50, serverUrl = null } = args || {};
     if (!puedeSincronizarVpsVentas(serverUrl)) {
         return { exito: true, omitido: true, insertadas: 0, actualizadas: 0, omitidasEscudo: 0, errores: [] };
     }
@@ -13784,9 +13482,10 @@ async function descargarVentasDesdeServidor(args = {}) {
     try {
         const baseUrl = obtenerUrlVps(serverUrl);
         const targetDb = (config.isServer && masterDbDirect) ? masterDbDirect : db;
-        const pageLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
-        const paginasMax = Math.min(Math.max(parseInt(maxPaginas, 10) || 5, 1), 20);
-        const desdeSafe = String(desde || '2000-01-01T00:00:00.000Z').trim();
+        const pageLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 50);
+        // El VPS concatena " 00:00:00" al parámetro desde, por lo que espera YYYY-MM-DD (un ISO completo provoca HTTP 500 en PostgreSQL)
+        const desdeMatch = String(desde || '2000-01-01').trim().match(/^(\d{4}-\d{2}-\d{2})/);
+        const desdeSafe = desdeMatch ? desdeMatch[1] : '2000-01-01';
 
         let totalInsertadas = 0;
         let totalActualizadas = 0;
@@ -13794,49 +13493,46 @@ async function descargarVentasDesdeServidor(args = {}) {
         let ultimaMarcaGlobal = '';
         const erroresTotales = [];
 
-        for (let pag = 0; pag < paginasMax; pag++) {
-            const offset = pag * pageLimit;
-            const url = `${baseUrl}/api/maestro/ventas/${encodeURIComponent(compId)}?desde=${encodeURIComponent(desdeSafe)}&limit=${pageLimit}&offset=${offset}`;
-            const resp = await axios.get(url, {
-                timeout: 20000,
-                validateStatus: (s) => (s >= 200 && s < 300) || s === 404 || s === 405 || s === 501
-            });
+        const url = `${baseUrl}/api/maestro/ventas/todas/${encodeURIComponent(compId)}?desde=${encodeURIComponent(desdeSafe)}&limit=${pageLimit}`;
+        const resp = await axios.get(url, {
+            timeout: 20000,
+            validateStatus: (s) => (s >= 200 && s < 300) || s === 404 || s === 405 || s === 501
+        });
 
-            if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
-                if (!ventaGet404Avisado) {
-                    ventaGet404Avisado = true;
-                    console.log(`ℹ️ [SYNC VPS VENTAS GET] Ruta GET /api/maestro/ventas/:companyId aún no disponible en VPS (${resp.status}). Bajada en espera.`);
-                }
-                return {
-                    exito: false,
-                    noDisponible: true,
-                    status: resp.status,
-                    insertadas: 0,
-                    actualizadas: 0,
-                    omitidasEscudo: 0,
-                    errores: []
-                };
+        if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
+            if (!ventaGet404Avisado) {
+                ventaGet404Avisado = true;
+                console.log(`ℹ️ [SYNC VPS VENTAS GET] Ruta GET /api/maestro/ventas/todas/:companyId aún no disponible en VPS (${resp.status}). Bajada en espera.`);
             }
+            return {
+                exito: false,
+                noDisponible: true,
+                status: resp.status,
+                insertadas: 0,
+                actualizadas: 0,
+                omitidasEscudo: 0,
+                errores: []
+            };
+        }
 
-            ventaGet404Avisado = false;
-            const data = resp.data;
-            const lista = Array.isArray(data)
-                ? data
-                : (Array.isArray(data?.ventas) ? data.ventas : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.data) ? data.data : null)));
+        ventaGet404Avisado = false;
+        const data = resp.data;
+        const lista = Array.isArray(data)
+            ? data
+            : (Array.isArray(data?.ventas) ? data.ventas : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.data) ? data.data : null)));
 
-            if (!Array.isArray(lista)) {
-                return {
-                    exito: false,
-                    error: 'Formato inesperado en respuesta GET de ventas del VPS',
-                    insertadas: totalInsertadas,
-                    actualizadas: totalActualizadas,
-                    omitidasEscudo: totalOmitidasEscudo,
-                    errores: erroresTotales.slice(0, 20)
-                };
-            }
+        if (!Array.isArray(lista)) {
+            return {
+                exito: false,
+                error: 'Formato inesperado en respuesta GET de ventas del VPS',
+                insertadas: totalInsertadas,
+                actualizadas: totalActualizadas,
+                omitidasEscudo: totalOmitidasEscudo,
+                errores: erroresTotales.slice(0, 20)
+            };
+        }
 
-            if (lista.length === 0) break;
-
+        if (lista.length > 0) {
             const resBatch = guardarVentasDescargadasConAislamiento(lista, compId, targetDb);
             totalInsertadas += resBatch.insertadas;
             totalActualizadas += resBatch.actualizadas;
@@ -13845,8 +13541,6 @@ async function descargarVentasDesdeServidor(args = {}) {
             if (resBatch.ultimaMarca) {
                 ultimaMarcaGlobal = elegirMarcaMayorVenta(ultimaMarcaGlobal, resBatch.ultimaMarca);
             }
-
-            if (lista.length < pageLimit) break;
         }
 
         if (totalInsertadas > 0 || totalActualizadas > 0 || erroresTotales.length > 0) {
@@ -14300,8 +13994,8 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
             const wmCli = obtenerWatermarkSync(db, wmCliKey);
             const resCli = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/cuentas_cobrar/clientes/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmCli, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/cuentas_cobrar/clientes/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmCli, limit: 200, maxPages: 1, timeout: 15000 }
             );
             const listaCli = resCli.items || [];
 
@@ -14378,8 +14072,8 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
             const wmCxc = obtenerWatermarkSync(db, wmCxcKey);
             const resCxc = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/cuentas_cobrar/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmCxc, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/cuentas_cobrar/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmCxc, limit: 500, maxPages: 1, timeout: 15000 }
             );
             const listaCxc = resCxc.items || [];
 
@@ -14572,8 +14266,8 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
             const wmAb = obtenerWatermarkSync(db, wmAbKey);
             const resAb = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/cuentas_cobrar/abonos/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmAb, limit: 200, timeout: 10000 }
+                ({ limit, desde }) => `/api/maestro/cuentas_cobrar/abonos/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmAb, limit: 500, maxPages: 1, timeout: 10000 }
             );
             const listaAb = resAb.items || [];
             if (listaAb.length > 0) {
@@ -14859,8 +14553,8 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
             const wmProv = obtenerWatermarkSync(db, wmProvKey);
             const resProv = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/cuentas_pagar/proveedores/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmProv, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/cuentas_pagar/proveedores/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmProv, limit: 200, maxPages: 1, timeout: 15000 }
             );
             if (resProv.notSupported) {
                 logUnaVezVps404('get_cxp_prov', `ℹ️ [SYNC CXP] GET proveedores paginado devolvió HTTP ${resProv.status} en VPS.`);
@@ -14941,8 +14635,8 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
             const wmMov = obtenerWatermarkSync(db, wmMovKey);
             const resMov = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/cuentas_pagar/movimientos/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmMov, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/cuentas_pagar/movimientos/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmMov, limit: 500, maxPages: 1, timeout: 15000 }
             );
             if (resMov.notSupported) {
                 logUnaVezVps404('get_cxp_mov', `ℹ️ [SYNC CXP] GET movimientos CXP paginado devolvió HTTP ${resMov.status} en VPS.`);
@@ -15298,8 +14992,8 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             const wmEmp = obtenerWatermarkSync(db, wmEmpKey);
             const resEmp = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/empleados/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmEmp, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/empleados/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmEmp, limit: 200, maxPages: 1, timeout: 15000 }
             );
             if (resEmp.notSupported) {
                 logUnaVezVps404('get_emp_list', `ℹ️ [SYNC EMPLEADOS] GET empleados devolvió HTTP ${resEmp.status} en VPS.`);
@@ -15339,8 +15033,8 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             const wmEmpMov = obtenerWatermarkSync(db, wmEmpMovKey);
             const resMov = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/empleados/movimientos/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmEmpMov, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/empleados/movimientos/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmEmpMov, limit: 500, maxPages: 1, timeout: 15000 }
             );
             const listaMov = resMov.items || [];
             if (listaMov.length > 0) {
@@ -15383,8 +15077,8 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             const wmPrest = obtenerWatermarkSync(db, wmPrestKey);
             const resPrest = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/empleados/prestamos/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmPrest, limit: 200, timeout: 10000 }
+                ({ limit, desde }) => `/api/maestro/empleados/prestamos/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmPrest, limit: 200, maxPages: 1, timeout: 10000 }
             );
             const listaPrest = resPrest.items || [];
             if (listaPrest.length > 0) {
@@ -15421,8 +15115,8 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             const wmAsist = obtenerWatermarkSync(db, wmAsistKey);
             const resAsist = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/empleados/asistencia/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmAsist, limit: 200, timeout: 10000 }
+                ({ limit, desde }) => `/api/maestro/empleados/asistencia/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmAsist, limit: 500, maxPages: 1, timeout: 10000 }
             );
             const listaAsist = resAsist.items || [];
             if (listaAsist.length > 0) {
@@ -15459,8 +15153,8 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             const wmNom = obtenerWatermarkSync(db, wmNomKey);
             const resNom = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/empleados/nominas/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wmNom, limit: 100, timeout: 10000 }
+                ({ limit, desde }) => `/api/maestro/empleados/nominas/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wmNom, limit: 100, maxPages: 1, timeout: 10000 }
             );
             const listaNom = resNom.items || [];
             if (listaNom.length > 0) {
@@ -15849,7 +15543,6 @@ async function sincronizarCierresConVps(companyId = null) {
 let isSincronizandoSucursales = false;
 let isSincronizandoSalidas = false;
 let isSincronizandoTasas = false;
-let isSincronizandoConfigTienda = false;
 
 async function sincronizarSucursalesConVps(companyId = null) {
     if (!puedeSincronizarVpsVentas()) return { exito: true, omitido: true };
@@ -15921,8 +15614,8 @@ async function sincronizarSucursalesConVps(companyId = null) {
             const wm = obtenerWatermarkSync(db, wmKey);
             const resPull = await descargarPaginadoVpsIncremental(
                 baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/sucursales/${encodeURIComponent(compId)}?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wm, limit: 200, timeout: 15000 }
+                ({ limit, desde }) => `/api/maestro/sucursales/${encodeURIComponent(compId)}?limit=${limit}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
+                { desde: wm, limit: 200, maxPages: 1, timeout: 15000 }
             );
             if (resPull.notSupported) {
                 logUnaVezVps404('get_sucursales', `ℹ️ [SYNC SUCURSALES VPS] GET /api/maestro/sucursales/${compId} devolvió HTTP ${resPull.status}.`);
@@ -16142,9 +15835,11 @@ async function sincronizarHistorialTasasConVps() {
     isSincronizandoTasas = true;
 
     try {
+        const compId = typeof getActiveCompanyId === 'function' ? getActiveCompanyId() : null;
+        if (!compId) return { exito: true, omitido: true };
         const baseUrl = obtenerUrlVps();
 
-        // 1. PUSH Historial de Tasas BCV pendientes (estado_sync = 0 o NULL)
+        // 1. PUSH Tasa vigente pendiente al VPS (contrato real: POST /api/maestro/tasa/sincronizar)
         try {
             const pendMap = new Map();
             try {
@@ -16159,91 +15854,82 @@ async function sincronizarHistorialTasasConVps() {
                     }
                 } catch (_) {}
             }
-            const pendientes = Array.from(pendMap.values());
+            const pendientes = Array.from(pendMap.values())
+                .filter(t => parseFloat(t.valor) > 0)
+                .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
             if (pendientes.length > 0) {
-                const items = pendientes.map(t => ({
-                    id: t.fecha,
-                    fecha: t.fecha,
-                    valor: parseFloat(t.valor) || 0,
-                    fuente: t.fuente || 'BCV',
-                    fecha_modificacion: t.fecha_modificacion || getCaracasTime()
-                }));
-                const resp = await axios.post(`${baseUrl}/api/maestro/tasa/historial/sincronizar`, { items }, {
+                const ultima = pendientes[pendientes.length - 1];
+                let confiAutoTasa = false;
+                try {
+                    const rowAuto = db.prepare("SELECT valor FROM configuracion WHERE clave = 'confi_auto_tasa'").get();
+                    if (rowAuto) {
+                        confiAutoTasa = (rowAuto.valor === true || rowAuto.valor === 'true' || rowAuto.valor === 1 || rowAuto.valor === '1');
+                    }
+                } catch (_) {}
+                const resp = await axios.post(`${baseUrl}/api/maestro/tasa/sincronizar`, {
+                    empresa_ID: compId,
+                    tasa: parseFloat(ultima.valor),
+                    confi_auto_tasa: confiAutoTasa,
+                    fecha_actualizacion: ultima.fecha_modificacion || ultima.fecha || getCaracasTime(),
+                    fuente: ultima.fuente || 'BCV'
+                }, {
                     timeout: 15000,
                     validateStatus: (st) => st < 500
                 });
-                if (resp.status === 200 || resp.status === 201) {
-                    const conf = new Set(extraerIdsConfirmadosVps(resp.data, items.map(x => x.fecha)));
-                    const fechasOk = items.map(x => String(x.fecha)).filter(f => conf.has(f));
-                    if (fechasOk.length > 0) {
-                        const ph = fechasOk.map(() => '?').join(',');
-                        try { db.prepare(`UPDATE historial_tasas SET estado_sync = 1 WHERE fecha IN (${ph})`).run(...fechasOk); } catch (_) {}
-                        if (masterDbDirect) {
-                            try { masterDbDirect.prepare(`UPDATE historial_tasas SET estado_sync = 1 WHERE fecha IN (${ph})`).run(...fechasOk); } catch (_) {}
-                        }
+                if ((resp.status === 200 || resp.status === 201) && resp.data?.success !== false) {
+                    const fechasOk = pendientes.map(x => String(x.fecha));
+                    const ph = fechasOk.map(() => '?').join(',');
+                    try { db.prepare(`UPDATE historial_tasas SET estado_sync = 1 WHERE fecha IN (${ph})`).run(...fechasOk); } catch (_) {}
+                    if (masterDbDirect) {
+                        try { masterDbDirect.prepare(`UPDATE historial_tasas SET estado_sync = 1 WHERE fecha IN (${ph})`).run(...fechasOk); } catch (_) {}
                     }
-                } else if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
-                    logUnaVezVps404('post_tasa_hist', `ℹ️ [SYNC TASAS VPS] POST /api/maestro/tasa/historial/sincronizar devolvió HTTP ${resp.status} (pendiente en VPS).`);
                 }
             }
         } catch (ePush) {
-            console.warn(`⚠️ [SYNC TASAS VPS] Error subiendo historial de tasas:`, ePush.message);
+            console.warn(`⚠️ [SYNC TASAS VPS] Error subiendo tasa al VPS:`, ePush.message);
         }
 
-        // 2. PULL Historial de Tasas desde VPS (Delta Incremental + SAVEPOINT + Escudo local)
+        // 2. PULL Tasa vigente desde VPS (contrato real: GET /api/maestro/tasa/:companyId)
         try {
-            const wmKey = `wm_historial_tasas`;
-            const wm = obtenerWatermarkSync(db, wmKey);
-            const resPull = await descargarPaginadoVpsIncremental(
-                baseUrl,
-                ({ limit, offset, desde }) => `/api/maestro/tasa/historial?limit=${limit}&offset=${offset}${desde ? `&desde=${encodeURIComponent(desde)}` : ''}`,
-                { desde: wm, limit: 200, timeout: 12000 }
-            );
-            if (resPull.notSupported) {
-                logUnaVezVps404('get_tasa_hist', `ℹ️ [SYNC TASAS VPS] GET /api/maestro/tasa/historial devolvió HTTP ${resPull.status} (pendiente en VPS).`);
-            }
-            const lista = resPull.items || [];
-            if (lista.length > 0) {
-                const aplicarPull = (conn) => {
-                    const upsert = conn.prepare(`
-                        INSERT INTO historial_tasas (fecha, valor, fuente, estado_sync, fecha_modificacion)
-                        VALUES (?, ?, ?, 1, ?)
-                        ON CONFLICT(fecha) DO UPDATE SET
-                            valor = excluded.valor,
-                            fuente = COALESCE(NULLIF(excluded.fuente, ''), historial_tasas.fuente),
-                            fecha_modificacion = COALESCE(excluded.fecha_modificacion, historial_tasas.fecha_modificacion),
-                            estado_sync = 1
-                        WHERE historial_tasas.estado_sync != 0
-                    `);
-                    conn.transaction(() => {
-                        for (let idx = 0; idx < lista.length; idx++) {
-                            const t = lista[idx];
-                            const fecha = t && t.fecha ? String(t.fecha).slice(0, 10) : '';
-                            const valor = t ? parseFloat(t.valor) : 0;
-                            if (!fecha || !(valor > 0)) continue;
-                            const sp = `sp_tasa_pull_${idx}`;
-                            conn.exec(`SAVEPOINT ${sp}`);
-                            try {
-                                const local = conn.prepare(`SELECT estado_sync FROM historial_tasas WHERE fecha = ?`).get(fecha);
-                                if (local && local.estado_sync === 0) {
-                                    conn.exec(`RELEASE SAVEPOINT ${sp}`);
-                                    continue;
-                                }
-                                upsert.run(fecha, valor, t.fuente || 'BCV', t.fecha_modificacion || t.updated_at || getCaracasTime());
-                                conn.exec(`RELEASE SAVEPOINT ${sp}`);
-                            } catch (_) {
-                                try { conn.exec(`ROLLBACK TO SAVEPOINT ${sp}`); conn.exec(`RELEASE SAVEPOINT ${sp}`); } catch (_r) {}
-                            }
+            const resp = await axios.get(`${baseUrl}/api/maestro/tasa/${encodeURIComponent(compId)}`, {
+                timeout: 12000,
+                validateStatus: (st) => st < 500
+            });
+            if (resp.status >= 200 && resp.status < 300 && resp.data) {
+                const valor = parseFloat(resp.data.tasa);
+                if (valor > 0) {
+                    const fechaRaw = resp.data.ultima_sincronizacion || resp.data.fecha_actualizacion || resp.data.updated_at || getCaracasTime();
+                    const rawStr = String(fechaRaw).trim();
+                    let fecha = rawStr.slice(0, 10);
+                    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawStr)) {
+                        const ms = Date.parse(rawStr);
+                        if (Number.isFinite(ms)) {
+                            fecha = new Date(ms - (4 * 60 * 60 * 1000)).toISOString().slice(0, 10);
                         }
-                    })();
-                };
-                try { aplicarPull(db); } catch (_) {}
-                if (masterDbDirect) { try { aplicarPull(masterDbDirect); } catch (_) {} }
-                const maxTs = maxTimestampSync(lista, ['fecha_modificacion', 'updated_at', 'fecha']);
-                if (maxTs) guardarWatermarkSync(db, wmKey, maxTs);
+                    }
+                    const fuenteVps = String(resp.data?.datos_json?.fuente || resp.data?.fuente || 'BCV').trim() || 'BCV';
+                    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+                        const aplicarPull = (conn) => {
+                            const local = conn.prepare(`SELECT estado_sync FROM historial_tasas WHERE fecha = ?`).get(fecha);
+                            if (local && local.estado_sync === 0) return;
+                            conn.prepare(`
+                                INSERT INTO historial_tasas (fecha, valor, fuente, estado_sync, fecha_modificacion)
+                                VALUES (?, ?, ?, 1, ?)
+                                ON CONFLICT(fecha) DO UPDATE SET
+                                    valor = excluded.valor,
+                                    fuente = COALESCE(NULLIF(excluded.fuente, ''), historial_tasas.fuente),
+                                    fecha_modificacion = COALESCE(excluded.fecha_modificacion, historial_tasas.fecha_modificacion),
+                                    estado_sync = 1
+                                WHERE historial_tasas.estado_sync != 0
+                            `).run(fecha, valor, fuenteVps, rawStr);
+                        };
+                        try { aplicarPull(db); } catch (_) {}
+                        if (masterDbDirect) { try { aplicarPull(masterDbDirect); } catch (_) {} }
+                    }
+                }
             }
         } catch (ePull) {
-            console.warn(`⚠️ [SYNC TASAS VPS] Error descargando historial de tasas:`, ePull.message);
+            console.warn(`⚠️ [SYNC TASAS VPS] Error descargando tasa del VPS:`, ePull.message);
         }
 
         return { exito: true };
@@ -16255,67 +15941,29 @@ async function sincronizarHistorialTasasConVps() {
 }
 
 async function sincronizarConfigTiendaConVps(companyId = null) {
-    if (!puedeSincronizarVpsVentas()) return { exito: true, omitido: true };
-    if (isSincronizandoConfigTienda) return { exito: true, enCurso: true };
-    isSincronizandoConfigTienda = true;
-
-    try {
-        const compId = companyId || getActiveCompanyId();
-        if (!compId) return { exito: false, mensaje: 'Sin companyId activo' };
-        const baseUrl = obtenerUrlVps();
-
-        const resp = await axios.get(`${baseUrl}/api/maestro/configuracion_tienda/${encodeURIComponent(compId)}`, {
-            timeout: 12000,
-            validateStatus: (st) => st < 500
-        });
-        if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
-            logUnaVezVps404('get_config_tienda', `ℹ️ [SYNC CONFIG TIENDA VPS] GET /api/maestro/configuracion_tienda/${compId} devolvió HTTP ${resp.status}.`);
-            return { exito: true, omitido: true };
-        }
-        if (resp.status >= 400 || !resp.data) return { exito: false };
-
-        const cfg = resp.data?.config || resp.data?.data || resp.data;
-        if (!cfg || typeof cfg !== 'object') return { exito: true };
-
-        // Lista blanca de claves globales de perfil de tienda (no sobrescribe preferencias locales de terminal)
-        const whitelist = [
-            'nombre_tienda', 'nombreEmpresa', 'rif_tienda', 'rif', 'direccion_tienda', 'direccion',
-            'telefono_tienda', 'telefono', 'email_tienda', 'porcentaje_iva', 'moneda_principal', 'logo_url'
-        ];
-        const ahora = getCaracasTime();
-        const stmtUp = db.prepare(`
-            INSERT OR REPLACE INTO configuracion (clave, valor, fecha_actualizacion)
-            VALUES (?, ?, ?)
-        `);
-        db.transaction(() => {
-            for (const key of whitelist) {
-                if (cfg[key] !== undefined && cfg[key] !== null) {
-                    const pendiente = db.prepare(`SELECT 1 FROM sync_queue WHERE tabla = 'configuracion_tienda' LIMIT 1`).get();
-                    if (pendiente) break;
-                    stmtUp.run(key, String(cfg[key]), ahora);
-                }
-            }
-        })();
-
-        return { exito: true };
-    } catch (_) {
-        return { exito: false };
-    } finally {
-        isSincronizandoConfigTienda = false;
-    }
+    // El endpoint del VPS (/api/maestro/configuracion_tienda/:companyId/:tipo_configuracion)
+    // solo almacena vitrina digital / tienda online, no el perfil fiscal local del POS.
+    return { exito: true, omitido: true };
 }
 
-// Sincronización periódica automática en segundo plano (cada 45 segundos)
-setInterval(() => {
-    sincronizarVentasPendientesServidor(50).catch(() => {});
-    sincronizarCuentasCobrarConVps().catch(() => {});
-    sincronizarCuentasPagarConVps().catch(() => {});
-    sincronizarEmpleadosConVps().catch(() => {});
-    sincronizarCierresConVps().catch(() => {});
-    sincronizarSucursalesConVps().catch(() => {});
-    sincronizarSalidasInventarioConVps().catch(() => {});
-    sincronizarHistorialTasasConVps().catch(() => {});
-    sincronizarConfigTiendaConVps().catch(() => {});
+// Sincronización periódica automática en segundo plano (secuencial cada 45 segundos para evitar saturar sockets)
+let isCicloSyncVpsEnCurso = false;
+setInterval(async () => {
+    if (isCicloSyncVpsEnCurso) return;
+    isCicloSyncVpsEnCurso = true;
+    try {
+        const resVta = await sincronizarVentasPendientesServidor(50).catch(() => null);
+        if (resVta && resVta.redCaida) return;
+        await sincronizarCuentasCobrarConVps().catch(() => {});
+        await sincronizarCuentasPagarConVps().catch(() => {});
+        await sincronizarEmpleadosConVps().catch(() => {});
+        await sincronizarCierresConVps().catch(() => {});
+        await sincronizarSucursalesConVps().catch(() => {});
+        await sincronizarSalidasInventarioConVps().catch(() => {});
+        await sincronizarHistorialTasasConVps().catch(() => {});
+    } finally {
+        isCicloSyncVpsEnCurso = false;
+    }
 }, 45000);
 
 ipcMain.handle('sincronizar-cuentas-cobrar', async (event, companyId) => {
@@ -19363,6 +19011,38 @@ ipcMain.handle('obtener-configuracion', async (event, clave) => {
 
 
 
+});
+
+ipcMain.handle('obtener-configuracion-maestro', async (event, clave) => {
+    try {
+        if (!clave) return { exito: false, valor: null };
+        if (config.isServer) {
+            if (db) {
+                const row = db.prepare('SELECT valor FROM configuracion WHERE clave = ?').get(clave);
+                if (row && row.valor !== undefined && row.valor !== null) {
+                    return { exito: true, valor: row.valor };
+                }
+            }
+            if (config && config[clave] !== undefined) {
+                return { exito: true, valor: config[clave] };
+            }
+            return { exito: true, valor: null };
+        } else {
+            const respuesta = await llamarMaestro('GET', `/api/maestro/configuracion-pos/${encodeURIComponent(clave)}`, null, { timeout: 8000, reintentos: 1 });
+            return respuesta.data;
+        }
+    } catch (error) {
+        console.error(`❌ Error obteniendo configuración del maestro (${clave}):`, error.message);
+        try {
+            if (db) {
+                const rowLocal = db.prepare('SELECT valor FROM configuracion WHERE clave = ?').get(clave);
+                if (rowLocal && rowLocal.valor !== undefined && rowLocal.valor !== null) {
+                    return { exito: false, valor: rowLocal.valor, fallbackLocal: true, error: error.message };
+                }
+            }
+        } catch (_) {}
+        return { exito: false, valor: config && config[clave] !== undefined ? config[clave] : null, error: error.message };
+    }
 });
 
 
@@ -25031,10 +24711,23 @@ function construirLibroVentasLocal(conns, { companyId, branchId = null, desde = 
         } catch (_) {}
     }
 
-    const ventas = [];
+        const ventas = [];
     for (const v of ventasPorId.values()) {
         let dj = {};
         try { dj = v.datos_json ? (typeof v.datos_json === 'string' ? JSON.parse(v.datos_json) : v.datos_json) : {}; } catch (_) {}
+
+        const prodsVenta = Array.isArray(dj.productos) ? dj.productos : (Array.isArray(dj.items) ? dj.items : []);
+        const esSoloAbonoDeuda = Boolean(dj.es_abono_deuda) || (
+            prodsVenta.length > 0 && prodsVenta.every(it =>
+                it && (
+                    it.id === 'PAGO-DEUDA' ||
+                    String(it.codigo || '').toUpperCase() === 'DEUDA' ||
+                    String(it.nombre || '').toUpperCase().includes('ABONO:') ||
+                    String(it.nombre || '').toUpperCase().includes('PAGO DE DEUDA')
+                )
+            )
+        );
+        if (esSoloAbonoDeuda) continue;
 
         const esAnulada = String(v.estado || '').toUpperCase() === 'ANULADA' || Number(v.es_anulada || 0) === 1;
         const esNC = Number(v.es_nota_credito || 0) === 1;
@@ -27301,6 +26994,16 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 
+            let permitirSinStock = Boolean(config.allowNoStock);
+            try {
+                if (db) {
+                    const rowAllow = db.prepare("SELECT valor FROM configuracion WHERE clave = 'allowNoStock'").get();
+                    if (rowAllow && rowAllow.valor !== undefined && rowAllow.valor !== null) {
+                        permitirSinStock = (rowAllow.valor === true || rowAllow.valor === 'true' || rowAllow.valor === 1 || rowAllow.valor === '1');
+                    }
+                }
+            } catch (_) {}
+
             const { itemsExpandidos: productosFisicosExpandidos } = productosCompuestos.expandirYConsolidarItemsStock(db || masterDbDirect, productosFisicos);
 
             const transaccion = masterDbDirect.transaction((productos) => {
@@ -27343,7 +27046,7 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
                     if (!qtyReq) {
                         throw new Error(`Cantidad inválida para: ${item.nombreDisplay || item.nombre || item.id}`);
                     }
-                    if (!row || row.cantidad_real < qtyReq) {
+                    if (!permitirSinStock && (!row || row.cantidad_real < qtyReq)) {
                         throw new Error(`Stock insuficiente para: ${item.nombreDisplay || item.nombre || item.id}`);
                     }
 
@@ -29103,9 +28806,16 @@ ipcMain.handle('emitir-tramas-hka', async (event, tramas, puerto) => {
 
                 if (index >= tramas.length) {
 
+                    const esDocumentoNoFiscal = Array.isArray(tramas)
+                        && tramas.some(cmd => String(cmd).trim() === '800')
+                        && tramas.some(cmd => String(cmd).trim() === '810');
 
+                    if (esDocumentoNoFiscal) {
+                        console.log("[FISCAL] 📄 Documento No Fiscal (800/810) completado. Omitiendo lectura S1.");
+                        return closeAndResolve({ success: true, noFiscal: true, numeroFactura: null, serialImpresora: null });
+                    }
 
-                    console.log("[FISCAL] ðŸŽ‰ Todas las tramas enviadas con Ã©xito. Ticket Cerrado.");
+                    console.log("[FISCAL] 🎉 Todas las tramas enviadas con éxito. Ticket Cerrado.");
 
 
 
@@ -34770,17 +34480,17 @@ app.whenReady().then(async () => {
 
 
         // Captura integral de errores de páginas (renderers), fallos de carga y preload
-        contents.on('console-message', (evOrEvent, levelArg, messageArg, lineArg, sourceIdArg) => {
+        contents.on('console-message', (evOrEvent) => {
             try {
                 const urlActual = (() => { try { return contents.getURL() || ''; } catch (_) { return ''; } })();
                 if (urlActual.startsWith('devtools://')) return;
                 const bw = BrowserWindow.fromWebContents(contents);
                 if (bw && gestorConsolas.esVentanaConsola(bw)) return;
 
-                const level = (evOrEvent && evOrEvent.level !== undefined) ? evOrEvent.level : levelArg;
-                const message = (evOrEvent && typeof evOrEvent.message === 'string') ? evOrEvent.message : String(messageArg || '');
-                const line = (evOrEvent && typeof evOrEvent.lineNumber === 'number') ? evOrEvent.lineNumber : (lineArg || 0);
-                const sourceId = (evOrEvent && typeof evOrEvent.sourceId === 'string') ? evOrEvent.sourceId : String(sourceIdArg || '');
+                const level = evOrEvent?.level;
+                const message = typeof evOrEvent?.message === 'string' ? evOrEvent.message : '';
+                const line = typeof evOrEvent?.lineNumber === 'number' ? evOrEvent.lineNumber : 0;
+                const sourceId = typeof evOrEvent?.sourceId === 'string' ? evOrEvent.sourceId : '';
 
                 if (!message || /^\[(MAIN|MAESTRO|PAGOS|HISTORIAL)\]/.test(message)) return;
 

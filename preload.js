@@ -98,6 +98,7 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     obtenerEstadoAutoTasa: () => ipcRenderer.invoke('obtener-estado-auto-tasa'),
     guardarEstadoAutoTasa: (activo) => ipcRenderer.invoke('guardar-estado-auto-tasa', activo),
     obtenerConfiguracion: (key) => ipcRenderer.invoke('obtener-configuracion', key),
+    obtenerConfiguracionMaestro: (key) => ipcRenderer.invoke('obtener-configuracion-maestro', key),
     guardarConfiguracion: (key, data) => ipcRenderer.invoke('guardar-configuracion', key, data),
     validarClaveFiscal: (clave) => ipcRenderer.invoke('validar-clave-fiscal', clave),
     obtenerConfiguracionFiscal: () => ipcRenderer.invoke('obtener-configuracion-fiscal'),

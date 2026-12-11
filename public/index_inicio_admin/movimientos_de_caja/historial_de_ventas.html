@@ -235,10 +235,10 @@
                     <div class="filters-container flex flex-row items-center gap-4 w-full lg:w-auto">
                         <div class="date-filters flex flex-row items-center gap-2 text-sm w-full lg:w-auto">
                             <label for="date-from" class="font-bold text-gray-600">Desde:</label>
-                            <input type="date" id="date-from" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm w-full lg:w-auto" onchange="window.loadSalesHistory()">
+                            <input type="date" id="date-from" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm w-full lg:w-auto" onchange="window.onDateFilterChange()">
                             
                             <label for="date-to" class="font-bold text-gray-600 ml-2 lg:ml-0">Hasta:</label>
-                            <input type="date" id="date-to" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm w-full lg:w-auto" onchange="window.loadSalesHistory()">
+                            <input type="date" id="date-to" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm w-full lg:w-auto" onchange="window.onDateFilterChange()">
                         </div>
 
                         <div class="w-full lg:w-64 shrink-0">
@@ -360,38 +360,77 @@
             'tarjetaCredito': { nombre: 'T. Crédito', moneda: 'BS', symbol: 'Bs' }
         };
 
-        function resolverMetodoPago(key) {
+        function resolverMetodoPagoBase(key) {
             if (!key) return { nombre: 'Otro', moneda: 'BS', symbol: 'Bs' };
             const k = String(key).trim();
             if (catalogoMetodosPago[k]) return catalogoMetodosPago[k];
             const kLower = k.toLowerCase();
             if (catalogoMetodosPago[kLower]) return catalogoMetodosPago[kLower];
-            if (kLower.includes('dolar') || kLower.includes('usd') || kLower.includes('divisa') || kLower.includes('zinli')) {
+            if (kLower.includes('dolar') || kLower.includes('dólar') || kLower.includes('usd') || kLower.includes('divisa') || kLower.includes('zelle') || kLower.includes('zinli') || kLower.includes('binance')) {
                 return { nombre: k, moneda: 'USD', symbol: '$' };
             }
             return { nombre: k, moneda: 'BS', symbol: 'Bs' };
         }
 
+        function resolverMetodoPago(key) {
+            if (!key) return { nombre: 'Otro', moneda: 'BS', symbol: 'Bs', esVuelto: false };
+            const k = String(key).trim();
+            const kLower = k.toLowerCase();
+            if (kLower.startsWith('vuelto_')) {
+                const baseKey = k.slice(7).trim();
+                const baseInfo = resolverMetodoPagoBase(baseKey);
+                return {
+                    nombre: `Vuelto ${baseInfo.nombre}`,
+                    moneda: baseInfo.moneda,
+                    symbol: baseInfo.symbol,
+                    esVuelto: true
+                };
+            }
+            const baseInfo = resolverMetodoPagoBase(k);
+            return { ...baseInfo, esVuelto: false };
+        }
+
         async function cargarCatalogoMetodosPago() {
+            const registrarMetodos = (metodos) => {
+                if (!Array.isArray(metodos)) return;
+                metodos.forEach(m => {
+                    const isUsd = (m.tipo_moneda || m.moneda || '').toUpperCase() === 'USD';
+                    const entry = {
+                        nombre: m.nombre || `Método ${m.id}`,
+                        moneda: isUsd ? 'USD' : 'BS',
+                        symbol: isUsd ? '$' : 'Bs'
+                    };
+                    if (m.id !== undefined && m.id !== null) {
+                        catalogoMetodosPago[String(m.id)] = entry;
+                    }
+                    if (m.nombre) {
+                        catalogoMetodosPago[m.nombre.toLowerCase()] = entry;
+                    }
+                });
+            };
+
             try {
                 if (window.nexusAPI && typeof window.nexusAPI.obtenerMetodosPagoLocal === 'function') {
-                    const metodos = await window.nexusAPI.obtenerMetodosPagoLocal();
-                    if (Array.isArray(metodos)) {
-                        metodos.forEach(m => {
-                            const isUsd = (m.tipo_moneda || '').toUpperCase() === 'USD';
-                            catalogoMetodosPago[String(m.id)] = {
-                                nombre: m.nombre || `Método ${m.id}`,
-                                moneda: isUsd ? 'USD' : 'BS',
-                                symbol: isUsd ? '$' : 'Bs'
-                            };
-                            if (m.nombre) {
-                                catalogoMetodosPago[m.nombre.toLowerCase()] = catalogoMetodosPago[String(m.id)];
-                            }
-                        });
+                    const metodosLocales = await window.nexusAPI.obtenerMetodosPagoLocal();
+                    registrarMetodos(metodosLocales);
+                }
+            } catch(e) {
+                console.warn("Aviso cargando métodos de pago locales:", e);
+            }
+
+            try {
+                if (window.nexusAPI && typeof window.nexusAPI.obtenerIpMaestro === 'function') {
+                    const ipMaestro = await window.nexusAPI.obtenerIpMaestro();
+                    if (ipMaestro && ipMaestro !== 'null' && ipMaestro.trim() !== '') {
+                        const resp = await fetch(`http://${ipMaestro}:3000/api/maestro/metodos-pago`, { signal: AbortSignal.timeout(4000) });
+                        if (resp.ok) {
+                            const json = await resp.json();
+                            registrarMetodos(Array.isArray(json) ? json : (json?.data || []));
+                        }
                     }
                 }
             } catch(e) {
-                console.warn("Aviso cargando métodos de pago:", e);
+                console.warn("Aviso cargando métodos de pago del maestro:", e);
             }
         }
 
@@ -509,15 +548,71 @@
             }
         }
 
-        function obtenerFechaDeVenta(sale) {
-            if (sale.fecha_emision) return new Date(sale.fecha_emision);
-            if (sale.createdAt) return new Date(sale.createdAt);
-            
-            if (sale.id && sale.id.startsWith('VTA-')) {
-                const timestamp = parseInt(sale.id.replace('VTA-', ''));
-                if (!isNaN(timestamp)) return new Date(timestamp);
+        function parsearFechaCaracas(sale) {
+            const pad = (n) => String(n).padStart(2, '0');
+            const CARACAS_OFFSET_MS = 4 * 3600000;
+            const raw = sale?.fecha_emision || sale?.createdAt || '';
+
+            const desdeEpochCaracas = (epochMs) => {
+                const c = new Date(epochMs - CARACAS_OFFSET_MS);
+                const y = c.getUTCFullYear();
+                const m = c.getUTCMonth() + 1;
+                const d = c.getUTCDate();
+                const hh = c.getUTCHours();
+                const mm = c.getUTCMinutes();
+                const ss = c.getUTCSeconds();
+                return {
+                    ms: epochMs,
+                    dateStr: `${y}-${pad(m)}-${pad(d)}`,
+                    display: formatCaracasPartes(y, m, d, hh, mm, ss)
+                };
+            };
+
+            const formatCaracasPartes = (y, m, d, hh, mm, ss) => {
+                const ampm = hh >= 12 ? 'p. m.' : 'a. m.';
+                const h12 = (hh % 12) || 12;
+                return `${d}/${m}/${y}, ${h12}:${pad(mm)}:${pad(ss)} ${ampm}`;
+            };
+
+            if (typeof raw === 'string' && raw.trim()) {
+                const txt = raw.trim();
+                // Formato local SQLite / Caracas sin sufijo TZ: YYYY-MM-DD[ HH:MM[:SS]]
+                const mLocal = txt.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+                if (mLocal) {
+                    const y = parseInt(mLocal[1], 10);
+                    const m = parseInt(mLocal[2], 10);
+                    const d = parseInt(mLocal[3], 10);
+                    const hh = parseInt(mLocal[4] || '0', 10);
+                    const mm = parseInt(mLocal[5] || '0', 10);
+                    const ss = parseInt(mLocal[6] || '0', 10);
+                    const epochMs = Date.UTC(y, m - 1, d, hh, mm, ss) + CARACAS_OFFSET_MS;
+                    return {
+                        ms: epochMs,
+                        dateStr: `${y}-${pad(m)}-${pad(d)}`,
+                        display: formatCaracasPartes(y, m, d, hh, mm, ss)
+                    };
+                }
+
+                // Formato ISO con Z o desplazamiento horario explícito
+                const parsedMs = Date.parse(txt);
+                if (!isNaN(parsedMs)) {
+                    return desdeEpochCaracas(parsedMs);
+                }
+            } else if (typeof raw === 'number' && !isNaN(raw)) {
+                return desdeEpochCaracas(raw);
             }
-            return new Date();
+
+            if (sale?.id && String(sale.id).startsWith('VTA-')) {
+                const tsPart = String(sale.id).replace('VTA-', '').split('-')[0];
+                const timestamp = parseInt(tsPart, 10);
+                if (!isNaN(timestamp)) return desdeEpochCaracas(timestamp);
+            }
+
+            return desdeEpochCaracas(Date.now());
+        }
+
+        function obtenerFechaDeVenta(sale) {
+            return new Date(parsearFechaCaracas(sale).ms);
         }
 
         function formatSaleDetails(saleData) {
@@ -536,8 +631,8 @@
             
             itemsArray = datosJson.productos || [];
             
-            const saleDate = obtenerFechaDeVenta(saleData);
-            const createdAtDate = saleDate.toLocaleString('es-VE');
+            const fechaInfo = parsearFechaCaracas(saleData);
+            const createdAtDate = fechaInfo.display;
             const cashierRaw = saleData.cashier_id || saleData.userId || 'N/A';
             const cashierName = traducirCajero(cashierRaw);
             
@@ -565,13 +660,21 @@
             details += '<h3>Métodos de Pago Utilizados</h3>';
             
             let metodosCount = 0;
-            for (const [methodKey, amount] of Object.entries(paymentsObject)) {
+            const entries = Object.entries(paymentsObject);
+            entries.sort(([a], [b]) => {
+                const av = String(a).toLowerCase().startsWith('vuelto_') ? 1 : 0;
+                const bv = String(b).toLowerCase().startsWith('vuelto_') ? 1 : 0;
+                return av - bv;
+            });
+            for (const [methodKey, amount] of entries) {
                 const numAmount = parseFloat(amount);
                 if (!isNaN(numAmount) && numAmount > 0) {
                     const info = resolverMetodoPago(methodKey);
                     const isDollar = info.moneda === 'USD';
                     const symbol = info.symbol || (isDollar ? '$' : 'Bs');
-                    const colorClass = isDollar ? 'text-green-600 font-bold' : 'text-gray-800';
+                    const colorClass = info.esVuelto
+                        ? 'text-amber-700 font-semibold'
+                        : (isDollar ? 'text-green-600 font-bold' : 'text-gray-800');
                     details += `<p><strong>${info.nombre}:</strong> <span class="${colorClass}">${symbol} ${numAmount.toFixed(2)}</span></p>`;
                     metodosCount++;
                 }
@@ -677,21 +780,17 @@
             customerSearchInput.value = ''; 
             salesCache = {};
 
-            let ventasMostrar = rawSalesData;
+            let ventasMostrar = rawSalesData.slice();
 
             if (dateFromValue) {
-                const dateFrom = new Date(dateFromValue).getTime();
-                ventasMostrar = ventasMostrar.filter(s => obtenerFechaDeVenta(s).getTime() >= dateFrom);
+                ventasMostrar = ventasMostrar.filter(s => parsearFechaCaracas(s).dateStr >= dateFromValue);
             }
 
             if (dateToValue) {
-                const dateTo = new Date(dateToValue);
-                dateTo.setHours(23, 59, 59, 999);
-                const dateToMs = dateTo.getTime();
-                ventasMostrar = ventasMostrar.filter(s => obtenerFechaDeVenta(s).getTime() <= dateToMs);
+                ventasMostrar = ventasMostrar.filter(s => parsearFechaCaracas(s).dateStr <= dateToValue);
             }
 
-            ventasMostrar.sort((a, b) => obtenerFechaDeVenta(b).getTime() - obtenerFechaDeVenta(a).getTime());
+            ventasMostrar.sort((a, b) => parsearFechaCaracas(b).ms - parsearFechaCaracas(a).ms);
 
             const historyBody = document.getElementById('sales-history-body');
 
@@ -717,11 +816,23 @@
                 let listaPagosItems = [];
                 let totalDolar = 0;
 
-                for (const [methodKey, amount] of Object.entries(paymentsObject)) {
+                const entries = Object.entries(paymentsObject);
+                entries.sort(([a], [b]) => {
+                    const av = String(a).toLowerCase().startsWith('vuelto_') ? 1 : 0;
+                    const bv = String(b).toLowerCase().startsWith('vuelto_') ? 1 : 0;
+                    return av - bv;
+                });
+
+                for (const [methodKey, amount] of entries) {
                     const numAmount = parseFloat(amount);
                     if (!isNaN(numAmount) && numAmount > 0) {
                         const info = resolverMetodoPago(methodKey);
-                        if (info.moneda === 'USD') {
+                        if (info.esVuelto) {
+                            if (info.moneda === 'USD') {
+                                totalDolar -= numAmount;
+                            }
+                            listaPagosItems.push(`<li class="text-amber-700 font-medium">${info.nombre}: ${info.symbol} ${numAmount.toFixed(2)}</li>`);
+                        } else if (info.moneda === 'USD') {
                             totalDolar += numAmount;
                             listaPagosItems.push(`<li class="text-green-600 font-bold">${info.nombre}: $${numAmount.toFixed(2)}</li>`);
                         } else {
@@ -729,6 +840,7 @@
                         }
                     }
                 }
+                totalDolar = Math.round(totalDolar * 100) / 100;
 
                 const cashierDisplay = traducirCajero(sale.cashier_id || sale.userId);
                 
@@ -811,7 +923,16 @@
                     throw new Error('IP del servidor maestro no configurada. Ve a Configuración → IP del servidor.');
                 }
 
-                const urlServidorMaestro = `http://${ipMaestro}:3000/api/maestro/ventas/${branchId}/${userCompanyId}?limit=${currentLimit}&offset=${currentOffset}`;
+                const dateFromVal = dateFromInput ? dateFromInput.value : '';
+                const dateToVal = dateToInput ? dateToInput.value : '';
+                const params = new URLSearchParams({
+                    limit: String(currentLimit),
+                    offset: String(currentOffset)
+                });
+                if (dateFromVal) params.set('desde', dateFromVal);
+                if (dateToVal) params.set('hasta', dateToVal);
+
+                const urlServidorMaestro = `http://${ipMaestro}:3000/api/maestro/ventas/${branchId}/${userCompanyId}?${params.toString()}`;
                 console.log("📡 Buscando ventas en:", urlServidorMaestro);
                 
                 const response = await fetch(urlServidorMaestro);
@@ -842,7 +963,8 @@
                     return;
                 }
 
-                hasMoreSales = nuevasVentas.length === currentLimit;
+                const hayFiltroFecha = Boolean((dateFromInput && dateFromInput.value) || (dateToInput && dateToInput.value));
+                hasMoreSales = !hayFiltroFecha && nuevasVentas.length === currentLimit;
                 const loadMoreContainer = document.getElementById('load-more-container');
                 if (loadMoreContainer) {
                     if (hasMoreSales) {
@@ -868,6 +990,14 @@
                 }
             }
         }
+
+        window.onDateFilterChange = function() {
+            currentOffset = 0;
+            rawSalesData = [];
+            hasMoreSales = true;
+            window.hideSaleDetails();
+            window.fetchSalesData();
+        };
 
         window.loadMoreSales = function() {
             if (hasMoreSales) {

@@ -3624,6 +3624,12 @@ window.__limpiarVistaActiva = () => {
             try { window.parent.removeEventListener('productosActualizadosBackground', window.productosActualizadosHandler); } catch (_) {}
         }
     }
+    if (window.__messageBoxTimer) {
+        clearTimeout(window.__messageBoxTimer);
+        window.__messageBoxTimer = null;
+    }
+    const __remCli = document.getElementById('reminder-cliente-box');
+    if (__remCli) __remCli.remove();
     window.getCartLength = null;
     window.isProcessingSale = false;
     window.isInjectingAutoProducts = false;
@@ -5510,7 +5516,9 @@ document.addEventListener('keydown', (event) => {
 
             'F1': () => (document.getElementById('product-search') || document.getElementById('barcode-search'))?.focus(),
 
-            'F2': () => document.getElementById('btn-process-sale')?.click(),
+            'F2': () => {
+                if (!isPaymentVisible) document.getElementById('btn-process-sale')?.click();
+            },
 
             'F3': () => isPaymentVisible ? document.getElementById('btn-confirm-payment')?.click() : document.getElementById('btn-process-sale')?.click(),
 
@@ -6927,6 +6935,28 @@ async function cargarConfiguracionFiscalMaestra() {
 
 }
 
+window.allowNoStock = false;
+
+async function cargarConfiguracionOperativaMaestra() {
+    try {
+        let rawVal = null;
+        if (window.nexusAPI && typeof window.nexusAPI.obtenerConfiguracionMaestro === 'function') {
+            const res = await window.nexusAPI.obtenerConfiguracionMaestro('allowNoStock');
+            if (res && res.valor !== undefined && res.valor !== null) {
+                rawVal = res.valor;
+            }
+        }
+        if (rawVal === null && window.nexusAPI && typeof window.nexusAPI.obtenerConfiguracion === 'function') {
+            rawVal = await window.nexusAPI.obtenerConfiguracion('allowNoStock');
+        }
+        window.allowNoStock = (rawVal === true || rawVal === 'true' || rawVal === 1 || rawVal === '1');
+        console.log(`✅ Configuración operativa cargada (allowNoStock): ${window.allowNoStock}`);
+    } catch (error) {
+        console.warn("⚠️ Error leyendo allowNoStock del Maestro. Usando false por defecto.", error);
+        window.allowNoStock = false;
+    }
+}
+
 
 
 function normalizarIdentificacion(idInput) {
@@ -7321,6 +7351,10 @@ function renderCart() {
 
         cartItems.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No hay productos en el carrito.</td></tr>`;
 
+    }
+
+    if (typeof window.actualizarRecordatorioClienteFijo === 'function') {
+        window.actualizarRecordatorioClienteFijo();
     }
 
 }
@@ -8791,7 +8825,9 @@ window.solicitarVaciarCarrito = function() {
 
         }
 
-    
+        if (typeof window.actualizarRecordatorioClienteFijo === 'function') {
+            window.actualizarRecordatorioClienteFijo();
+        }
 
         messageBox("Cliente deseleccionado, listo para nueva venta.", 'bg-yellow-500');
 
@@ -9887,9 +9923,17 @@ async function processSale() {
 
     
 
-    // 🛡️ DETECCIÓN DE PAGO DE DEUDA Y DESVÍO DE MODO ELECTRÓNICO
+    // 🛡️ DETECCIÓN DE PAGO DE DEUDA Y DESVÍO DE MODO FISCAL/ELECTRÓNICO
+    const esItemDeuda = (item) => Boolean(
+        item && (
+            item.id === 'PAGO-DEUDA' ||
+            String(item.codigo || '').toUpperCase() === 'DEUDA' ||
+            String(item.nombre || '').toUpperCase().includes('ABONO') ||
+            String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA')
+        )
+    );
 
-    const esPagoDeuda = cartSnapshot.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
+    const esPagoDeuda = cartSnapshot.some(esItemDeuda);
 
     const backupEmissionMode = currentEmissionMode;
 
@@ -9955,9 +9999,15 @@ async function processSale() {
 
         if (window.modoOperacion !== 'NOTA_CREDITO') {
 
-            confirmBtn.textContent = 'Verificando Stock...';
+            if (window.allowNoStock === true) {
 
-            try {
+                console.log("⚡ [allowNoStock=true] Validación previa de stock omitida por configuración.");
+
+            } else {
+
+                confirmBtn.textContent = 'Verificando Stock...';
+
+                try {
 
                 // 1. CORRECCIÓN: Usamos company_id y sucursal_id para que el backend lo entienda
 
@@ -10051,13 +10101,15 @@ async function processSale() {
 
                 console.warn("Aviso: No se pudo verificar stock en tiempo real, procediendo con validación de servidor.");
 
+                }
+
             }
 
         }
 
 
 
-        let tipoCorrelativo = currentEmissionMode; 
+        let tipoCorrelativo = (esPagoDeuda && currentEmissionMode === 'FISCAL_HKA') ? 'TICKET_NO_FISCAL' : currentEmissionMode; 
 
         if (window.modoOperacion === 'NOTA_CREDITO' && window.facturaOriginalAfectada) {
 
@@ -10139,9 +10191,10 @@ async function processSale() {
 
             const val = parseFloat(input.value) || 0;
 
-            if (val > 0) {
+            if (idMetodo && val > 0) {
 
-                pagosRecopilados['vuelto_' + idMetodo] = val;
+                const keyVuelto = 'vuelto_' + idMetodo;
+                pagosRecopilados[keyVuelto] = (parseFloat(pagosRecopilados[keyVuelto]) || 0) + val;
 
             }
 
@@ -10290,10 +10343,13 @@ async function processSale() {
         } else if (currentEmissionMode === 'FISCAL_HKA') {
 
             // 🟢 NUEVO BLOQUE: MÁQUINA FISCAL
+            const esPagoDeudaHka = Boolean(esPagoDeuda && window.modoOperacion !== 'NOTA_CREDITO' && window.modoOperacion !== 'NOTA_DEBITO');
 
             if (window.modoOperacion === 'NOTA_CREDITO') confirmBtn.textContent = 'Imprimiendo NC Fiscal...';
 
             else if (window.modoOperacion === 'NOTA_DEBITO') confirmBtn.textContent = 'Imprimiendo ND Fiscal...';
+
+            else if (esPagoDeudaHka) confirmBtn.textContent = 'Imprimiendo Recibo No Fiscal...';
 
             else confirmBtn.textContent = 'Imprimiendo Doc. Fiscal...';
 
@@ -10313,23 +10369,15 @@ async function processSale() {
 
                 tramaComandos = prepararComandosNotaDebitoFiscal(clienteActivo, cart, pagosRecopilados, window.facturaOriginalAfectada, nroFacturaOficial);
 
+            } else if (esPagoDeudaHka) {
+
+                console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
+
+                tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+
             } else {
 
-                // 🔥 MODIFICACIÓN: Detectar abonos de deuda para emitir como Documento No Fiscal en HKA
-
-                const esPagoDeudaHka = cartSnapshot.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
-
-                if (esPagoDeudaHka) {
-
-                    console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
-
-                    tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
-
-                } else {
-
-                    tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
-
-                }
+                tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
 
             }
 
@@ -10343,33 +10391,49 @@ async function processSale() {
 
             if (resultadoFiscal.success) {
 
-                // 🔥 SOLUCIÓN CRÍTICA: NO SOBRESCRIBIMOS nroFacturaOficial. 
+                if (esPagoDeudaHka) {
 
-                // Nexus POS mantiene su correlativo FIS-XXXXXX intacto como clave primaria.
+                    nroControlOficialHKA = "NO-FISCAL-DNF";
 
-                // El número físico de la tiquera (ej. TEST-1) pasa a ser el número de control.
+                    datosExtraHKA = {
 
-                
+                        es_documento_no_fiscal: true,
 
-                const nroFisicoTiquera = resultadoFiscal.numeroFactura || "S/N";
+                        es_abono_deuda: true,
 
-                nroControlOficialHKA = `${resultadoFiscal.serialImpresora}-${nroFisicoTiquera}`;
+                        hka_tipo_doc: "DNF"
 
-                
+                    };
 
-                datosExtraHKA = {
+                } else {
 
-                    hka_nro_doc: nroFisicoTiquera, // El número legal impreso en el papel (TEST-1)
+                    // 🔥 SOLUCIÓN CRÍTICA: NO SOBRESCRIBIMOS nroFacturaOficial. 
 
-                    hka_serial_impresora: resultadoFiscal.serialImpresora,
+                    // Nexus POS mantiene su correlativo FIS-XXXXXX intacto como clave primaria.
 
-                    hka_fecha_impresion: resultadoFiscal.fecha,
+                    // El número físico de la tiquera (ej. TEST-1) pasa a ser el número de control.
 
-                    hka_hora_impresion: resultadoFiscal.hora,
+                    const nroFisicoTiquera = resultadoFiscal.numeroFactura || "S/N";
 
-                    hka_nro_z: resultadoFiscal.numeroZ
+                    nroControlOficialHKA = `${resultadoFiscal.serialImpresora}-${nroFisicoTiquera}`;
 
-                };
+                    
+
+                    datosExtraHKA = {
+
+                        hka_nro_doc: nroFisicoTiquera, // El número legal impreso en el papel (TEST-1)
+
+                        hka_serial_impresora: resultadoFiscal.serialImpresora,
+
+                        hka_fecha_impresion: resultadoFiscal.fecha,
+
+                        hka_hora_impresion: resultadoFiscal.hora,
+
+                        hka_nro_z: resultadoFiscal.numeroZ
+
+                    };
+
+                }
 
             } else {
 
@@ -10640,9 +10704,9 @@ async function processSale() {
 
             
 
-            // 🛡️ EVASIÓN DE IMPUESTOS EN MODO NO FISCAL
+            // 🛡️ EVASIÓN DE IMPUESTOS EN MODO NO FISCAL O RECIBOS DE ABONO DE DEUDA
 
-            if (currentEmissionMode === 'TICKET_NO_FISCAL') {
+            if (currentEmissionMode === 'TICKET_NO_FISCAL' || esPagoDeuda) {
 
                 tasa = 0;
 
@@ -10717,7 +10781,7 @@ async function processSale() {
 
         let montoIgtf = 0;
 
-        if (currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true && dolaresNetosSale > 0) {
+        if (!esPagoDeuda && currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true && dolaresNetosSale > 0) {
 
             // Calculamos igual que en la interfaz para que la base de datos cuadre al céntimo
 
@@ -10811,7 +10875,7 @@ async function processSale() {
 
             metodo_pago: JSON.stringify(pagosRecopilados), 
 
-            datos_json: JSON.stringify({ productos: cartSnapshot, cliente: clienteActivo, tasa: tasaActual, hka: datosExtraHKA }),
+            datos_json: JSON.stringify({ productos: cartSnapshot, cliente: clienteActivo, tasa: tasaActual, hka: datosExtraHKA, es_abono_deuda: esPagoDeuda }),
 
             datos_hka: datosExtraHKA
 
@@ -11391,70 +11455,81 @@ window.vueltosFijados = [];
 
 window.loadVueltosFijados = async function() {
 
+    const token = (window.__vueltosLoadToken = (window.__vueltosLoadToken || 0) + 1);
+    const container = document.getElementById('vuelto-dinamico-container');
+    const selectorContainer = document.getElementById('vuelto-selector-container');
+    const btnAddHeader = document.getElementById('btn-add-vuelto-header');
+    if (!container) return;
+
+    let metodosGuardados = [];
     try {
-
         const config = await window.nexusAPI.obtenerConfiguracionCajera('cambio_fijado');
-
+        if (token !== window.__vueltosLoadToken) return;
         if (config) {
-
-            const metodosGuardados = JSON.parse(config);
-
-            window.vueltosFijados = metodosGuardados || [];
-
-            if (metodosGuardados && metodosGuardados.length > 0) {
-
-                document.getElementById('vuelto-selector-container').classList.add('hidden');
-
-                document.getElementById('btn-add-vuelto-header').classList.remove('hidden');
-
-                
-
-                const container = document.getElementById('vuelto-dinamico-container');
-
-                container.innerHTML = '';
-
-                
-
-                metodosGuardados.forEach(metodo => {
-
-                    let mMoneda = metodo.moneda;
-
-                    if (mMoneda === 'undefined' || !mMoneda) {
-
-                        const mObj = window.metodosPagoDinámicos ? window.metodosPagoDinámicos.find(m => String(m.id) === String(metodo.id)) : null;
-
-                        mMoneda = mObj ? (mObj.tipo_moneda || mObj.moneda || 'BS') : 'BS';
-
-                    }
-
-                    window.renderVueltoRow(metodo.id, metodo.nombre, mMoneda);
-
-                });
-
-                return;
-
-            }
-
+            const parsed = JSON.parse(config);
+            if (Array.isArray(parsed)) metodosGuardados = parsed;
         }
-
     } catch (e) {
-
         console.error("Error al cargar cambios fijados", e);
-
     }
 
-    
+    if (token !== window.__vueltosLoadToken) return;
+    window.vueltosFijados = metodosGuardados || [];
+
+    const filasExistentes = Array.from(container.querySelectorAll('.vuelto-input'));
+    const idsExistentes = new Set(filasExistentes.map(inp => String(inp.getAttribute('data-id') || '')));
+
+    if (filasExistentes.length > 0) {
+        // Preservar filas y montos ingresados si el modal se cerró/reabrió sin completar la venta
+        metodosGuardados.forEach(metodo => {
+            const mId = String(metodo.id || '');
+            if (!mId || idsExistentes.has(mId)) return;
+            let mMoneda = metodo.moneda;
+            if (mMoneda === 'undefined' || !mMoneda) {
+                const mObj = window.metodosPagoDinámicos ? window.metodosPagoDinámicos.find(m => String(m.id) === mId) : null;
+                mMoneda = mObj ? (mObj.tipo_moneda || mObj.moneda || 'BS') : 'BS';
+            }
+            window.renderVueltoRow(metodo.id, metodo.nombre, mMoneda, '', false);
+            idsExistentes.add(mId);
+        });
+
+        // Sincronizar estado visual de los pines con cambio_fijado
+        container.querySelectorAll('[id^="btn-fijar-"]').forEach(btn => {
+            const inp = btn.closest('.vuelto-item-row')?.querySelector('.vuelto-input');
+            const mId = inp ? String(inp.getAttribute('data-id') || '') : '';
+            const isFijado = window.vueltosFijados.some(m => String(m.id) === mId);
+            btn.classList.toggle('text-blue-500', isFijado);
+            btn.classList.toggle('text-gray-400', !isFijado);
+        });
+
+        if (selectorContainer) selectorContainer.classList.add('hidden');
+        if (btnAddHeader) btnAddHeader.classList.remove('hidden');
+        if (typeof calculatePaymentSummary === 'function') calculatePaymentSummary();
+        return;
+    }
+
+    if (metodosGuardados && metodosGuardados.length > 0) {
+        if (selectorContainer) selectorContainer.classList.add('hidden');
+        if (btnAddHeader) btnAddHeader.classList.remove('hidden');
+        container.innerHTML = '';
+
+        metodosGuardados.forEach(metodo => {
+            let mMoneda = metodo.moneda;
+            if (mMoneda === 'undefined' || !mMoneda) {
+                const mObj = window.metodosPagoDinámicos ? window.metodosPagoDinámicos.find(m => String(m.id) === String(metodo.id)) : null;
+                mMoneda = mObj ? (mObj.tipo_moneda || mObj.moneda || 'BS') : 'BS';
+            }
+            window.renderVueltoRow(metodo.id, metodo.nombre, mMoneda, '', false);
+        });
+        if (typeof calculatePaymentSummary === 'function') calculatePaymentSummary();
+        return;
+    }
 
     // Si no hay nada fijado
-
     window.vueltosFijados = [];
-
-    document.getElementById('vuelto-selector-container').classList.remove('hidden');
-
-    document.getElementById('btn-add-vuelto-header').classList.add('hidden');
-
-    document.getElementById('vuelto-dinamico-container').innerHTML = '';
-
+    if (selectorContainer) selectorContainer.classList.remove('hidden');
+    if (btnAddHeader) btnAddHeader.classList.add('hidden');
+    container.innerHTML = '';
 };
 
 
@@ -11487,7 +11562,7 @@ window.populateVueltoDropdown = function() {
 
 
 
-window.renderVueltoRow = function(idMetodo, nombre, moneda) {
+window.renderVueltoRow = function(idMetodo, nombre, moneda, valorInicial = '', autoFocus = true) {
 
     document.getElementById('vuelto-selector-container').classList.add('hidden');
 
@@ -11496,6 +11571,22 @@ window.renderVueltoRow = function(idMetodo, nombre, moneda) {
     
 
     const container = document.getElementById('vuelto-dinamico-container');
+
+    const existente = Array.from(container.querySelectorAll('.vuelto-input')).find(inp => String(inp.getAttribute('data-id')) === String(idMetodo));
+    if (existente) {
+        if (valorInicial !== '' && valorInicial !== null && valorInicial !== undefined) {
+            existente.value = valorInicial;
+        }
+        if (autoFocus) {
+            setTimeout(() => {
+                if (document.getElementById('payment-modal').style.display !== 'none') {
+                    existente.focus();
+                    if (typeof existente.select === 'function') existente.select();
+                }
+            }, 100);
+        }
+        return;
+    }
 
     const rowId = 'vuelto-row-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
 
@@ -11547,21 +11638,27 @@ window.renderVueltoRow = function(idMetodo, nombre, moneda) {
 
     const inputEl = document.getElementById(`input-${rowId}`);
 
+    if (valorInicial !== '' && valorInicial !== null && valorInicial !== undefined) {
+        inputEl.value = valorInicial;
+    }
+
     inputEl.addEventListener('input', calculatePaymentSummary);
 
     inputEl.addEventListener('change', calculatePaymentSummary);
 
     
 
-    setTimeout(() => {
+    if (autoFocus) {
+        setTimeout(() => {
 
-        if(document.getElementById('payment-modal').style.display !== 'none'){
+            if(document.getElementById('payment-modal').style.display !== 'none'){
 
-            inputEl.focus();
+                inputEl.focus();
 
-        }
+            }
 
-    }, 100);
+        }, 100);
+    }
 
 };
 
@@ -11808,6 +11905,9 @@ function resetPaymentModalState() {
         input.value = '';
 
     });
+
+    const vueltoContainer = document.getElementById('vuelto-dinamico-container');
+    if (vueltoContainer) vueltoContainer.innerHTML = '';
 
     paymentInputIds.forEach(id => {
 
@@ -12059,9 +12159,10 @@ function calculatePaymentSummary() {
 
 
 
-    // 🛡️ ESCUDO: Solo aplica si es Fiscal, es Sujeto Pasivo y hay dólares netos ingresados
+    // 🛡️ ESCUDO: Solo aplica si es Fiscal, es Sujeto Pasivo, hay dólares netos y NO es un recibo de abono de deuda
+    const esSoloAbonoDeudaUI = Array.isArray(cart) && cart.length > 0 && cart.some(item => item && (item.id === 'PAGO-DEUDA' || String(item.codigo || '').toUpperCase() === 'DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA')));
 
-    if (typeof currentEmissionMode !== 'undefined' && currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true && dolaresNetos > 0) {
+    if (!esSoloAbonoDeudaUI && typeof currentEmissionMode !== 'undefined' && currentEmissionMode !== 'TICKET_NO_FISCAL' && typeof isSujetoPasivoEspecial !== 'undefined' && isSujetoPasivoEspecial === true && dolaresNetos > 0) {
 
         
 
@@ -12472,6 +12573,21 @@ function calculatePaymentSummary() {
                 if (monto > 0) {
 
                     pagosAvanzados[idMetodo] = monto;
+
+                }
+
+            });
+
+            document.querySelectorAll('.vuelto-input').forEach(input => {
+
+                const idMetodo = input.getAttribute('data-id');
+
+                const monto = parseFloat(input.value) || 0;
+
+                if (idMetodo && monto > 0) {
+
+                    const keyVuelto = 'vuelto_' + idMetodo;
+                    pagosAvanzados[keyVuelto] = (parseFloat(pagosAvanzados[keyVuelto]) || 0) + monto;
 
                 }
 
@@ -13080,7 +13196,22 @@ function newInvoice() {
 
             // Cargar los valores guardados dinámicamente
 
+            const vueltoContainerLoad = document.getElementById('vuelto-dinamico-container');
+            if (vueltoContainerLoad) vueltoContainerLoad.innerHTML = '';
+
             Object.keys(payments).forEach(idMetodo => {
+
+                if (String(idMetodo).startsWith('vuelto_')) {
+                    const baseId = String(idMetodo).replace('vuelto_', '');
+                    const montoV = parseFloat(payments[idMetodo]) || 0;
+                    if (montoV > 0 && typeof window.renderVueltoRow === 'function') {
+                        const mObj = window.metodosPagoDinámicos ? window.metodosPagoDinámicos.find(m => String(m.id) === String(baseId)) : null;
+                        const nombreV = mObj ? mObj.nombre : baseId;
+                        const monedaV = mObj ? (mObj.tipo_moneda || mObj.moneda || 'BS') : 'BS';
+                        window.renderVueltoRow(baseId, nombreV, monedaV, montoV.toFixed(2), false);
+                    }
+                    return;
+                }
 
                 const el = document.getElementById('pago-' + idMetodo + '-amount');
 
@@ -14406,6 +14537,56 @@ function setupBarcodeSearchListener() {
 
     // Custom message box function instead of alert()
 
+    // Custom message box function instead of alert()
+
+    window.reposicionarRecordatorioCliente = function() {
+        const rem = document.getElementById('reminder-cliente-box');
+        if (!rem || rem.classList.contains('hidden')) return;
+        const box = document.getElementById('message-box');
+        const boxVisible = box && box.classList.contains('opacity-100') && !box.classList.contains('hidden') && String(box.textContent || '').trim() !== '';
+        if (boxVisible) {
+            const topPx = (box.offsetTop || 16) + (box.offsetHeight || 56) + 8;
+            rem.style.top = `${topPx}px`;
+        } else {
+            rem.style.top = '16px';
+        }
+    };
+
+    window.actualizarRecordatorioClienteFijo = function() {
+        if (typeof isVistaActiva === 'function' && !isVistaActiva()) {
+            const old = document.getElementById('reminder-cliente-box');
+            if (old) old.remove();
+            return;
+        }
+        const hayProductos = Array.isArray(cart) && cart.length > 0;
+        const clienteActivo = (window.GestorClientes && window.GestorClientes.selectedCustomer)
+            ? window.GestorClientes.selectedCustomer
+            : (typeof selectedCustomer !== 'undefined' && selectedCustomer ? selectedCustomer : (window.selectedCustomer || null));
+        const tieneCliente = Boolean(
+            clienteActivo && (
+                String(clienteActivo.rif || '').trim() ||
+                String(clienteActivo.ci || '').trim() ||
+                String(clienteActivo.nombre || '').trim() ||
+                String(clienteActivo.name || '').trim()
+            )
+        );
+
+        let rem = document.getElementById('reminder-cliente-box');
+        if (hayProductos && !tieneCliente) {
+            if (!rem) {
+                rem = document.createElement('div');
+                rem.id = 'reminder-cliente-box';
+                document.body.appendChild(rem);
+            }
+            rem.textContent = 'Recuerda que no has seleccionado un cliente';
+            rem.className = 'fixed right-4 p-4 rounded-none shadow-lg text-white bg-sky-500 transition-all duration-200 pointer-events-none';
+            rem.style.zIndex = '10000005';
+            window.reposicionarRecordatorioCliente();
+        } else if (rem) {
+            rem.remove();
+        }
+    };
+
     function messageBox(message, bgColor) {
         let box = document.getElementById('message-box');
         if (!box) {
@@ -14415,7 +14596,9 @@ function setupBarcodeSearchListener() {
         }
 
         box.textContent = message;
-        box.className = `fixed top-4 right-4 p-4 rounded-none shadow-lg text-white transition-opacity duration-300 z-50 ${bgColor} opacity-100`;
+        box.className = `fixed top-4 right-4 p-4 rounded-none shadow-lg text-white transition-opacity duration-300 ${bgColor} opacity-100`;
+        box.style.zIndex = '10000010';
+        window.reposicionarRecordatorioCliente();
 
         if (window.__messageBoxTimer) {
             clearTimeout(window.__messageBoxTimer);
@@ -14424,6 +14607,7 @@ function setupBarcodeSearchListener() {
             window.__messageBoxTimer = null;
             box.classList.remove('opacity-100');
             box.classList.add('opacity-0');
+            window.reposicionarRecordatorioCliente();
         }, 3000);
     }
 
@@ -14435,7 +14619,39 @@ function setupBarcodeSearchListener() {
 
 const GestorClientes = {
 
-    selectedCustomer: null,
+    _selectedCustomer: null,
+
+    get selectedCustomer() {
+        return this._selectedCustomer;
+    },
+
+    set selectedCustomer(val) {
+        this._selectedCustomer = val;
+        if (typeof window.actualizarRecordatorioClienteFijo === 'function') {
+            window.actualizarRecordatorioClienteFijo();
+        }
+    },
+
+    seleccionarCliente(cliente) {
+        if (!cliente) {
+            this.limpiarSeleccion();
+            return;
+        }
+        selectedCustomer = {
+            ...cliente,
+            name: cliente.nombre || cliente.name || '',
+            nombre: cliente.nombre || cliente.name || '',
+            ci: cliente.rif || cliente.ci || '',
+            rif: cliente.rif || cliente.ci || ''
+        };
+        this.selectedCustomer = selectedCustomer;
+        const foundName = document.getElementById('client-found-name') || this.ui.foundName;
+        const foundId = document.getElementById('client-found-id') || this.ui.foundId;
+        const foundMessage = document.getElementById('client-found-message') || this.ui.foundMessage;
+        if (foundName) foundName.textContent = selectedCustomer.nombre;
+        if (foundId) foundId.textContent = selectedCustomer.rif;
+        if (foundMessage) foundMessage.classList.remove('hidden');
+    },
 
     isAddingClient: false,
 
@@ -14525,9 +14741,9 @@ const GestorClientes = {
 
         if (addForm) addForm.classList.add('hidden');
 
-        this.selectedCustomer = null;
-
         selectedCustomer = null;
+
+        this.selectedCustomer = null;
 
 
 
@@ -14721,11 +14937,11 @@ const GestorClientes = {
 
     limpiarSeleccion() {
 
-        this.selectedCustomer = null;
-
         this.ultimoIdBuscado = null;
 
         selectedCustomer = null;
+
+        this.selectedCustomer = null;
 
         const searchInput = document.getElementById('client-search') || this.ui.searchInput;
 
@@ -15384,6 +15600,9 @@ window.openPaymentModal = function() {
         const modal = document.getElementById('payment-modal');
 
         if (modal) {
+
+            const yaVisible = (modal.style.display === 'flex' && !modal.classList.contains('hidden'));
+            if (yaVisible) return;
 
             modal.style.display = 'flex';
 
@@ -17918,6 +18137,8 @@ function prepararComandosFacturaFiscal(cliente, cart, pagos, nroControlInterno =
 
     Object.keys(pagos).forEach(idMetodo => {
 
+        if (String(idMetodo).startsWith('vuelto_')) return;
+
         const monto = parseFloat(pagos[idMetodo]);
 
         if (monto > 0) {
@@ -18207,6 +18428,8 @@ function prepararComandosNotaCreditoFiscal(cliente, cart, pagos, facturaOriginal
     
 
     Object.keys(pagos).forEach(idMetodo => {
+
+        if (String(idMetodo).startsWith('vuelto_')) return;
 
         const monto = parseFloat(pagos[idMetodo]);
 
@@ -18521,6 +18744,8 @@ function prepararComandosNotaDebitoFiscal(cliente, cart, pagos, facturaOriginal,
     
 
     Object.keys(pagos).forEach(idMetodo => {
+
+        if (String(idMetodo).startsWith('vuelto_')) return;
 
         const monto = parseFloat(pagos[idMetodo]);
 
@@ -22891,9 +23116,10 @@ async function arrancarSistema() {
 
     
 
-    // 1. CARGAMOS LA CONFIGURACIÓN DEL MAESTRO (Única fuente de la verdad para el IGTF)
+    // 1. CARGAMOS LA CONFIGURACIÓN DEL MAESTRO (Única fuente de la verdad para el IGTF y reglas operativas)
 
     await cargarConfiguracionFiscalMaestra();
+    await cargarConfiguracionOperativaMaestra();
 
     
 
@@ -24552,6 +24778,7 @@ window.iniciarModoNotaCredito = function() {
         // Asignamos el cliente a la variable global del sistema
 
         selectedCustomer = clienteData;
+        if (window.GestorClientes) window.GestorClientes.selectedCustomer = clienteData;
 
         
 
@@ -24704,6 +24931,7 @@ window.iniciarModoNotaDebito = function() {
     if (clienteData) {
 
         selectedCustomer = clienteData;
+        if (window.GestorClientes) window.GestorClientes.selectedCustomer = clienteData;
 
         const clientInput = document.getElementById('client-search');
 
@@ -25310,6 +25538,7 @@ window.iniciarModoAnulacionNoFiscal = function() {
     if (clienteData) {
 
         selectedCustomer = clienteData;
+        if (window.GestorClientes) window.GestorClientes.selectedCustomer = clienteData;
 
         const clientInput = document.getElementById('client-search');
 

@@ -968,6 +968,39 @@ server.get('/api/maestro/configuracion/:clave', (req, res) => {
     }
 });
 
+// 3b. Ruta para LEER una configuración directamente de la tabla 'configuracion' de nexus_pos.db (Usada por las cajeras)
+server.get('/api/maestro/configuracion-pos/:clave', (req, res) => {
+    try {
+        const { clave } = req.params;
+        let valor = null;
+        const activeDb = getPosDb();
+        if (activeDb) {
+            try {
+                const row = activeDb.prepare(`SELECT valor FROM configuracion WHERE clave = ?`).get(clave);
+                if (row && row.valor !== undefined && row.valor !== null) {
+                    valor = row.valor;
+                }
+            } catch (eCfg) {
+                console.warn("⚠️ [CONFIG-POS] Error leyendo configuracion en posDb:", eCfg.message);
+            }
+        }
+        if ((valor === null || valor === undefined) && fs.existsSync(configPath)) {
+            try {
+                const cfgJson = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+                if (cfgJson && cfgJson[clave] !== undefined && cfgJson[clave] !== null) {
+                    valor = cfgJson[clave];
+                }
+            } catch (eJson) {
+                console.warn("⚠️ [CONFIG-POS] Error leyendo config.json:", eJson.message);
+            }
+        }
+        res.json({ exito: true, valor: valor });
+    } catch (error) {
+        console.error("❌ Error al leer configuración POS maestra:", error.message);
+        res.status(500).json({ exito: false, error: error.message });
+    }
+});
+
 // --- AUDITORIA FISCAL ---
 server.post('/api/maestro/auditoria-fiscal', (req, res) => {
     try {
@@ -1426,6 +1459,20 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 return res.json({ exito: true });
             }
 
+            let permitirSinStock = false;
+            try {
+                const posConn = getPosDb();
+                if (posConn) {
+                    const rowAllow = posConn.prepare("SELECT valor FROM configuracion WHERE clave = 'allowNoStock'").get();
+                    if (rowAllow && rowAllow.valor !== undefined && rowAllow.valor !== null) {
+                        permitirSinStock = (rowAllow.valor === true || rowAllow.valor === 'true' || rowAllow.valor === 1 || rowAllow.valor === '1');
+                    }
+                } else if (fs.existsSync(configPath)) {
+                    const cfgJson = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+                    permitirSinStock = (cfgJson.allowNoStock === true || cfgJson.allowNoStock === 'true' || cfgJson.allowNoStock === 1 || cfgJson.allowNoStock === '1');
+                }
+            } catch (_) {}
+
             ejecutarTransaccionInmediata(serverDb, () => {
                 // Validación de existencias
                 for (const item of itemsExpandidos) {
@@ -1439,7 +1486,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                         row = serverDb.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ?').get(itemId);
                     }
 
-                    if (!row || row.cantidad_real < item.cantidad) {
+                    if (!permitirSinStock && (!row || row.cantidad_real < item.cantidad)) {
                         throw new Error(`Stock insuficiente para: ${item.nombreDisplay || item.nombre || itemId}. Actual: ${row ? row.cantidad_real : 0}, Solicitado: ${item.cantidad}`);
                     }
                 }
@@ -2866,16 +2913,24 @@ function sanitizarDatosJsonVenta(datosJsonRaw) {
 // Se normaliza SIEMPRE a hora local 'YYYY-MM-DD HH:MM:SS'.
 function normalizarFechaLocalVenta(fecha) {
     const pad = (n) => String(n).padStart(2, '0');
-    let d = null;
+    const CARACAS_OFFSET_MS = 4 * 3600000;
     if (fecha && typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(fecha.trim())) {
-        return fecha.trim(); // Ya está en formato local correcto
+        return fecha.trim(); // Ya está en formato local Caracas (UTC-4)
     }
-    if (fecha) {
-        const parsed = new Date(fecha);
-        if (!isNaN(parsed.getTime())) d = parsed;
+    let epochMs = NaN;
+    if (fecha && typeof fecha === 'string') {
+        const txt = fecha.trim();
+        const mSinTz = txt.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+        if (mSinTz) {
+            return `${mSinTz[1]}-${mSinTz[2]}-${mSinTz[3]} ${mSinTz[4]}:${mSinTz[5]}:${mSinTz[6] || '00'}`;
+        }
+        epochMs = Date.parse(txt);
+    } else if (typeof fecha === 'number') {
+        epochMs = fecha;
     }
-    if (!d) d = new Date();
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    if (isNaN(epochMs)) epochMs = Date.now();
+    const cDate = new Date(epochMs - CARACAS_OFFSET_MS);
+    return `${cDate.getUTCFullYear()}-${pad(cDate.getUTCMonth() + 1)}-${pad(cDate.getUTCDate())} ${pad(cDate.getUTCHours())}:${pad(cDate.getUTCMinutes())}:${pad(cDate.getUTCSeconds())}`;
 }
 
 server.post('/api/maestro/registrar-venta', (req, res) => {
@@ -3374,17 +3429,39 @@ server.post('/api/maestro/registrar-reporte-fiscal', (req, res) => {
 server.get('/api/maestro/ventas/:branchId/:companyId', (req, res) => {
     try {
         const { branchId, companyId } = req.params;
-        console.log(`📡 Consultando historial de ventas para la sucursal: ${branchId}`);
+        const { desde, hasta, limit, offset } = req.query || {};
+        const desdeClean = (typeof desde === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(desde.trim())) ? desde.trim() : null;
+        const hastaClean = (typeof hasta === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hasta.trim())) ? hasta.trim() : null;
+        console.log(`📡 Consultando historial de ventas para la sucursal: ${branchId} (desde=${desdeClean || '-'}, hasta=${hastaClean || '-'})`);
 
-        // Buscamos todas las ventas de esta sucursal en la tabla central 'ventas_locales'
-        // (Ordenadas de la más nueva a la más vieja)
-        const stmt = serverDb.prepare(`
+        const exprFechaLocal = `CASE WHEN fecha_emision LIKE '____-__-__T%' THEN datetime(fecha_emision, '-4 hours') ELSE fecha_emision END`;
+        let sql = `
             SELECT * FROM ventas_locales 
             WHERE branch_id = ? AND company_id = ?
-            ORDER BY id DESC
-        `);
-        
-        const ventas = stmt.all(branchId, companyId);
+        `;
+        const params = [branchId, companyId];
+
+        if (desdeClean) {
+            sql += ` AND date(${exprFechaLocal}) >= date(?)`;
+            params.push(desdeClean);
+        }
+        if (hastaClean) {
+            sql += ` AND date(${exprFechaLocal}) <= date(?)`;
+            params.push(hastaClean);
+        }
+
+        sql += ` ORDER BY ${exprFechaLocal} DESC, rowid DESC`;
+
+        // Si hay filtro de fechas devolvemos todo el rango sin recortar por paginación; si no, respetamos limit/offset si se envían
+        const limitNum = parseInt(limit, 10);
+        const offsetNum = parseInt(offset, 10);
+        if (!desdeClean && !hastaClean && Number.isFinite(limitNum) && limitNum > 0) {
+            sql += ` LIMIT ? OFFSET ?`;
+            params.push(limitNum, Number.isFinite(offsetNum) && offsetNum >= 0 ? offsetNum : 0);
+        }
+
+        const stmt = serverDb.prepare(sql);
+        const ventas = stmt.all(...params);
         
         // Entregamos las ventas al frontend
         res.json(ventas);
@@ -3887,6 +3964,19 @@ function construirLibroVentasData({ companyId, branchId = null, desde = null, ha
         } catch (e) {
             console.warn('⚠️ [LIBRO VENTAS] JSON inválido en venta:', v.id || v.numero_factura || '', e.message);
         }
+
+        const prodsVenta = Array.isArray(dj.productos) ? dj.productos : (Array.isArray(dj.items) ? dj.items : []);
+        const esSoloAbonoDeuda = Boolean(dj.es_abono_deuda) || (
+            prodsVenta.length > 0 && prodsVenta.every(it =>
+                it && (
+                    it.id === 'PAGO-DEUDA' ||
+                    String(it.codigo || '').toUpperCase() === 'DEUDA' ||
+                    String(it.nombre || '').toUpperCase().includes('ABONO:') ||
+                    String(it.nombre || '').toUpperCase().includes('PAGO DE DEUDA')
+                )
+            )
+        );
+        if (esSoloAbonoDeuda) continue;
 
         const esAnulada = String(v.estado || '').toUpperCase() === 'ANULADA' || Number(v.es_anulada || 0) === 1;
         const esNC = Number(v.es_nota_credito || 0) === 1;
