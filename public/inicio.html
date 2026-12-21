@@ -563,16 +563,28 @@
             if (sesion && String(sesion.role || '').toLowerCase() === 'admin') {
                 window.currentCompanyId = sesion.companyId;
                 const planLocal = await window.nexusAPI.obtenerPlanLocal(sesion.companyId);
+                const companyDataRaw = sesion.company_data || sesion.companyData || null;
+                let planDesdeCompanyData = null;
+                if (!planLocal && companyDataRaw) {
+                    try {
+                        const parsed = typeof companyDataRaw === 'string' ? JSON.parse(companyDataRaw) : companyDataRaw;
+                        planDesdeCompanyData = parsed && parsed.plan ? parsed.plan : parsed;
+                        if (planDesdeCompanyData && sesion.companyId && window.nexusAPI.guardarPlanLocal) {
+                            await window.nexusAPI.guardarPlanLocal({ ...planDesdeCompanyData, companyId: sesion.companyId }).catch(() => {});
+                        }
+                    } catch (_) {}
+                }
+                const planEfectivo = planLocal || planDesdeCompanyData;
                 
-                // === VERIFICACIÓN DE VENCIMIENTO DEL PLAN EN ARRANQUE ===
-                if (esPlanVencido(planLocal) || (sesion.companyData && esPlanVencido(sesion.companyData))) {
+                // === VERIFICACIÓN DE ESTADO Y VENCIMIENTO DEL PLAN EN ARRANQUE ===
+                if (esPlanVencido(planEfectivo)) {
                     hideLoadingSpinner();
                     mostrarAlertaSuspensionSesionActiva();
                     return;
                 }
 
                 if (typeof aplicarRestriccionesSaaS === "function") {
-                    aplicarRestriccionesSaaS(planLocal || { nombre_plan: 'SIN PLAN', permisos: [] });
+                    aplicarRestriccionesSaaS(planEfectivo || { nombre_plan: 'SIN PLAN', permisos: [] });
                 }
 
                 await cargarPanelOffline(sesion);
@@ -636,25 +648,45 @@
         }
     }
 
-    // --- LÓGICA Y VIGILANTE DE VENCIMIENTO DEL PLAN DE EMPRESA ---
+    // --- LÓGICA Y VIGILANTE DE ESTADO Y VENCIMIENTO DEL PLAN DE EMPRESA ---
     function esPlanVencido(planObjeto) {
-        if (!planObjeto) return false;
+        if (!planObjeto) return true;
         try {
-            let plan = planObjeto;
+            let obj = planObjeto;
             if (typeof planObjeto === 'string') {
-                plan = JSON.parse(planObjeto);
+                obj = JSON.parse(planObjeto);
             }
-            const fechaStr = plan.fecha_vencimiento || (plan.plan && plan.plan.fecha_vencimiento);
-            if (!fechaStr) return false;
+            if (!obj || typeof obj !== 'object') return true;
 
-            const fVenc = new Date(fechaStr + "T00:00:00");
+            if (obj.activo === false) return true;
+            if (obj.estado !== undefined && obj.estado !== null && String(obj.estado).trim() !== '') {
+                if (String(obj.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+            }
+
+            const plan = (obj.plan && typeof obj.plan === 'object') ? obj.plan : obj;
+            if (!plan || typeof plan !== 'object') return true;
+
+            if (plan.activo === false) return true;
+            if (plan.estado !== undefined && plan.estado !== null && String(plan.estado).trim() !== '') {
+                if (String(plan.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+            }
+
+            const fechaStr = plan.fecha_vencimiento;
+            if (!fechaStr) return true;
+
+            const soloFecha = String(fechaStr).trim().slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(soloFecha)) return true;
+
+            const fVenc = new Date(soloFecha + "T00:00:00");
+            if (isNaN(fVenc.getTime())) return true;
+
             const hoy = new Date();
             hoy.setHours(0, 0, 0, 0);
 
-            return hoy > fVenc;
+            return hoy >= fVenc;
         } catch (e) {
-            console.error("Error al verificar vencimiento del plan:", e);
-            return false;
+            console.error("Error al verificar vencimiento/estado del plan:", e);
+            return true;
         }
     }
 
@@ -777,16 +809,20 @@
                         }
                     }
                 }
-                if (docSnap.exists() && docSnap.data().plan) {
-                    const planNube = docSnap.data().plan;
+                if (docSnap.exists()) {
+                    const snapData = docSnap.data() || {};
+                    const planNube = snapData.plan;
 
-                    // VERIFICACIÓN DE VENCIMIENTO EN TIEMPO REAL DESDE NUBE
-                    if (esPlanVencido(planNube)) {
+                    if (!planNube || esPlanVencido(snapData)) {
+                        if (planNube) {
+                            await window.nexusAPI.guardarPlanLocal({ ...planNube, companyId: companyId }).catch(() => {});
+                        }
                         mostrarAlertaSuspensionSesionActiva();
                         return;
                     }
 
                     const planLocalFresco = await window.nexusAPI.obtenerPlanLocal(companyId);
+                    const datosParaGuardar = { ...planNube, companyId: companyId };
 
                     const esPlanDistinto = !planLocalFresco ||
                         planLocalFresco.clave_producto !== planNube.clave_producto ||
@@ -794,12 +830,21 @@
                         planLocalFresco.max_cashiers !== planNube.max_cashiers ||
                         JSON.stringify(planLocalFresco.permisos) !== JSON.stringify(planNube.permisos);
 
+                    const cambioVigenciaOEstado = !planLocalFresco ||
+                        planLocalFresco.fecha_vencimiento !== planNube.fecha_vencimiento ||
+                        planLocalFresco.estado !== planNube.estado ||
+                        planLocalFresco.periodo_inicio !== planNube.periodo_inicio ||
+                        planLocalFresco.periodo_fin !== planNube.periodo_fin ||
+                        planLocalFresco.fecha_corte_fija !== planNube.fecha_corte_fija;
+
                     if (esPlanDistinto) {
                         console.log("♻️ [NEXUS UPDATE] El plan cambió en la nube. Actualizando...");
-                        const datosParaGuardar = { ...planNube, companyId: companyId };
                         await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                         aplicarRestriccionesSaaS(planNube);
                         mostrarModalReinicioPlan(planNube.nombre_plan);
+                    } else if (cambioVigenciaOEstado) {
+                        console.log("🗓️ [NEXUS UPDATE] Vigencia o estado del plan actualizado localmente.");
+                        await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                     }
                 }
             });
@@ -841,14 +886,52 @@
         // EVALUACIÓN DE PERMISOS: Recorremos todo el menú
         // ===============================================================
         const enlacesMenu = document.querySelectorAll('.sidebar-nav a');
+        const clavePlan = String(plan.clave_producto || '').trim().toUpperCase();
+        const tieneEstadisticasAvanzadas = permisos.includes("Estadísticas basicas/Avanzadas") ||
+            permisos.includes("Estadísticas Avanzadas") ||
+            permisos.includes("STATS_ADV");
+        // Compatibilidad temporal para empresas con planes antiguos aún no migrados
+        const esPlanLegacyCompleto = (clavePlan === "PLAN-PRUEBALO-1MES" || clavePlan === "PLAN-NEXUS-DEMO" || clavePlan === "PLAN-TOTI") &&
+            tieneEstadisticasAvanzadas;
+        const tieneEstadisticasBI = permisos.includes("Estadísticas BI") ||
+            permisos.includes("STATS_BI") ||
+            esPlanLegacyCompleto;
+        const tieneCambiosMasivosPrecios = permisos.includes("Cambios masivos de precios") ||
+            permisos.includes("BULK_PRICE_UPDATE") ||
+            esPlanLegacyCompleto;
         
         enlacesMenu.forEach(enlace => {
             const textoEnlace = enlace.textContent.trim();
 
-            // 1. Estadísticas (Bloquear solo Específicas)
-            if (textoEnlace.includes("Específicas")) {
-                if (!permisos.includes("Estadísticas basicas/Avanzadas") && !permisos.includes("Estadísticas Avanzadas") && !permisos.includes("STATS_ADV")) {
-                    bloquearEnlace(enlace, "Específicas");
+            // 1. Estadísticas (Resumen y Flujo de Caja queda siempre libre)
+            if (textoEnlace.includes("Tesorería, Liquidez y Cartera")) {
+                if (!tieneEstadisticasAvanzadas) {
+                    bloquearEnlace(enlace, "Tesorería, Liquidez y Cartera");
+                }
+            }
+            else if (textoEnlace.includes("Tendencias y Sucursales") || textoEnlace.includes("Específicas")) {
+                if (!tieneEstadisticasAvanzadas) {
+                    bloquearEnlace(enlace, textoEnlace.includes("Específicas") ? "Específicas" : "Tendencias y Sucursales");
+                }
+            }
+            else if (textoEnlace.includes("Protección Cambiaria y Canales")) {
+                if (!tieneEstadisticasAvanzadas) {
+                    bloquearEnlace(enlace, "Protección Cambiaria y Canales");
+                }
+            }
+            else if (textoEnlace.includes("Rentabilidad y Costos")) {
+                if (!tieneEstadisticasBI) {
+                    bloquearEnlace(enlace, "Rentabilidad y Costos");
+                }
+            }
+            else if (textoEnlace.includes("Inteligencia de Inventario")) {
+                if (!tieneEstadisticasBI) {
+                    bloquearEnlace(enlace, "Inteligencia de Inventario");
+                }
+            }
+            else if (textoEnlace.includes("Inteligencia Comercial")) {
+                if (!tieneEstadisticasBI) {
+                    bloquearEnlace(enlace, "Inteligencia Comercial");
                 }
             }
             // 2. Movimientos de Caja
@@ -930,10 +1013,10 @@
                     bloquearEnlace(enlace, "Gestión de Empleados");
                 }
             }
-            // 12. Gestión de Proveedores
-            else if (textoEnlace.includes("Gestión de Proveedores")) {
-                if (!permisos.includes("Cuentas por pagar") && !permisos.includes("ACCOUNTS_PAYABLE")) {
-                    bloquearEnlace(enlace, "Gestión de Proveedores");
+            // 12. Cambios masivos de precios
+            else if (textoEnlace.includes("Cambios masivos de precios")) {
+                if (!tieneCambiosMasivosPrecios) {
+                    bloquearEnlace(enlace, "Cambios masivos de precios");
                 }
             }
             // 13. Integración De Inventario Por Excel

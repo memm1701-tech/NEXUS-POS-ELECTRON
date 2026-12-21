@@ -109,7 +109,7 @@ function crearMockElectronVentanas({ fallarSetDevTools = false } = {}) {
 }
 
 // ============================================================================
-// PARTE 1: CONSOLAS PERSISTENTES (CMD + CHROME DEVTOOLS)
+// PARTE 1: CONSOLA PERSISTENTE (ÚNICAMENTE CMD, SIN CHROME DEVTOOLS AUTOMÁTICO)
 // ============================================================================
 
 test('consola-nexus: en modo desarrollo (isTTY=true) NO abre segunda ventana CMD', (t) => {
@@ -182,17 +182,30 @@ test('consola-nexus: abre CMD UTF-8 en modo compilado, rota archivo vivo y mata 
     assert.ok(kills.some((k) => k.file === 'taskkill.exe' && k.args.includes('43210')));
 });
 
-test('consola-nexus: ventana anfitriona DevTools persiste entre index -> inicio -> index -> inicio_cajera e historial se conserva', (t) => {
-    const dir = crearTempDir('nexus-cons-dt-');
+test('consola-nexus: solo abre CMD persistente entre index -> inicio -> index -> inicio_cajera y nunca abre Chrome DevTools', (t) => {
+    const dir = crearTempDir('nexus-cons-cmd-only-');
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+    const spawns = [];
+    const kills = [];
     const mockElectron = crearMockElectronVentanas();
     const gestor = crearGestorConsolas({
         baseDataDir: dir,
         platform: 'win32',
-        isTTY: true,
+        isTTY: false,
         BrowserWindow: mockElectron.BrowserWindow,
         WebContentsView: mockElectron.WebContentsView,
+        spawn: (file, args, opts) => {
+            const child = new EventEmitter();
+            child.pid = 54320 + spawns.length;
+            child.killed = false;
+            spawns.push({ file, args, opts });
+            return child;
+        },
+        execFileSync: (file, args) => {
+            kills.push({ file, args });
+            return '';
+        },
     });
 
     gestor.escribirLog({ origen: 'MAIN', nivel: 'LOG', texto: 'Arranque maestro completado' });
@@ -200,23 +213,17 @@ test('consola-nexus: ventana anfitriona DevTools persiste entre index -> inicio 
     const winIndex1 = new mockElectron.BrowserWindow({ title: 'Login' });
     const res1 = gestor.aplicarPreferencia(true, winIndex1);
     assert.equal(res1.acoplada, true);
-    assert.equal(res1.modo, 'persistente');
-    assert.equal(mockElectron.instanciasHost.length, 1, 'Solo debe crearse UNA ventana anfitriona DevTools');
-
-    const hostWin = mockElectron.instanciasHost[0];
-    assert.equal(hostWin.childViews.length, 1);
-    const vista1 = mockElectron.vistasCreadas[0];
+    assert.equal(res1.modo, 'cmd-unico');
+    assert.equal(spawns.length, 1, 'Debe abrir la consola CMD una sola vez');
+    assert.equal(mockElectron.instanciasHost.length, 0, 'NO debe crearse ventana anfitriona de Chrome DevTools');
+    assert.equal(winIndex1.webContents.openDevToolsCalls.length, 0, 'NO debe abrir DevTools en modo detach');
 
     // Transición a inicio.html (ventana nueva; la vieja se cierra)
     const winInicio = new mockElectron.BrowserWindow({ title: 'Admin' });
     const res2 = gestor.acoplarVentana(winInicio);
     assert.equal(res2.acoplada, true);
+    assert.equal(res2.modo, 'cmd-unico');
     winIndex1.close();
-
-    assert.equal(mockElectron.instanciasHost.length, 1, 'La anfitriona NO se destruye ni recrea al entrar a inicio.html');
-    assert.equal(hostWin.destroyed, false);
-    assert.equal(vista1.webContents.closed, true, 'La vista anterior se cierra al acoplar la nueva');
-    assert.equal(hostWin.childViews.length, 1);
 
     // Transición de vuelta a index.html y luego a inicio_cajera.html
     const winIndex2 = new mockElectron.BrowserWindow({ title: 'Login 2' });
@@ -227,43 +234,27 @@ test('consola-nexus: ventana anfitriona DevTools persiste entre index -> inicio 
     gestor.acoplarVentana(winCajera);
     winIndex2.close();
 
-    assert.equal(mockElectron.instanciasHost.length, 1);
-    assert.equal(hostWin.destroyed, false);
-    assert.ok(
-        winCajera.webContents.scriptsEjecutados.some((s) => s.includes('Historial previo') && s.includes('Arranque maestro completado')),
-        'Debe reinyectar el historial previo en la nueva ventana'
-    );
+    assert.equal(spawns.length, 1, 'La consola CMD debe persistir sin duplicarse entre ventanas');
+    assert.equal(mockElectron.instanciasHost.length, 0);
+    assert.equal(winCajera.webContents.openDevToolsCalls.length, 0);
+    assert.equal(gestor.obtenerEstado().devToolsAbierto, false);
+    assert.equal(gestor.obtenerEstado().cmdAbierta, true);
 
     // Desactivar en caliente sin reiniciar
     gestor.aplicarPreferencia(false, winCajera);
-    assert.equal(hostWin.destroyed, true);
     assert.equal(gestor.obtenerEstado().habilitada, false);
+    assert.equal(gestor.obtenerEstado().cmdAbierta, false);
+    assert.ok(kills.some((k) => k.file === 'taskkill.exe' && k.args.includes('54320')));
 
-    // Reactivar en caliente
-    gestor.aplicarPreferencia(true, winCajera);
-    assert.equal(mockElectron.instanciasHost.length, 2);
+    // Reactivar en caliente y reabrirConsolas: únicamente CMD, sin DevTools
+    const resReabrir = gestor.reabrirConsolas(winCajera);
+    assert.equal(resReabrir.exito, true);
+    assert.equal(resReabrir.devTools.acoplada, false);
+    assert.equal(spawns.length, 2);
+    assert.equal(mockElectron.instanciasHost.length, 0);
+    assert.equal(winCajera.webContents.openDevToolsCalls.length, 0);
     assert.equal(gestor.obtenerEstado().habilitada, true);
-    gestor.cerrarTodo();
-});
-
-test('consola-nexus: hace fallback a openDevTools(detach) si setDevToolsWebContents falla', (t) => {
-    const dir = crearTempDir('nexus-cons-fb-');
-    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-    const mockElectron = crearMockElectronVentanas({ fallarSetDevTools: true });
-    const gestor = crearGestorConsolas({
-        baseDataDir: dir,
-        platform: 'win32',
-        isTTY: true,
-        BrowserWindow: mockElectron.BrowserWindow,
-        WebContentsView: mockElectron.WebContentsView,
-    });
-
-    const winPos = new mockElectron.BrowserWindow({ title: 'POS' });
-    const res = gestor.aplicarPreferencia(true, winPos);
-    assert.equal(res.acoplada, true);
-    assert.equal(res.modo, 'fallback-detach');
-    assert.deepEqual(winPos.webContents.openDevToolsCalls[0], { mode: 'detach' });
+    assert.equal(gestor.obtenerEstado().cmdAbierta, true);
     gestor.cerrarTodo();
 });
 

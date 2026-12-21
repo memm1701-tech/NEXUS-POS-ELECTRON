@@ -405,3 +405,119 @@ test('Backend (main.js y server.js): filtrar es_anulada y evitar doble descuento
 
     db.close();
 });
+
+test('Reportes fiscales y Cierre Z solo se muestran y ejecutan cuando tipo_emision es Máquina Fiscal; del resto solo Control Interno', async () => {
+    const fiscalIds = [
+        'btn-reporte-x',
+        'btn-cierre-z',
+        'btn-memoria-fiscal',
+        'btn-reimpresion-auditoria',
+        'fiscal-comando-libre-box',
+    ];
+
+    // 1. Modos NO fiscales (TICKET_NO_FISCAL, ELECTRONICA, FORMA_LIBRE) -> solo Control Interno
+    for (const modo of ['TICKET_NO_FISCAL', 'ELECTRONICA', 'FORMA_LIBRE']) {
+        let fiscalCalls = 0;
+        const env = await mountCierreView({
+            metodos: STANDARD_METHODS,
+            configOverrides: { tipo_emision: modo, puerto_com_fiscal: 'COM3' },
+        });
+        env.window.nexusAPI.emitirReporteFiscal = async () => {
+            fiscalCalls++;
+            return { success: true };
+        };
+
+        for (const id of fiscalIds) {
+            const el = env.document.getElementById(id);
+            assert.ok(el, `Debe existir #${id}`);
+            assert.equal(el.style.display, 'none', `#${id} debe estar oculto en modo ${modo}`);
+        }
+
+        // Intentar invocar funciones fiscales manualmente no debe emitir comandos fiscales
+        await env.window.ejecutarReporteX();
+        await env.window.ejecutarCierreZ();
+        await env.window.enviarComandoLibre();
+        assert.equal(fiscalCalls, 0, `No debe emitir comandos fiscales en modo ${modo}`);
+
+        // El botón principal realiza Cierre Control Interno
+        env.document.getElementById('close-cash-button').click();
+        await flushMicrotasks(80);
+        assert.equal(env.savedClosures.length, 1);
+        assert.equal(env.savedClosures[0].tipoCierre, 'CONTROL_INTERNO');
+        assert.ok(env.savedClosures[0].id.startsWith('CIERRE-'));
+
+        env.dom.window.close();
+    }
+
+    // 2. Modo Máquina Fiscal (FISCAL_HKA) -> botones y herramientas fiscales visibles
+    const envFiscal = await mountCierreView({
+        metodos: STANDARD_METHODS,
+        configOverrides: { tipo_emision: 'FISCAL_HKA', puerto_com_fiscal: 'COM4' },
+    });
+    for (const id of fiscalIds) {
+        const el = envFiscal.document.getElementById(id);
+        assert.ok(el, `Debe existir #${id}`);
+        assert.equal(el.style.display, 'flex', `#${id} debe estar visible en modo FISCAL_HKA`);
+    }
+    envFiscal.dom.window.close();
+});
+
+test('Regresión estado_cierre: descarga VPS/Maestro nunca revierte estado_cierre de 1 a 0 y el cierre usa IDs normalizados y fallbacks', () => {
+    // 1. Verificar protección MAX(...) en guardarVentasDescargadasConAislamiento (main.js) y registrar-venta (server.js)
+    const startDesc = MAIN_JS.indexOf('function guardarVentasDescargadasConAislamiento');
+    const endDesc = MAIN_JS.indexOf('async function reconciliarVentasMultisucursal', startDesc);
+    const blockDesc = MAIN_JS.slice(startDesc, endDesc);
+    assert.ok(
+        blockDesc.includes('estado_cierre = MAX(COALESCE(ventas_locales.estado_cierre, 0), COALESCE(excluded.estado_cierre, 0))'),
+        'guardarVentasDescargadasConAislamiento debe preservar estado_cierre = 1 usando MAX(...)'
+    );
+    assert.equal(
+        /estado_cierre\s*=\s*excluded\.estado_cierre\b/.test(blockDesc),
+        false,
+        'guardarVentasDescargadasConAislamiento no debe sobrescribir estado_cierre con excluded.estado_cierre'
+    );
+
+    const startSrvVta = SERVER_JS.indexOf("server.post('/api/maestro/registrar-venta'");
+    const endSrvVta = SERVER_JS.indexOf("server.post('/api/maestro/anular-venta'", startSrvVta);
+    const blockSrvVta = SERVER_JS.slice(startSrvVta, endSrvVta);
+    assert.ok(
+        blockSrvVta.includes('estado_cierre = MAX(COALESCE(ventas_locales.estado_cierre, 0), COALESCE(excluded.estado_cierre, 0))'),
+        'server.js registrar-venta debe preservar estado_cierre = 1 usando MAX(...)'
+    );
+
+    // 2. Verificar que procesar-cierre-caja-local propaga el cierre a masterDbDirect y usa fallbacks de pagos_moviles_locales
+    const startCierre = MAIN_JS.indexOf("ipcMain.handle('procesar-cierre-caja-local'");
+    const endCierre = MAIN_JS.indexOf("ipcMain.handle('obtener-historial-cierres'", startCierre);
+    const blockCierre = MAIN_JS.slice(startCierre, endCierre);
+    assert.ok(blockCierre.includes('marcarRegistrosCerradosEnDb(db)'), 'Debe cerrar registros en db local');
+    assert.ok(blockCierre.includes('marcarRegistrosCerradosEnDb(masterDbDirect)'), 'Debe cerrar registros también en masterDbDirect');
+    assert.ok(blockCierre.includes("company_id = 'DEFAULT_COMPANY'"), 'Debe incluir fallback DEFAULT_COMPANY al cerrar pagos móviles');
+    assert.ok(blockCierre.includes("branch_id = 'SUC-01'"), 'Debe incluir fallback SUC-01 al cerrar pagos móviles');
+    assert.ok(blockCierre.includes("cashier_id = 'CAJERO-01'"), 'Debe incluir fallback CAJERO-01 al cerrar pagos móviles');
+
+    // 3. Prueba real SQLite :memory: de que un UPSERT descargado con estado_cierre = 0 no revierte estado_cierre = 1
+    const db = new DatabaseSync(':memory:');
+    db.exec(`
+        CREATE TABLE ventas_locales (
+            id TEXT PRIMARY KEY,
+            company_id TEXT,
+            monto_total REAL,
+            estado_cierre INTEGER DEFAULT 0,
+            sync_server INTEGER DEFAULT 1
+        );
+    `);
+    db.prepare(`INSERT INTO ventas_locales VALUES ('V-900', 'EMP-1', 150, 1, 1)`).run();
+
+    db.prepare(`
+        INSERT INTO ventas_locales (id, company_id, monto_total, estado_cierre, sync_server)
+        VALUES (?, ?, ?, ?, 1)
+        ON CONFLICT(id) DO UPDATE SET
+            monto_total = excluded.monto_total,
+            estado_cierre = MAX(COALESCE(ventas_locales.estado_cierre, 0), COALESCE(excluded.estado_cierre, 0)),
+            sync_server = 1
+    `).run('V-900', 'EMP-1', 150, 0);
+
+    const row = db.prepare(`SELECT estado_cierre FROM ventas_locales WHERE id = 'V-900'`).get();
+    assert.equal(row.estado_cierre, 1, 'Una descarga con estado_cierre=0 jamás debe revertir un cierre ya realizado');
+    db.close();
+});

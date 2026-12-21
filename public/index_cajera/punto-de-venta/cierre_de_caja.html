@@ -340,11 +340,11 @@
 
                 <button id="close-cash-button" class="bg-[#2D3748] hover:bg-[#1A202C] text-white font-bold py-3 px-6 rounded-none transition duration-300 shadow-md">
 
-                    Cerrar Caja
+                    Cerrar Caja (Control Interno)
 
                 </button>
 
-                <div class="flex items-center space-x-2">
+                <div id="fiscal-comando-libre-box" style="display:none" class="flex items-center space-x-2">
 
                     <input type="text" id="test-comando-input" placeholder="Comando HKA" class="border border-gray-300 rounded-none px-3 py-2 w-32 focus:outline-none focus:ring-2 focus:ring-gray-500">
 
@@ -639,6 +639,30 @@
     let currentEmissionMode = 'TICKET_NO_FISCAL';
 
     let puertoFiscal = ''; 
+
+    function esModoMaquinaFiscal(modo = currentEmissionMode) {
+        const m = String(modo || '').trim().toUpperCase();
+        return m === 'FISCAL_HKA' || m === 'FISCAL_CG';
+    }
+
+    function aplicarVisibilidadModoEmision() {
+        const esFiscal = esModoMaquinaFiscal(currentEmissionMode);
+        const displayFiscal = esFiscal ? 'flex' : 'none';
+        const idsFiscales = [
+            'btn-reporte-x',
+            'btn-cierre-z',
+            'btn-memoria-fiscal',
+            'btn-reimpresion-auditoria',
+            'fiscal-comando-libre-box'
+        ];
+        idsFiscales.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = displayFiscal;
+        });
+        if (closeCashButton) {
+            closeCashButton.textContent = 'Cerrar Caja (Control Interno)';
+        }
+    }
 
 
 
@@ -1227,7 +1251,7 @@
     async function handleCloseCash() {
         if (isClosingCash) return;
 
-        if (!companyId || !branchId || !userId) {
+        if (!companyId || !userId) {
             showInfoMessage("ERROR: Faltan datos de sesión. No se puede completar el cierre.", 'error');
             return;
         }
@@ -1240,18 +1264,22 @@
 
 
         try {
-
+            const esFiscal = esModoMaquinaFiscal(currentEmissionMode);
             const reportData = {
 
-                id: `Z-${Date.now()}`,
+                id: `${esFiscal ? 'Z' : 'CIERRE'}-${Date.now()}`,
 
                 companyId: companyId,
 
-                branchId: branchId,
+                branchId: branchId || '',
 
                 cashierId: userId,
 
                 role: role,
+
+                tipoEmision: currentEmissionMode,
+
+                tipoCierre: esFiscal ? 'MAQUINA_FISCAL' : 'CONTROL_INTERNO',
 
                 fecha: (function(){let d=new Date();let c=new Date(d.getTime()+(d.getTimezoneOffset()*60000)-(4*3600000));let p=(n)=>String(n).padStart(2,'0');return c.getFullYear()+'-'+p(c.getMonth()+1)+'-'+p(c.getDate())+' '+p(c.getHours())+':'+p(c.getMinutes())+':'+p(c.getSeconds());})(),
 
@@ -1548,51 +1576,31 @@
 
                 
 
-                // 🖨️ FISCAL: Leemos modo de emisión y puerto
+                // 🖨️ FISCAL: Leemos modo de emisión y puerto (solo Máquina Fiscal habilita reportes X/Z/Memoria/Auditoría)
 
                 currentEmissionMode = conf.tipo_emision || 'TICKET_NO_FISCAL';
 
-                puertoFiscal = conf.puerto_com_fiscal || '';
+                puertoFiscal = esModoMaquinaFiscal(currentEmissionMode) ? (conf.puerto_com_fiscal || '') : '';
 
-                
+            } else {
 
-                // Mostrar/ocultar botones fiscales
+                currentEmissionMode = 'TICKET_NO_FISCAL';
 
-                const btnReporteX = document.getElementById('btn-reporte-x');
-
-                const btnCierreZ = document.getElementById('btn-cierre-z');
-
-                const btnMemoria = document.getElementById('btn-memoria-fiscal');
-
-                const btnReimpresion = document.getElementById('btn-reimpresion-auditoria');
-
-                if (currentEmissionMode === 'FISCAL_HKA') {
-
-                    if (btnReporteX) btnReporteX.style.display = 'flex';
-
-                    if (btnCierreZ) btnCierreZ.style.display = 'flex';
-
-                    if (btnMemoria) btnMemoria.style.display = 'flex';
-
-                    if (btnReimpresion) btnReimpresion.style.display = 'flex';
-
-                } else {
-
-                    if (btnReporteX) btnReporteX.style.display = 'none';
-
-                    if (btnCierreZ) btnCierreZ.style.display = 'none';
-
-                    if (btnMemoria) btnMemoria.style.display = 'none';
-
-                    if (btnReimpresion) btnReimpresion.style.display = 'none';
-
-                }
+                puertoFiscal = '';
 
             }
+
+            aplicarVisibilidadModoEmision();
 
         } catch (error) {
 
             printerName = "TICKET";
+
+            currentEmissionMode = 'TICKET_NO_FISCAL';
+
+            puertoFiscal = '';
+
+            aplicarVisibilidadModoEmision();
 
         }
 
@@ -2172,6 +2180,11 @@
 
     window.enviarComandoLibre = async function() {
 
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+            showInfoMessage('Esta función solo está disponible cuando el método de emisión es Máquina Fiscal.', 'info');
+            return;
+        }
+
         const cmdInput = document.getElementById("test-comando-input");
 
         const cmd = cmdInput.value.trim();
@@ -2370,7 +2383,14 @@
 
     async function procesarCicloReporteFiscal(tipo) {
 
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+            showInfoMessage('Los reportes X/Z fiscales solo aplican cuando el método de emisión es Máquina Fiscal.', 'info');
+            return false;
+        }
+
         if (loadingOverlay) loadingOverlay.classList.remove('hidden');
+
+        let exito = false;
 
         try {
 
@@ -2388,9 +2408,11 @@
 
                 showInfoMessage('❌ Error al imprimir Reporte ' + tipo + ': ' + (resEmitir?.msg || 'Sin respuesta'), 'error');
 
-                return;
+                return false;
 
             }
+
+            exito = true;
 
 
 
@@ -2492,17 +2514,23 @@
 
             showInfoMessage('❌ Error de comunicación: ' + error.message, 'error');
 
+            return false;
+
         } finally {
 
             // AÑADIDO: Fin de cajero
 
-            await window.nexusAPI.emitirReporteFiscal(['6'], puertoFiscal);
+            if (esModoMaquinaFiscal(currentEmissionMode) && puertoFiscal) {
+                try { await window.nexusAPI.emitirReporteFiscal(['6'], puertoFiscal); } catch (_) {}
+            }
 
 
 
             if (loadingOverlay) loadingOverlay.classList.add('hidden');
 
         }
+
+        return exito;
 
     }
 
@@ -2511,6 +2539,14 @@
     // REPORTE X (lectura sin cerrar)
 
     window.ejecutarReporteX = async function() {
+
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+
+            showInfoMessage('El Reporte X solo está disponible cuando el método de emisión es Máquina Fiscal.', 'info');
+
+            return;
+
+        }
 
         if (!puertoFiscal) {
 
@@ -2542,9 +2578,17 @@
 
 
 
-    // CIERRE Z (cierre fiscal del día)
+    // CIERRE Z (cierre fiscal del día — solo Máquina Fiscal)
 
     window.ejecutarCierreZ = async function() {
+
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+
+            showInfoMessage('El Cierre Z Fiscal solo está disponible cuando el método de emisión es Máquina Fiscal. Utilice "Cerrar Caja (Control Interno)".', 'info');
+
+            return;
+
+        }
 
         if (!puertoFiscal) {
 
@@ -2572,7 +2616,16 @@
 
         
 
-        await procesarCicloReporteFiscal('Z');
+        const cierreZExitoso = await procesarCicloReporteFiscal('Z');
+        if (cierreZExitoso) {
+            const cerrarInterno = await showConfirmModal(
+                'Cerrar Caja (Control Interno)',
+                'El Cierre Z Fiscal se completó correctamente.\n\n¿Desea cerrar también el turno en el sistema (Control Interno) ahora para poner los totales en cero?'
+            );
+            if (cerrarInterno) {
+                await handleCloseCash();
+            }
+        }
 
     };
 
@@ -2581,6 +2634,11 @@
     // MEMORIA FISCAL - Modal
 
     window.abrirModalMemoriaFiscal = function() {
+
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+            showInfoMessage('La Memoria Fiscal solo está disponible cuando el método de emisión es Máquina Fiscal.', 'info');
+            return;
+        }
 
         const modal = document.getElementById('modal-memoria-fiscal');
 
@@ -2615,6 +2673,11 @@
 
 
     window.ejecutarMemoriaFiscal = async function() {
+
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+            showInfoMessage('La Memoria Fiscal solo está disponible cuando el método de emisión es Máquina Fiscal.', 'info');
+            return;
+        }
 
         if (!puertoFiscal) {
 
@@ -2730,6 +2793,11 @@
 
     window.abrirModalReimpresion = function() {
 
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+            showInfoMessage('La Reimpresión de Auditoría fiscal solo está disponible cuando el método de emisión es Máquina Fiscal.', 'info');
+            return;
+        }
+
         const modal = document.getElementById('modal-reimpresion');
 
         if (modal) modal.classList.remove('hidden');
@@ -2759,6 +2827,11 @@
 
 
     window.ejecutarReimpresion = async function() {
+
+        if (!esModoMaquinaFiscal(currentEmissionMode)) {
+            showInfoMessage('La Reimpresión de Auditoría fiscal solo está disponible cuando el método de emisión es Máquina Fiscal.', 'info');
+            return;
+        }
 
         if (!puertoFiscal) {
 

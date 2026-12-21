@@ -16,8 +16,8 @@ function defaultGetCaracasTime() {
 }
 
 /**
- * Crea el gestor unificado de consolas persistentes (CMD + Chrome DevTools).
- * Ambas consolas pertenecen a la aplicación y sobreviven entre cambios de ventana.
+ * Crea el gestor de consola persistente de sistema (únicamente CMD).
+ * La ventana CMD sobrevive entre cambios de ventana de la aplicación.
  * @param {object} [opciones]
  */
 function crearGestorConsolas(opciones = {}) {
@@ -336,7 +336,7 @@ function crearGestorConsolas(opciones = {}) {
     }
 
     /**
-     * Acopla una ventana principal a la consola DevTools persistente sin destruir la ventana anfitriona.
+     * Vincula la ventana principal al gestor manteniendo únicamente la consola CMD activa.
      * @param {object} targetWin
      */
     function acoplarVentana(targetWin) {
@@ -354,67 +354,8 @@ function crearGestorConsolas(opciones = {}) {
             return { acoplada: false, motivo: 'deshabilitada' };
         }
 
-        if (!cmdCerradaManual) {
-            abrirCmd({ forzar: false });
-        }
-
-        const wc = targetWin.webContents;
-        if (!wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed())) {
-            return { acoplada: false, motivo: 'sin-webContents' };
-        }
-
-        const WebContentsViewClass = getWebContentsViewClass();
-        const anfitriona = !devToolsCerradaManual ? asegurarVentanaDevTools() : hostWin;
-
-        if (anfitriona && WebContentsViewClass && typeof wc.setDevToolsWebContents === 'function' && anfitriona.contentView) {
-            try {
-                const vistaAnterior = vistaActual;
-                const nuevaVista = new WebContentsViewClass({
-                    webPreferences: {
-                        nodeIntegration: false,
-                        contextIsolation: true,
-                        sandbox: true,
-                    },
-                });
-
-                anfitriona.contentView.addChildView(nuevaVista);
-                vistaActual = nuevaVista;
-                ajustarBoundsVista();
-
-                wc.setDevToolsWebContents(nuevaVista.webContents);
-                if (typeof wc.openDevTools === 'function') {
-                    wc.openDevTools();
-                }
-
-                if (vistaAnterior && vistaAnterior !== nuevaVista) {
-                    try {
-                        anfitriona.contentView.removeChildView(vistaAnterior);
-                    } catch (_) {}
-                    try {
-                        if (vistaAnterior.webContents && typeof vistaAnterior.webContents.close === 'function') {
-                            vistaAnterior.webContents.close();
-                        }
-                    } catch (_) {}
-                }
-
-                reinyectarHistorialEnObjetivo(targetWin);
-                return { acoplada: true, modo: 'persistente' };
-            } catch (_) {
-                // Fallback seguro si setDevToolsWebContents falla en esta versión/entorno
-            }
-        }
-
-        if (!devToolsCerradaManual && typeof wc.openDevTools === 'function') {
-            try {
-                wc.openDevTools({ mode: 'detach' });
-                reinyectarHistorialEnObjetivo(targetWin);
-                return { acoplada: true, modo: 'fallback-detach' };
-            } catch (err) {
-                return { acoplada: false, error: err.message };
-            }
-        }
-
-        return { acoplada: false, motivo: 'cerrada-manualmente' };
+        const cmdRes = !cmdCerradaManual ? abrirCmd({ forzar: false }) : { abierta: false, motivo: 'cerrada-manualmente' };
+        return { acoplada: true, modo: 'cmd-unico', cmd: cmdRes };
     }
 
     function cerrarVentanaDevTools() {
@@ -448,7 +389,7 @@ function crearGestorConsolas(opciones = {}) {
     }
 
     /**
-     * Activa o desactiva ambas consolas en caliente sin reiniciar la app.
+     * Activa o desactiva únicamente la consola CMD en caliente sin reiniciar la app.
      */
     function aplicarPreferencia(activa, ventanaActual) {
         habilitada = Boolean(activa);
@@ -456,45 +397,37 @@ function crearGestorConsolas(opciones = {}) {
             ventanaObjetivoActual = ventanaActual;
         }
 
+        cerrarVentanaDevTools();
+
         if (habilitada) {
             cmdCerradaManual = false;
-            devToolsCerradaManual = false;
-            abrirCmd({ forzar: false });
+            const cmdRes = abrirCmd({ forzar: false });
             if (ventanaObjetivoActual) {
                 return acoplarVentana(ventanaObjetivoActual);
             }
-            asegurarVentanaDevTools();
-            return { acoplada: true, modo: 'esperando-ventana' };
+            return { acoplada: true, modo: 'cmd-unico', cmd: cmdRes };
         }
 
-        cerrarVentanaDevTools();
         cerrarCmd();
         return { acoplada: false, modo: 'desactivadas' };
     }
 
     /**
-     * Fuerza la reapertura de ambas consolas (útil si el usuario las cerró manualmente).
+     * Fuerza la reapertura únicamente de la consola CMD (útil si el usuario la cerró manualmente).
      */
     function reabrirConsolas(ventanaActual, opts = {}) {
         habilitada = true;
         cmdCerradaManual = false;
-        devToolsCerradaManual = false;
+        cerrarVentanaDevTools();
         if (ventanaActual && !(typeof ventanaActual.isDestroyed === 'function' && ventanaActual.isDestroyed())) {
             ventanaObjetivoActual = ventanaActual;
         }
 
         const cmdRes = abrirCmd({ forzar: Boolean(opts.forzarCmd) });
-        let devRes = { acoplada: false };
-        if (ventanaObjetivoActual) {
-            devRes = acoplarVentana(ventanaObjetivoActual);
-        } else {
-            asegurarVentanaDevTools();
-        }
-        enfocarDevTools();
         return {
             exito: true,
             cmd: cmdRes,
-            devTools: devRes,
+            devTools: { acoplada: false, deshabilitado: true },
             estado: obtenerEstado(),
         };
     }

@@ -1,57 +1,158 @@
 <style>
-    .nexus-card {
-        background-color: #FFFFFF;
-        border-radius: 0;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-    }
-    .table-row-hover:hover {
-        background-color: #f9fafb;
+    @layer base, components;
+
+    @scope (.audit-shell) {
+        :scope {
+            --surface: #ffffff;
+            --surface-subtle: #f4f4f5;
+            --ink: #18181b;
+            --ink-muted: #52525b;
+            --border: #e4e4e7;
+            --border-strong: #a1a1aa;
+            --danger: #b91c1c;
+            --radius-card: 0.75rem;
+            --radius-inner: 0.5rem;
+            --radius-sm: 0.375rem;
+
+            container-type: inline-size;
+            box-sizing: border-box;
+            display: grid;
+            gap: clamp(1rem, 2vw, 1.5rem);
+            width: 100%;
+            max-width: none;
+            padding-block: clamp(1rem, 2vw, 1.5rem);
+            padding-inline: clamp(0.75rem, 1.5vw, 1.25rem);
+            color: var(--ink);
+            font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+        }
+
+        .audit-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding-block-end: 1rem;
+            border-block-end: 1px solid var(--border);
+
+            & h2 {
+                margin: 0;
+                font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                color: var(--ink);
+                text-wrap: balance;
+            }
+        }
+
+        .btn-refresh {
+            padding: 0.5rem 0.95rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--ink);
+            background-color: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: background-color 150ms ease, border-color 150ms ease;
+
+            &:hover {
+                background-color: var(--surface-subtle);
+                border-color: var(--ink);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--ink);
+                outline-offset: 2px;
+            }
+        }
+
+        .nexus-card {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-card);
+            padding: clamp(1.1rem, 2.2vw, 1.65rem);
+            box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+        }
+
+        .note-box {
+            margin-block-end: 1.25rem;
+            padding: 0.75rem 0.95rem;
+            background-color: var(--surface-subtle);
+            border: 1px solid var(--border);
+            border-inline-start: 3px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: var(--ink-muted);
+            text-wrap: pretty;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-inner);
+        }
+
+        .table-row-hover:hover {
+            background-color: var(--surface-subtle);
+        }
+
+        .auth-alert {
+            background-color: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-inner);
+            color: var(--danger);
+            padding: 0.9rem 1rem;
+            text-align: center;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .btn-refresh {
+                transition: none;
+            }
+        }
     }
 </style>
 
-<div class="p-6 flex flex-col w-full h-full">
-    <div id="auth-guard" class="w-full px-4 text-center hidden">
-        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded relative" role="alert">
-            <strong class="font-bold">Acceso Denegado!</strong>
+<div class="audit-shell">
+    <div id="auth-guard" class="w-full hidden">
+        <div class="auth-alert" role="alert">
+            <strong class="font-bold">Acceso Denegado.</strong>
             <span class="block sm:inline">No tiene permisos para ver esta página. Por favor, autentíquese primero.</span>
         </div>
     </div>
 
-    <div id="main-content" class="w-full px-4 space-y-6 hidden">
-        
-        <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-3">
-                <i class="material-icons text-3xl text-gray-800">history_edu</i>
-                <h2 class="text-2xl font-bold text-gray-800">Auditoría Fiscal</h2>
-            </div>
-            <button onclick="cargarLogs()" class="flex items-center text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 px-4 rounded-none transition">
-                <i class="material-icons mr-1 text-sm">refresh</i> Actualizar
+    <div id="main-content" class="w-full space-y-6 hidden">
+        <header class="audit-header">
+            <h2>Auditoría Fiscal</h2>
+            <button onclick="cargarLogs()" class="btn-refresh">
+                Actualizar
             </button>
-        </div>
+        </header>
 
-        <div class="nexus-card p-6 border-t-4 border-gray-800">
-            <p class="text-sm text-gray-600 mb-6 italic">
+        <section class="nexus-card">
+            <p class="note-box">
                 A continuación se muestra el registro inmodificable de todos los cambios realizados sobre los parámetros y tasas fiscales del sistema. Estos datos residen en el servidor local (Node.js).
             </p>
 
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
+            <div class="table-wrap">
+                <table class="min-w-full divide-y divide-zinc-200">
+                    <thead class="bg-zinc-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Fecha / Hora</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Usuario / Autorizador</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Acción</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Detalles (Anterior -> Nuevo)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-zinc-600 uppercase tracking-wider">Fecha / Hora</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-zinc-600 uppercase tracking-wider">Usuario / Autorizador</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-zinc-600 uppercase tracking-wider">Acción</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-zinc-600 uppercase tracking-wider">Detalles (Anterior -> Nuevo)</th>
                         </tr>
                     </thead>
-                    <tbody id="logs-tbody" class="bg-white divide-y divide-gray-200">
+                    <tbody id="logs-tbody" class="bg-white divide-y divide-zinc-200">
                         <!-- Logs cargados dinámicamente -->
-                        <tr><td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">Cargando registros...</td></tr>
+                        <tr><td colspan="4" class="px-6 py-4 text-center text-sm text-zinc-500">Cargando registros...</td></tr>
                     </tbody>
                 </table>
             </div>
-        </div>
-
+        </section>
     </div>
 
 <script>
@@ -71,10 +172,12 @@
                     
                     const result = await window.nexusAPI.obtenerAuditoriaFiscal();
                     
-                    if (result && result.success) {
-                        renderLogs(result.data);
+                    if (Array.isArray(result)) {
+                        renderLogs(result);
+                    } else if (result && (result.success || result.exito)) {
+                        renderLogs(result.data || []);
                     } else {
-                        throw new Error(result ? result.message : 'Error desconocido');
+                        throw new Error((result && (result.message || result.error)) || 'Error desconocido');
                     }
                 } catch (error) {
                     console.error("Error al cargar logs:", error);
@@ -103,7 +206,7 @@
                     tdUsuario.textContent = log.usuario || 'Desconocido';
 
                     const tdAccion = document.createElement('td');
-                    tdAccion.className = "px-6 py-4 whitespace-nowrap text-sm text-blue-600 font-bold";
+                    tdAccion.className = "px-6 py-4 whitespace-nowrap text-sm text-zinc-900 font-semibold";
                     tdAccion.textContent = log.accion || '';
 
                     const tdValores = document.createElement('td');

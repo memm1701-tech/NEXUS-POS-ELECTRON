@@ -7,14 +7,42 @@
                 <h2 class="text-lg font-semibold text-gray-800">Modo de Emisión Fiscal (Providencia 0121)</h2>
                 <p class="text-sm text-gray-500">Seleccione el método legal con el que operará esta estación de facturación.</p>
             </div>
-            <div class="space-y-2">
-                <label for="tipo-emision-select" class="block text-sm font-medium text-gray-700">Tipo de Documento:</label>
-                <select id="tipo-emision-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-none shadow-sm bg-white border">
-                    <option value="TICKET_NO_FISCAL">Ticket Interno / Nota de Entrega (No Fiscal)</option>
-                    <option value="FISCAL_HKA">Máquina Fiscal (Conexión Local Spooler HKA/Bematech)</option>
-                    <option value="FORMA_LIBRE">Forma Libre (Impresión sobre formato SENIAT)</option>
-                    <option value="ELECTRONICA">Facturación Electrónica (Conexión API Proveedor)</option>
-                </select>
+            <div id="grid-modo-emision-fiscal" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                <div class="space-y-2">
+                    <label for="tipo-emision-select" class="block text-sm font-medium text-gray-700">Tipo de Documento:</label>
+                    <select id="tipo-emision-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-none shadow-sm bg-white border">
+                        <option value="TICKET_NO_FISCAL">Ticket Interno / Nota de Entrega (No Fiscal)</option>
+                        <option value="FISCAL_HKA">Máquina Fiscal (Conexión Local Spooler HKA/Bematech)</option>
+                        <option value="FORMA_LIBRE">Forma Libre (Impresión sobre formato SENIAT)</option>
+                        <option value="ELECTRONICA">Facturación Electrónica (Conexión API Proveedor)</option>
+                    </select>
+                </div>
+
+                <!-- Selector de Marca (aparece al seleccionar Máquina Fiscal) -->
+                <div id="contenedor-marca-fiscal" class="space-y-2 hidden">
+                    <label for="select-marca-fiscal" class="block text-sm font-medium text-gray-700">Marca de Máquina Fiscal:</label>
+                    <select id="select-marca-fiscal" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-none shadow-sm bg-white border">
+                        <option value="HKA">The Factory HKA</option>
+                        <option value="CGTECHS">CGtechs (CG)</option>
+                    </select>
+                </div>
+
+                <!-- Selector de Modelo con Imagen (aparece al seleccionar Marca) -->
+                <div id="contenedor-modelo-fiscal" class="space-y-2 hidden">
+                    <label class="block text-sm font-medium text-gray-700">Modelo de Máquina:</label>
+                    <div class="relative w-full mt-1">
+                        <div id="select-modelo-maquina-trigger" class="w-full px-3 py-2.5 bg-white border border-gray-300 rounded-none shadow-sm flex items-center justify-between cursor-pointer hover:border-gray-400 transition-colors" onclick="document.getElementById('modelo-maquina-options').classList.toggle('hidden')">
+                            <div id="selected-modelo-maquina-content" class="flex items-center text-sm text-gray-500 truncate">
+                                -- Seleccione su modelo --
+                            </div>
+                            <span class="material-icons text-sm text-gray-500 ml-2 shrink-0">expand_more</span>
+                        </div>
+                        <div id="modelo-maquina-options" class="hidden absolute z-20 w-full bg-white border border-t-0 border-gray-300 max-h-72 overflow-y-auto shadow-lg">
+                            <!-- Opciones con imagen inyectadas por JS -->
+                        </div>
+                    </div>
+                    <input type="hidden" id="select-modelo-maquina-fiscal" value="">
+                </div>
             </div>
 
            <div id="section_electronica" style="display: none; border: 1px solid #e5e7eb; padding: 20px; border-radius: 0; margin-top: 15px; background-color: transparent;">
@@ -73,10 +101,34 @@
 
             </div>
 
+            <div id="config-conexion-cg" class="hidden space-y-3 p-4 border border-gray-200 bg-gray-50/50 mt-2">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div class="space-y-1.5">
+                        <label for="cg-transporte-select" class="block text-sm font-medium text-gray-700">Canal de Conexión CG (JSON):</label>
+                        <select id="cg-transporte-select" class="block w-full px-3 py-2.5 text-sm border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 rounded-none shadow-sm bg-white border">
+                            <option value="SERIAL">USB / Puerto Serial COM (115200)</option>
+                            <option value="REST">WiFi / Red REST HTTP (/cg)</option>
+                            <option value="TCP">WiFi / Red TCP Socket</option>
+                        </select>
+                    </div>
+                    <div id="cg-host-wrap" class="space-y-1.5 hidden">
+                        <label for="cg-host" class="block text-sm font-medium text-gray-700">Host / IP o Serial:</label>
+                        <input type="text" id="cg-host" class="block w-full border-gray-300 rounded-none shadow-sm p-2.5 text-sm border bg-white" placeholder="127.0.0.1 o 192.168.1.20" value="127.0.0.1">
+                    </div>
+                    <div id="cg-puerto-red-wrap" class="space-y-1.5 hidden">
+                        <label for="cg-puerto-red" class="block text-sm font-medium text-gray-700">Puerto Red (REST/TCP):</label>
+                        <input type="number" id="cg-puerto-red" class="block w-full border-gray-300 rounded-none shadow-sm p-2.5 text-sm border bg-white" placeholder="80 o 62465" value="62465">
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500">En máquina física por WiFi el puerto REST estándar es <strong>80</strong>. En el emulador <code>cgemu</code> use el puerto mostrado en su instancia.</p>
+            </div>
+
             <div id="config-puerto-serial" class="space-y-2">
-                <label class="block text-sm font-medium text-gray-700">Puerto COM de la Impresora/maquina "FISCAL". En caso de ser selecionada la opcion "Máquina Fiscal" colocar en mayusculas "COM" seguido del numero del puerto:</label>
-                <input type="text" id="configPuertoCOM" class="border rounded-none p-2 w-full" placeholder="Ej: COM7">
-                <p id="puertos-detectados-ayuda" class="text-xs text-gray-500 mt-1">Escaneando puertos USB/COM...</p>
+                <div id="bloque-input-puerto-com" class="space-y-2">
+                    <label class="block text-sm font-medium text-gray-700">Puerto COM de la Impresora/maquina "FISCAL". En caso de ser selecionada la opcion "Máquina Fiscal" colocar en mayusculas "COM" seguido del numero del puerto:</label>
+                    <input type="text" id="configPuertoCOM" class="border rounded-none p-2 w-full" placeholder="Ej: COM7">
+                    <p id="puertos-detectados-ayuda" class="text-xs text-gray-500 mt-1">Escaneando puertos USB/COM...</p>
+                </div>
                 
                 <!-- Botón de identificación -->
                 <button id="btn-identificar-impresora" onclick="identificarImpresora()" 
@@ -91,7 +143,8 @@
                     <p class="font-bold text-blue-800 mb-2">📟 Impresora Identificada</p>
                     <p>Serial: <strong id="id-serial">-</strong></p>
                     <p>Último N° Factura: <strong id="id-nrofac">-</strong></p>
-                    <p>Modo Monto (Flag 21): <strong id="id-flag21">-</strong></p>
+                    <p id="id-flag21-row">Modo Monto (Flag 21): <strong id="id-flag21">-</strong></p>
+                    <p id="id-cg-info-row" style="display:none">Protocolo / Firmware: <strong id="id-cg-info">-</strong></p>
                     <p id="id-flag21-warning" style="display:none" class="text-red-700 mt-2 font-semibold">
                         ⚠️ El Flag 21 de esta impresora NO es 00. Nexus POS puede generar tramas incorrectas. Contacte a su técnico HKA para configurar la impresora en modo estándar (Flag 21 = 00).
                     </p>
@@ -475,6 +528,23 @@
                     }
                 }
 
+                const selectMarcaFiscal = document.getElementById('select-marca-fiscal');
+                if (selectMarcaFiscal) {
+                    selectMarcaFiscal.value = data.marca_fiscal || 'HKA';
+                }
+                if (data.cg_fiscal) {
+                    const cgTr = document.getElementById('cg-transporte-select');
+                    const cgHost = document.getElementById('cg-host');
+                    const cgPort = document.getElementById('cg-puerto-red');
+                    if (cgTr && data.cg_fiscal.transporte) cgTr.value = data.cg_fiscal.transporte;
+                    if (cgHost && data.cg_fiscal.host) cgHost.value = data.cg_fiscal.host;
+                    if (cgPort && data.cg_fiscal.puerto_red) cgPort.value = data.cg_fiscal.puerto_red;
+                }
+                const modeloGuardado = data.modelo_fiscal || data.codigo_barra_fiscal?.modelo_impresora || '';
+                if (typeof actualizarSelectoresMarcaModeloFiscal === 'function') {
+                    actualizarSelectoresMarcaModeloFiscal(modeloGuardado);
+                }
+
                 if (configTokenUsuario) configTokenUsuario.value = data.token_usuario || '';
                 if (configTokenPassword) configTokenPassword.value = data.token_password || '';
 
@@ -679,6 +749,12 @@
         if (trigger && options && !trigger.contains(event.target) && !options.contains(event.target)) {
             options.classList.add('hidden');
         }
+
+        const triggerModelo = document.getElementById('select-modelo-maquina-trigger');
+        const optionsModelo = document.getElementById('modelo-maquina-options');
+        if (triggerModelo && optionsModelo && !triggerModelo.contains(event.target) && !optionsModelo.contains(event.target)) {
+            optionsModelo.classList.add('hidden');
+        }
     });
 
     async function saveFacturaConfiguration() {
@@ -690,6 +766,33 @@
             facturaData.modificadoPor = userId;
             
             if (tipoEmisionSelect) facturaData.tipo_emision = tipoEmisionSelect.value;
+            const marcaFiscalEl = document.getElementById('select-marca-fiscal');
+            const modeloFiscalEl = document.getElementById('select-modelo-maquina-fiscal');
+            if (tipoEmisionSelect && tipoEmisionSelect.value === 'FISCAL_HKA') {
+                facturaData.marca_fiscal = marcaFiscalEl ? marcaFiscalEl.value : 'HKA';
+                facturaData.modelo_fiscal = modeloFiscalEl ? modeloFiscalEl.value : '';
+            } else {
+                facturaData.marca_fiscal = '';
+                facturaData.modelo_fiscal = '';
+            }
+            const cgTransporteEl = document.getElementById('cg-transporte-select');
+            const cgHostEl = document.getElementById('cg-host');
+            const cgPuertoRedEl = document.getElementById('cg-puerto-red');
+            if (facturaData.marca_fiscal === 'CGTECHS') {
+                const trCG = cgTransporteEl ? cgTransporteEl.value : 'SERIAL';
+                const hostCG = cgHostEl ? cgHostEl.value.trim() : '127.0.0.1';
+                const portCG = parseInt(cgPuertoRedEl ? cgPuertoRedEl.value : '62465', 10) || (trCG === 'REST' ? 80 : 62466);
+                facturaData.cg_fiscal = {
+                    transporte: trCG,
+                    puerto_com: (configPuertoCOM ? configPuertoCOM.value.trim().toUpperCase() : ''),
+                    baud_rate: 115200,
+                    host: hostCG,
+                    puerto_red: portCG,
+                    timeout_ms: 25000,
+                    indice_pago_cambio: facturaData.cg_fiscal?.indice_pago_cambio || 1,
+                    imprimir_ctrl_interno: facturaData.cg_fiscal?.imprimir_ctrl_interno !== false
+                };
+            }
             if (configTokenUsuario) facturaData.token_usuario = configTokenUsuario.value.trim();
             if (configTokenPassword) facturaData.token_password = configTokenPassword.value.trim();
             if (configPuertoCOM) facturaData.puerto_com_fiscal = configPuertoCOM.value;
@@ -728,9 +831,20 @@
                 ivaAdicional: document.getElementById('fiscalIvaAdicional') ? document.getElementById('fiscalIvaAdicional').value : ''
             };
 
-            if (tipoEmisionSelect && tipoEmisionSelect.value === 'FISCAL_HKA' && (!facturaData.puerto_com_fiscal || facturaData.puerto_com_fiscal.trim() === '')) {
-                showMessage("⚠️ Debes asignar un puerto COM a la Máquina Fiscal.", 'red');
-                return false;
+            if (tipoEmisionSelect && tipoEmisionSelect.value === 'FISCAL_HKA') {
+                const esCG = facturaData.marca_fiscal === 'CGTECHS';
+                const trCG = facturaData.cg_fiscal?.transporte || 'SERIAL';
+                if (!esCG || trCG === 'SERIAL') {
+                    if (!facturaData.puerto_com_fiscal || facturaData.puerto_com_fiscal.trim() === '') {
+                        showMessage("⚠️ Debes asignar un puerto COM a la Máquina Fiscal.", 'red');
+                        return false;
+                    }
+                } else {
+                    if (!facturaData.cg_fiscal?.host || !facturaData.cg_fiscal?.puerto_red) {
+                        showMessage("⚠️ Debes indicar Host/IP y Puerto Red para la Máquina Fiscal CG.", 'red');
+                        return false;
+                    }
+                }
             }
 
             await window.nexusAPI.guardarConfiguracion('config_factura', JSON.stringify(facturaData));
@@ -759,47 +873,226 @@
 
     saveConfigBtn.addEventListener('click', saveConfiguration);
 
+    const CATALOGO_MAQUINAS_FISCALES = {
+        HKA: [
+            { id: 'SRP-812', nombre: 'Bixolon SRP-812', img: '../assets/Bixolon-SRP-812.png', grupo: 'Soporta ND' },
+            { id: 'HKA-80', nombre: 'HKA-80', img: '../assets/HKA-80.jpg', grupo: 'Soporta ND' },
+            { id: 'DT-230', nombre: 'DT-230', img: '../assets/DT-230.jpg', grupo: 'Soporta ND' },
+            { id: 'PP9', nombre: 'Aclas PP9', img: '../assets/Aclas-PP9.jpg', grupo: 'Soporta ND' },
+            { id: 'PP9-PLUS', nombre: 'Aclas PP9 PLUS', img: '../assets/Aclas-PP9-PLUS.jpg', grupo: 'Soporta ND' },
+            { id: 'P3100DL', nombre: 'Pantum P3100DL', img: '../assets/Pantum-P3100DL.jpg', grupo: 'Soporta ND' },
+            { id: 'TALLY-1140', nombre: 'Dascom Tally 1140', img: '../assets/Dascom-Tally-1140.jpg', grupo: 'Soporta ND' },
+            { id: 'TALLY-1125', nombre: 'Dascom Tally 1125', img: '../assets/Dascom-Tally-1125.jpg', grupo: 'Sin ND' },
+            { id: 'SRP-270', nombre: 'Bixolon SRP-270', img: '../assets/Bixolon-SRP-270.jpg', grupo: 'Sin ND' },
+            { id: 'SRP-280', nombre: 'Bixolon SRP-280', img: '../assets/Bixolon-SRP-280.jpg', grupo: 'Sin ND' },
+            { id: 'SRP-350', nombre: 'Bixolon SRP-350', img: '../assets/Bixolon-SRP-350.jpg', grupo: 'Sin ND' },
+            { id: 'HKA-112', nombre: 'HKA-112', img: '../assets/HKA-112.jpg', grupo: 'Sin ND' },
+            { id: 'KUBE', nombre: 'Custom KUBE', img: '../assets/Custom-KUBE.jpg', grupo: 'Sin ND' },
+            { id: 'HSP7000', nombre: 'Star HSP7000', img: '../assets/Star-HSP7000.jpg', grupo: 'Sin ND' }
+        ],
+        CGTECHS: [
+            { id: 'CG', nombre: 'CGtechs CG', img: '../assets/CGtechs.png', grupo: 'Protocolo JSON (USB/Red)' }
+        ]
+    };
+
+    window.seleccionarModeloMaquinaFiscal = function(marca, modeloId) {
+        const lista = CATALOGO_MAQUINAS_FISCALES[marca] || [];
+        const item = lista.find(m => m.id === modeloId);
+        const hiddenInput = document.getElementById('select-modelo-maquina-fiscal');
+        const contentDiv = document.getElementById('selected-modelo-maquina-content');
+        const optionsDiv = document.getElementById('modelo-maquina-options');
+
+        if (!item) {
+            if (hiddenInput) hiddenInput.value = '';
+            if (contentDiv) contentDiv.innerHTML = '<span class="text-gray-500">-- Seleccione su modelo --</span>';
+            if (optionsDiv) optionsDiv.classList.add('hidden');
+            return;
+        }
+
+        if (hiddenInput) hiddenInput.value = item.id;
+        if (contentDiv) {
+            contentDiv.innerHTML = `
+                <div class="flex items-center gap-2.5 truncate">
+                    <img src="${item.img}" alt="${item.nombre}" onerror="this.style.display='none'" class="w-8 h-6 object-contain bg-white border border-gray-200 p-0.5 shrink-0">
+                    <span class="font-semibold text-gray-800 truncate">${item.nombre}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-600 border border-gray-200 shrink-0">${item.grupo}</span>
+                </div>
+            `;
+        }
+        if (optionsDiv) optionsDiv.classList.add('hidden');
+
+        // Sincronizar con el selector de código de barras HKA si el modelo existe en él
+        const barcodeModelSelect = document.getElementById('select-modelo-impresora-fiscal');
+        if (marca === 'HKA' && barcodeModelSelect) {
+            const existeEnBarcode = Array.from(barcodeModelSelect.options).some(opt => opt.value === item.id);
+            if (existeEnBarcode && barcodeModelSelect.value !== item.id) {
+                barcodeModelSelect.value = item.id;
+                if (typeof window.filtrarCodigosBarrasPorImpresora === 'function') {
+                    window.filtrarCodigosBarrasPorImpresora(item.id);
+                }
+            }
+        }
+    };
+
+    function renderizarOpcionesModeloFiscal(marca, modeloPreseleccionado = '') {
+        const optionsDiv = document.getElementById('modelo-maquina-options');
+        if (!optionsDiv) return;
+
+        const lista = CATALOGO_MAQUINAS_FISCALES[marca] || [];
+        optionsDiv.innerHTML = lista.map(m => `
+            <div class="flex items-center justify-between p-2.5 hover:bg-gray-50 cursor-pointer border-b border-gray-100 transition-colors" onclick="window.seleccionarModeloMaquinaFiscal('${marca}', '${m.id}')">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="${m.img}" alt="${m.nombre}" onerror="this.style.display='none'" class="w-11 h-8 object-contain bg-white border border-gray-200 p-0.5 shrink-0">
+                    <div class="flex flex-col min-w-0">
+                        <span class="text-sm font-bold text-gray-800 truncate">${m.nombre}</span>
+                        <span class="text-[11px] text-gray-500">${m.id}</span>
+                    </div>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 border border-gray-200 shrink-0 ml-2">${m.grupo}</span>
+            </div>
+        `).join('');
+
+        if (modeloPreseleccionado && lista.some(m => m.id === modeloPreseleccionado)) {
+            window.seleccionarModeloMaquinaFiscal(marca, modeloPreseleccionado);
+        } else if (lista.length === 1) {
+            window.seleccionarModeloMaquinaFiscal(marca, lista[0].id);
+        } else {
+            window.seleccionarModeloMaquinaFiscal(marca, '');
+        }
+    }
+
+    function actualizarPanelConexionCG() {
+        const panelCG = document.getElementById('config-conexion-cg');
+        const hostWrap = document.getElementById('cg-host-wrap');
+        const portWrap = document.getElementById('cg-puerto-red-wrap');
+        const bloqueCom = document.getElementById('bloque-input-puerto-com');
+        const selectMarca = document.getElementById('select-marca-fiscal');
+        const selectTr = document.getElementById('cg-transporte-select');
+
+        const esMaquinaFiscal = tipoEmisionSelect && tipoEmisionSelect.value === 'FISCAL_HKA';
+        const esCG = esMaquinaFiscal && selectMarca && selectMarca.value === 'CGTECHS';
+        const transporte = selectTr ? selectTr.value : 'SERIAL';
+        const usaRed = esCG && (transporte === 'REST' || transporte === 'TCP');
+
+        if (panelCG) panelCG.classList.toggle('hidden', !esCG);
+        if (hostWrap) hostWrap.classList.toggle('hidden', !usaRed);
+        if (portWrap) portWrap.classList.toggle('hidden', !usaRed);
+        if (bloqueCom) bloqueCom.classList.toggle('hidden', usaRed);
+    }
+
+    function actualizarSelectoresMarcaModeloFiscal(modeloPreseleccionado = '') {
+        const contMarca = document.getElementById('contenedor-marca-fiscal');
+        const contModelo = document.getElementById('contenedor-modelo-fiscal');
+        const selectMarca = document.getElementById('select-marca-fiscal');
+        const esMaquinaFiscal = tipoEmisionSelect && tipoEmisionSelect.value === 'FISCAL_HKA';
+
+        if (contMarca) contMarca.classList.toggle('hidden', !esMaquinaFiscal);
+        if (contModelo) contModelo.classList.toggle('hidden', !esMaquinaFiscal);
+
+        if (esMaquinaFiscal && selectMarca) {
+            renderizarOpcionesModeloFiscal(selectMarca.value || 'HKA', modeloPreseleccionado);
+        }
+        actualizarPanelConexionCG();
+    }
+
+    const selectMarcaFiscalEl = document.getElementById('select-marca-fiscal');
+    if (selectMarcaFiscalEl) {
+        selectMarcaFiscalEl.addEventListener('change', function() {
+            renderizarOpcionesModeloFiscal(this.value, '');
+            actualizarPanelConexionCG();
+        });
+    }
+
+    const selectTransporteCGEl = document.getElementById('cg-transporte-select');
+    if (selectTransporteCGEl) {
+        selectTransporteCGEl.addEventListener('change', actualizarPanelConexionCG);
+    }
+
     const sectionElectronica = document.getElementById('section_electronica');
     if (tipoEmisionSelect && sectionElectronica) {
         tipoEmisionSelect.addEventListener('change', function() {
             sectionElectronica.style.display = (this.value === 'ELECTRONICA') ? 'block' : 'none';
+            actualizarSelectoresMarcaModeloFiscal(document.getElementById('select-modelo-maquina-fiscal')?.value || '');
         });
         if (tipoEmisionSelect.value === 'ELECTRONICA') {
             sectionElectronica.style.display = 'block';
         }
+        actualizarSelectoresMarcaModeloFiscal();
     }
 
     window.identificarImpresora = async function() {
+        const selectMarca = document.getElementById('select-marca-fiscal');
+        const esCG = tipoEmisionSelect && tipoEmisionSelect.value === 'FISCAL_HKA' && selectMarca && selectMarca.value === 'CGTECHS';
         const puerto = document.getElementById('configPuertoCOM') ? document.getElementById('configPuertoCOM').value.trim() : '';
-        if (!puerto) {
+        const trCG = document.getElementById('cg-transporte-select')?.value || 'SERIAL';
+        const hostCG = document.getElementById('cg-host')?.value.trim() || '127.0.0.1';
+        const portCG = parseInt(document.getElementById('cg-puerto-red')?.value || '62465', 10) || (trCG === 'REST' ? 80 : 62466);
+
+        if (esCG && trCG !== 'SERIAL') {
+            if (!hostCG || !portCG) {
+                await showCustomAlert('Ingrese Host/IP y Puerto Red antes de identificar la máquina CG.', 'Datos Requeridos');
+                return;
+            }
+        } else if (!puerto) {
             await showCustomAlert('Ingrese el Puerto COM antes de identificar.', 'Puerto Requerido');
             return;
         }
+
         const btn = document.getElementById('btn-identificar-impresora');
         btn.disabled = true;
         btn.innerHTML = '<span class="material-icons mr-2">sync</span>Conectando...';
 
         try {
-            const resultado = await window.nexusAPI.consultarEstadoFiscal(puerto);
             const panel = document.getElementById('panel-identificacion');
-            
-            if (resultado && resultado.success) {
-                panel.style.display = 'block';
-                document.getElementById('id-serial').textContent = resultado.serial || 'No leído';
-                document.getElementById('id-nrofac').textContent = resultado.nroFactura || 'N/A';
+            const flag21Row = document.getElementById('id-flag21-row');
+            const cgInfoRow = document.getElementById('id-cg-info-row');
+            const warnElem = document.getElementById('id-flag21-warning');
 
-                const flag21 = resultado.flag21 ?? 'No detectado';
-                const flag21Elem = document.getElementById('id-flag21');
-                const warnElem = document.getElementById('id-flag21-warning');
-                flag21Elem.textContent = flag21;
-
-                if (flag21 !== '00' && flag21 !== 'No detectado') {
-                    warnElem.style.display = 'block';
+            if (esCG) {
+                const cgConfig = {
+                    transporte: trCG,
+                    puerto_com: puerto.toUpperCase(),
+                    baud_rate: 115200,
+                    host: hostCG,
+                    puerto_red: portCG,
+                    timeout_ms: 15000
+                };
+                const resultado = await window.nexusAPI.consultarEstadoCG(cgConfig);
+                if (resultado && resultado.success) {
+                    panel.style.display = 'block';
+                    document.getElementById('id-serial').textContent = resultado.serial || 'No leído';
+                    document.getElementById('id-nrofac').textContent = resultado.nroFactura || '00000000';
+                    if (flag21Row) flag21Row.style.display = 'none';
+                    if (warnElem) warnElem.style.display = 'none';
+                    if (cgInfoRow) {
+                        cgInfoRow.style.display = 'block';
+                        const fw = resultado.firmware?.version ? `FW ${resultado.firmware.version}` : 'CG JSON';
+                        document.getElementById('id-cg-info').textContent = `${fw} · ${resultado.transporte} · ${resultado.rif || ''} · Z: ${resultado.nroZ || '0000'}`;
+                    }
                 } else {
-                    warnElem.style.display = 'none';
+                    await showCustomAlert(`❌ No se pudo conectar con Máquina CG: ${resultado?.msg || 'Error desconocido'}`, 'Error de Conexión CG');
                 }
             } else {
-                await showCustomAlert(`❌ No se pudo conectar: ${resultado?.msg || 'Error desconocido'}`, 'Error de Conexión');
+                const resultado = await window.nexusAPI.consultarEstadoFiscal(puerto);
+                if (resultado && resultado.success) {
+                    panel.style.display = 'block';
+                    document.getElementById('id-serial').textContent = resultado.serial || 'No leído';
+                    document.getElementById('id-nrofac').textContent = resultado.nroFactura || 'N/A';
+                    if (cgInfoRow) cgInfoRow.style.display = 'none';
+                    if (flag21Row) flag21Row.style.display = 'block';
+
+                    const flag21 = resultado.flag21 ?? 'No detectado';
+                    const flag21Elem = document.getElementById('id-flag21');
+                    flag21Elem.textContent = flag21;
+
+                    if (flag21 !== '00' && flag21 !== 'No detectado') {
+                        warnElem.style.display = 'block';
+                    } else {
+                        warnElem.style.display = 'none';
+                    }
+                } else {
+                    await showCustomAlert(`❌ No se pudo conectar: ${resultado?.msg || 'Error desconocido'}`, 'Error de Conexión');
+                }
             }
         } catch (e) {
             await showCustomAlert('Error de comunicación: ' + e.message, 'Error Interno');

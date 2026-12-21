@@ -883,9 +883,13 @@
         const tiempoTranscurrido = Date.now() - inicioCargaApp;
         const tiempoEspera = explicitLogout ? 0 : Math.max(0, 1900 - tiempoTranscurrido);
 
+        let autoLoginEnCurso = false;
+        let modalSuspensionActivo = false;
+
         if (auth) {
             onAuthStateChanged(auth, async (user) => {
-                if (esLoginManual) return; 
+                if (esLoginManual || autoLoginEnCurso) return;
+                autoLoginEnCurso = true;
 
                 // Usamos la variable inteligente "tiempoEspera"
                 setTimeout(async () => {
@@ -912,22 +916,41 @@
                         }
                         
                         // LÓGICA INTELIGENTE: Si hay sesión y NO fue un cierre explícito, lo dejamos pasar.
-                        if (sesionLocal && !explicitLogout) {
-                            try {
-                                if (sesionLocal.companyData) {
-                                    const cData = JSON.parse(sesionLocal.companyData);
-                                    if (cData.plan && cData.plan.fecha_vencimiento) {
-                                        const fVenc = new Date(cData.plan.fecha_vencimiento + "T00:00:00");
-                                        const hoy = new Date(); hoy.setHours(0,0,0,0);
-                                        if (hoy > fVenc) {
-                                            if (loadingContainer) loadingContainer.classList.add('hidden');
-                                            mostrarAlertaSuspension();
-                                            await signOut(auth);
-                                            return;
+                        const explicitLogoutActual = localStorage.getItem('explicit_logout') === 'true';
+                        if (sesionLocal && !explicitLogoutActual) {
+                            let suspendido = false;
+                            const compIdAuto = sesionLocal.companyId;
+                            let verificadoEnNube = false;
+
+                            if (user && db && navigator.onLine && compIdAuto && compIdAuto !== 'nexus_pos_id') {
+                                try {
+                                    const companyDoc = await Promise.race([
+                                        getDoc(doc(db, 'companies', compIdAuto)),
+                                        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+                                    ]);
+                                    if (companyDoc && companyDoc.exists()) {
+                                        const dataEmpresa = companyDoc.data();
+                                        if (dataEmpresa.plan && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                                            await window.nexusAPI.guardarPlanLocal({ ...dataEmpresa.plan, companyId: compIdAuto }).catch(() => {});
                                         }
+                                        suspendido = esPlanVencido(dataEmpresa);
+                                        verificadoEnNube = true;
                                     }
-                                }
-                            } catch(e) { console.error("Error verificando plan local:", e); }
+                                } catch (_) {}
+                            }
+
+                            if (!verificadoEnNube) {
+                                suspendido = await verificarSuspensionSesionLocal(sesionLocal);
+                            }
+
+                            if (suspendido) {
+                                localStorage.setItem('explicit_logout', 'true');
+                                if (loadingContainer) loadingContainer.classList.add('hidden');
+                                mostrarLogin();
+                                mostrarAlertaSuspension();
+                                if (user) await signOut(auth).catch(() => {});
+                                return;
+                            }
 
                             console.log("Sesión activa detectada (sin cierre explícito). Redirigiendo automáticamente...");
                             const rolFinal = (user ? (await user.getIdTokenResult()).claims.role : null) || sesionLocal.role || 'admin';
@@ -941,6 +964,8 @@
                         console.error("Error en validación cruzada:", error);
                         if (loadingContainer) loadingContainer.classList.add('hidden');
                         mostrarLogin();
+                    } finally {
+                        autoLoginEnCurso = false;
                     }
                 }, tiempoEspera); 
             });
@@ -951,20 +976,13 @@
                 try {
                     const sesionLocal = await window.nexusAPI.obtenerSesionLocal();
                     if (sesionLocal && !explicitLogout) {
-                        try {
-                            if (sesionLocal.companyData) {
-                                const cData = JSON.parse(sesionLocal.companyData);
-                                if (cData.plan && cData.plan.fecha_vencimiento) {
-                                    const fVenc = new Date(cData.plan.fecha_vencimiento + "T00:00:00");
-                                    const hoy = new Date(); hoy.setHours(0,0,0,0);
-                                    if (hoy > fVenc) {
-                                        if (loadingContainer) loadingContainer.classList.add('hidden');
-                                        mostrarAlertaSuspension();
-                                        return;
-                                    }
-                                }
-                            }
-                        } catch(e) {}
+                        if (await verificarSuspensionSesionLocal(sesionLocal)) {
+                            localStorage.setItem('explicit_logout', 'true');
+                            if (loadingContainer) loadingContainer.classList.add('hidden');
+                            mostrarLogin();
+                            mostrarAlertaSuspension();
+                            return;
+                        }
 
                         console.log("Sesión offline activa detectada. Redirigiendo automáticamente...");
                         window.nexusAPI.abrirVentanaPrincipal(sesionLocal.role === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
@@ -1017,30 +1035,24 @@
                                 companyDataString = JSON.stringify(dataEmpresa);
                                 console.log("Datos de empresa empaquetados correctamente.");
                                 
-                                // === VERIFICACIÓN DE VENCIMIENTO DEL PLAN ===
-                                if (dataEmpresa.plan && dataEmpresa.plan.fecha_vencimiento) {
-                                    const fVenc = new Date(dataEmpresa.plan.fecha_vencimiento + "T00:00:00");
-                                    const hoy = new Date(); hoy.setHours(0,0,0,0);
-                                    if (hoy > fVenc) {
-                                        mostrarAlertaSuspension();
-                                        await signOut(auth);
-                                        esLoginManual = false;
-                                        document.getElementById('login-btn-text').classList.remove('hidden');
-                                        document.getElementById('login-btn-spinner').classList.add('hidden');
-                                        document.getElementById('login-btn').disabled = false;
-                                        return;
+                                // === SINCRONIZACIÓN Y VERIFICACIÓN DE ESTADO/VENCIMIENTO DEL PLAN ===
+                                if (dataEmpresa.plan && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                                    try {
+                                        const planParaGuardar = { ...dataEmpresa.plan, companyId: companyId };
+                                        await window.nexusAPI.guardarPlanLocal(planParaGuardar);
+                                        console.log('Plan sincronizado localmente durante el inicio de sesión.');
+                                    } catch (errPlan) {
+                                        console.error('Error al sincronizar el plan localmente:', errPlan);
                                     }
-                                    
-                                    // EL PLAN ESTÁ VIGENTE - ACTUALIZAR BASE DE DATOS LOCAL PARA EVITAR BUCLE INFINITO
-                                    if (window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
-                                        try {
-                                            const planParaGuardar = { ...dataEmpresa.plan, companyId: companyId };
-                                            await window.nexusAPI.guardarPlanLocal(planParaGuardar);
-                                            console.log('Plan sincronizado localmente durante el inicio de sesión.');
-                                        } catch (errPlan) {
-                                            console.error('Error al sincronizar el plan localmente:', errPlan);
-                                        }
-                                    }
+                                }
+                                if (esPlanVencido(dataEmpresa)) {
+                                    mostrarAlertaSuspension();
+                                    await signOut(auth);
+                                    esLoginManual = false;
+                                    document.getElementById('login-btn-text').classList.remove('hidden');
+                                    document.getElementById('login-btn-spinner').classList.add('hidden');
+                                    document.getElementById('login-btn').disabled = false;
+                                    return;
                                 }
                             }
                         }
@@ -1073,6 +1085,12 @@
                         try {
                             const user = await window.nexusAPI.loginLocal(email, password);
                             if (user) {
+                                if (await verificarSuspensionSesionLocal(user)) {
+                                    localStorage.setItem('explicit_logout', 'true');
+                                    esLoginManual = false;
+                                    mostrarAlertaSuspension();
+                                    return;
+                                }
                                 localStorage.setItem('explicit_logout', 'false');
                                 showMessage("Modo sin conexión: Sesión local iniciada.", "success");
                                 window.nexusAPI.abrirVentanaPrincipal(String(user.role || '').toLowerCase() === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
@@ -1144,26 +1162,20 @@
                             if (companyDoc.exists()) {
                                 const dataEmpresa = companyDoc.data();
                                 companyDataString = JSON.stringify(dataEmpresa);
-                                if (dataEmpresa.plan && dataEmpresa.plan.fecha_vencimiento) {
-                                    const fVenc = new Date(dataEmpresa.plan.fecha_vencimiento + "T00:00:00");
-                                    const hoy = new Date(); hoy.setHours(0,0,0,0);
-                                    if (hoy > fVenc) {
-                                        mostrarAlertaSuspension();
-                                        await signOut(auth);
-                                        esLoginManual = false;
-                                        return;
+                                if (dataEmpresa.plan && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                                    try {
+                                        const planParaGuardar = { ...dataEmpresa.plan, companyId: companyId };
+                                        await window.nexusAPI.guardarPlanLocal(planParaGuardar);
+                                        console.log('Plan de cajera sincronizado localmente durante el inicio de sesión.');
+                                    } catch (errPlan) {
+                                        console.error('Error al sincronizar el plan localmente (cajera):', errPlan);
                                     }
-                                    
-                                    // EL PLAN ESTÁ VIGENTE - ACTUALIZAR BASE DE DATOS LOCAL PARA EVITAR BUCLE INFINITO
-                                    if (window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
-                                        try {
-                                            const planParaGuardar = { ...dataEmpresa.plan, companyId: companyId };
-                                            await window.nexusAPI.guardarPlanLocal(planParaGuardar);
-                                            console.log('Plan de cajera sincronizado localmente durante el inicio de sesión.');
-                                        } catch (errPlan) {
-                                            console.error('Error al sincronizar el plan localmente (cajera):', errPlan);
-                                        }
-                                    }
+                                }
+                                if (esPlanVencido(dataEmpresa)) {
+                                    mostrarAlertaSuspension();
+                                    await signOut(auth);
+                                    esLoginManual = false;
+                                    return;
                                 }
                             }
 
@@ -1228,6 +1240,12 @@
                         try {
                             const user = await window.nexusAPI.loginLocal(email, password);
                             if (user && String(user.role || '').toLowerCase() === 'cajera') {
+                                if (await verificarSuspensionSesionLocal(user)) {
+                                    localStorage.setItem('explicit_logout', 'true');
+                                    esLoginManual = false;
+                                    mostrarAlertaSuspension();
+                                    return;
+                                }
                                 localStorage.setItem('explicit_logout', 'false'); // REACTIVAR AUTO-LOGIN OFFLINE
                                 showMessage("Modo sin conexión: Sesión de cajera iniciada.", "success");
                                 window.nexusAPI.abrirVentanaPrincipal('inicio_cajera.html');
@@ -1841,7 +1859,71 @@
             };
         }
 
+        function esPlanVencido(planObjeto) {
+            if (!planObjeto) return true;
+            try {
+                let obj = planObjeto;
+                if (typeof planObjeto === 'string') {
+                    obj = JSON.parse(planObjeto);
+                }
+                if (!obj || typeof obj !== 'object') return true;
+
+                if (obj.activo === false) return true;
+                if (obj.estado !== undefined && obj.estado !== null && String(obj.estado).trim() !== '') {
+                    if (String(obj.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+                }
+
+                const plan = (obj.plan && typeof obj.plan === 'object') ? obj.plan : obj;
+                if (!plan || typeof plan !== 'object') return true;
+
+                if (plan.activo === false) return true;
+                if (plan.estado !== undefined && plan.estado !== null && String(plan.estado).trim() !== '') {
+                    if (String(plan.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+                }
+
+                const fechaStr = plan.fecha_vencimiento;
+                if (!fechaStr) return true;
+
+                const soloFecha = String(fechaStr).trim().slice(0, 10);
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(soloFecha)) return true;
+
+                const fVenc = new Date(soloFecha + "T00:00:00");
+                if (isNaN(fVenc.getTime())) return true;
+
+                const hoy = new Date();
+                hoy.setHours(0, 0, 0, 0);
+
+                return hoy >= fVenc;
+            } catch (e) {
+                console.error("Error verificando estado/vencimiento del plan:", e);
+                return true;
+            }
+        }
+
+        async function verificarSuspensionSesionLocal(sesion) {
+            if (!sesion) return true;
+            let planLocal = null;
+            if (sesion.companyId && window.nexusAPI && window.nexusAPI.obtenerPlanLocal) {
+                try {
+                    planLocal = await window.nexusAPI.obtenerPlanLocal(sesion.companyId);
+                } catch (_) {}
+            }
+            const companyDataRaw = sesion.company_data || sesion.companyData || null;
+            if (!planLocal && companyDataRaw && sesion.companyId && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                try {
+                    const parsed = typeof companyDataRaw === 'string' ? JSON.parse(companyDataRaw) : companyDataRaw;
+                    if (parsed && parsed.plan) {
+                        await window.nexusAPI.guardarPlanLocal({ ...parsed.plan, companyId: sesion.companyId });
+                        planLocal = parsed.plan;
+                    }
+                } catch (_) {}
+            }
+            return esPlanVencido(planLocal || companyDataRaw);
+        }
+
         function mostrarAlertaSuspension() {
+            if (modalSuspensionActivo) return;
+            modalSuspensionActivo = true;
             const modalSaaS = document.createElement('div');
             modalSaaS.style.cssText = `
                 position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; 
@@ -1865,6 +1947,7 @@
             
             document.getElementById('cerrarModalSuspension').onclick = () => {
                 modalSaaS.remove();
+                modalSuspensionActivo = false;
                 if (typeof loadingContainer !== 'undefined' && loadingContainer) loadingContainer.classList.add('hidden');
                 mostrarLogin();
             };

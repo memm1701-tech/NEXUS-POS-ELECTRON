@@ -298,10 +298,15 @@ test('Regresión cierre de caja: ni main.js ni server.js cierran movimientos o v
         );
     }
 
+    // En server.js solo el endpoint manual POST /api/maestro/registrar-cierre puede marcar movimientos como cerrados
+    const serverSinRegistrarCierre = serverCode.replace(
+        /server\.post\('\/api\/maestro\/registrar-cierre'[\s\S]*?\n\}\);/,
+        ''
+    );
     assert.equal(
-        /UPDATE\s+movimientos_caja_locales\s+SET\s+estado_cierre\s*=\s*1/i.test(serverCode),
+        /UPDATE\s+movimientos_caja_locales\s+SET\s+estado_cierre\s*=\s*1/i.test(serverSinRegistrarCierre),
         false,
-        'server.js no debe cerrar movimientos_caja_locales automáticamente'
+        'server.js no debe cerrar movimientos_caja_locales automáticamente fuera de /api/maestro/registrar-cierre'
     );
 });
 

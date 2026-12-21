@@ -5452,10 +5452,63 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
     try {
         if (!reporte) reporte = {};
         const cierreId = reporte.id || `CIERRE-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-        const companyId = reporte.companyId || reporte.company_id || (typeof getActiveCompanyId === 'function' ? getActiveCompanyId() : null) || 'DEFAULT';
-        const branchId = reporte.branchId || reporte.branch_id || 'principal';
-        const cashierId = reporte.cashierId || reporte.cashier_id || 'cajera_1';
+        const companyId = String(reporte.companyId || reporte.company_id || (typeof getActiveCompanyId === 'function' ? getActiveCompanyId() : '') || 'DEFAULT').trim();
+        const rawBranchId = String(reporte.branchId || reporte.branch_id || '').trim();
+        const rawCashierId = String(reporte.cashierId || reporte.cashier_id || '').trim();
+        const branchId = rawBranchId || 'principal';
+        const cashierId = rawCashierId || 'cajera_1';
         const fechaCierre = reporte.fecha || (typeof getCaracasTime === 'function' ? getCaracasTime() : new Date().toISOString());
+
+        const marcarRegistrosCerradosEnDb = (targetConn) => {
+            if (!targetConn) return { ventas: 0, movimientos: 0, pagos_moviles: 0 };
+
+            // B. MARCAR VENTAS COMO CERRADAS (mismos filtros que obtener-ventas-pendientes-caja)
+            let sqlVentas = `UPDATE ventas_locales SET estado_cierre = 1 WHERE company_id = ? AND estado_cierre = 0`;
+            const paramsVentas = [companyId];
+            if (rawBranchId) {
+                sqlVentas += ` AND (branch_id = ? OR branch_id IS NULL OR branch_id = '')`;
+                paramsVentas.push(rawBranchId);
+            }
+            if (rawCashierId) {
+                sqlVentas += ` AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '')`;
+                paramsVentas.push(rawCashierId);
+            }
+            const resV = targetConn.prepare(sqlVentas).run(...paramsVentas);
+
+            // C. MARCAR INGRESOS Y GASTOS COMO CERRADOS (mismos filtros que obtener-movimientos-caja)
+            let sqlMovs = `UPDATE movimientos_caja_locales SET estado_cierre = 1 WHERE company_id = ? AND estado_cierre = 0`;
+            const paramsMovs = [companyId];
+            if (rawCashierId) {
+                sqlMovs += ` AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '')`;
+                paramsMovs.push(rawCashierId);
+            }
+            if (rawBranchId) {
+                sqlMovs += ` AND (branch_id = ? OR branch_id IS NULL OR branch_id = '')`;
+                paramsMovs.push(rawBranchId);
+            }
+            const resM = targetConn.prepare(sqlMovs).run(...paramsMovs);
+
+            // D. MARCAR PAGOS MÓVILES COMO CERRADOS (mismos filtros y fallbacks que obtener-pagos-moviles-caja)
+            let sqlPagos = `UPDATE pagos_moviles_locales SET estado_cierre = 1
+                            WHERE (company_id = ? OR company_id IS NULL OR company_id = '' OR company_id = 'DEFAULT_COMPANY')
+                              AND estado_cierre = 0`;
+            const paramsPagos = [companyId];
+            if (rawBranchId) {
+                sqlPagos += ` AND (branch_id = ? OR branch_id IS NULL OR branch_id = '' OR branch_id = 'SUC-01')`;
+                paramsPagos.push(rawBranchId);
+            }
+            if (rawCashierId) {
+                sqlPagos += ` AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '' OR cashier_id = 'CAJERO-01')`;
+                paramsPagos.push(rawCashierId);
+            }
+            const resP = targetConn.prepare(sqlPagos).run(...paramsPagos);
+
+            return {
+                ventas: resV.changes || 0,
+                movimientos: resM.changes || 0,
+                pagos_moviles: resP.changes || 0
+            };
+        };
 
 
 
@@ -5576,271 +5629,113 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
 
 
 
-            // B. MARCAR VENTAS COMO CERRADAS
-
-
-
-            db.prepare(`UPDATE ventas_locales SET estado_cierre = 1 
-
-
-
-                        WHERE company_id = ? 
-
-
-
-                          AND (branch_id = ? OR branch_id IS NULL OR branch_id = '') 
-
-
-
-                          AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '') 
-
-
-
-                          AND estado_cierre = 0`)
-
-
-
-              .run(reporte.companyId, reporte.branchId, reporte.cashierId);
-
-
-
-            
-
-
-
-            // C. MARCAR INGRESOS Y GASTOS COMO CERRADOS
-
-
-
-            db.prepare(`UPDATE movimientos_caja_locales SET estado_cierre = 1 
-
-
-
-                        WHERE company_id = ? 
-
-
-
-                          AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '') 
-
-
-
-                          AND (branch_id = ? OR branch_id IS NULL OR branch_id = '') 
-
-
-
-                          AND estado_cierre = 0`)
-
-
-
-              .run(reporte.companyId, reporte.cashierId, reporte.branchId);
-
-
-
-            
-
-
-
-            // D. MARCAR PAGOS MÓVILES COMO CERRADOS
-
-
-
-            db.prepare(`UPDATE pagos_moviles_locales SET estado_cierre = 1 
-
-
-
-                        WHERE company_id = ? 
-
-
-
-                          AND (branch_id = ? OR branch_id IS NULL OR branch_id = '') 
-
-
-
-                          AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '') 
-
-
-
-                          AND estado_cierre = 0`)
-
-
-
-              .run(reporte.companyId, reporte.branchId, reporte.cashierId);
-
-
+            // B, C, D. MARCAR VENTAS, MOVIMIENTOS Y PAGOS MÓVILES COMO CERRADOS
+            return marcarRegistrosCerradosEnDb(db);
 
         });
 
-
-
         
 
+        // Ejecutamos la transacción local
 
+        const cerradosLocal = transaction();
 
-        // Ejecutamos la transacciÃ³n local
+        try { db.pragma('wal_checkpoint(PASSIVE)'); } catch (_) {}
 
-
-
-        transaction();
-
-
-
-        console.log(`âœ… Cierre Z almacenado localmente: ${reporte.id}`);
-
-
-
-
+        console.log(`✅ Cierre almacenado localmente: ${cierreId} | Cerrados -> ventas: ${cerradosLocal.ventas}, movimientos: ${cerradosLocal.movimientos}, pagos_moviles: ${cerradosLocal.pagos_moviles}`);
 
 
 
         // --- E. SINCRONIZACIÓN CON EL SERVIDOR MAESTRO Y VPS ---
 
-
-
         if (config.isServer && masterDbDirect) {
-
-
 
             try {
 
+                const txMaestro = masterDbDirect.transaction(() => {
+                    masterDbDirect.prepare(`
 
+                        INSERT OR REPLACE INTO cierres_caja_maestros (
 
-                masterDbDirect.prepare(`
+                            id, fecha, company_id, branch_id, cashier_id,
 
+                            total_ventas_bs, total_ventas_usd, total_gastos_bs, total_gastos_usd,
 
+                            total_ingresos_bs, total_diferencia_bs, total_diferencia_usd, detalle_pagos_json, estado_sync
 
-                    INSERT OR REPLACE INTO cierres_caja_maestros (
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
 
+                    `).run(
 
+                        cierreId, fechaCierre, companyId,
 
-                        id, fecha, company_id, branch_id, cashier_id,
+                        branchId, cashierId,
 
+                        numSeguro(reporte.totalSalesBs), numSeguro(reporte.totalSalesDollars),
 
+                        numSeguro(reporte.totalExpensesBs), numSeguro(reporte.totalExpensesDollars),
 
-                        total_ventas_bs, total_ventas_usd, total_gastos_bs, total_gastos_usd,
+                        numSeguro(reporte.totalIncomes), numSeguro(reporte.totalDifferenceBs),
 
+                        numSeguro(reporte.totalDifferenceDollars),
 
+                        typeof reporte.paymentsConciliation === 'string' ? reporte.paymentsConciliation : JSON.stringify(reporte.paymentsConciliation || {})
 
-                        total_ingresos_bs, total_diferencia_bs, total_diferencia_usd, detalle_pagos_json, estado_sync
+                    );
 
-
-
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-
-
-
-                `).run(
-
-
-
-                    reporte.id, reporte.fecha || getCaracasTime(), reporte.companyId,
-
-
-
-                    reporte.branchId || 'DEFAULT', reporte.cashierId || 'CAJERO',
-
-
-
-                    parseFloat(reporte.totalSalesBs) || 0, parseFloat(reporte.totalSalesDollars) || 0,
-
-
-
-                    parseFloat(reporte.totalExpensesBs) || 0, parseFloat(reporte.totalExpensesDollars) || 0,
-
-
-
-                    parseFloat(reporte.totalIncomes) || 0, parseFloat(reporte.totalDifferenceBs) || 0,
-
-
-
-                    parseFloat(reporte.totalDifferenceDollars) || 0,
-
-
-
-                    typeof reporte.paymentsConciliation === 'string' ? reporte.paymentsConciliation : JSON.stringify(reporte.paymentsConciliation || {})
-
-
-
-                );
-
-
+                    marcarRegistrosCerradosEnDb(masterDbDirect);
+                });
+                txMaestro();
+                try { masterDbDirect.pragma('wal_checkpoint(PASSIVE)'); } catch (_) {}
 
             } catch (eM) {
 
-
-
                 console.warn("⚠️ Error guardando cierre en masterDbDirect:", eM.message);
-
-
 
             }
 
-
-
         }
-
-
-
-
 
 
 
         try {
 
-
-
             const ipMaestro = config.isServer ? '127.0.0.1' : getIpMaestro();
-
-
 
             if (ipMaestro) {
 
+                const payloadMaestro = {
+                    ...reporte,
+                    id: cierreId,
+                    fecha: fechaCierre,
+                    companyId,
+                    branchId: rawBranchId || branchId,
+                    cashierId: rawCashierId || cashierId
+                };
 
+                await llamarMaestro('POST', '/api/maestro/registrar-cierre', payloadMaestro, { timeout: 6000, reintentos: 2 });
 
-                await llamarMaestro('POST', '/api/maestro/registrar-cierre', reporte, { timeout: 6000, reintentos: 2 });
-
-
-
-                if (!config.isServer) db.prepare('UPDATE cierres_caja_locales SET estado_sync = 1 WHERE id = ?').run(reporte.id);
-
-
+                if (!config.isServer) db.prepare('UPDATE cierres_caja_locales SET estado_sync = 1 WHERE id = ?').run(cierreId);
 
                 console.log("📡 Cierre sincronizado con el Servidor Maestro exitosamente.");
 
-
-
             }
-
-
 
         } catch (errSync) {
 
-
-
             console.warn("⚠️ No se pudo sincronizar con el Maestro LAN:", errSync.message);
-
-
 
         }
 
 
 
-
-
-
-
         // Subir cierre al VPS en la nube
 
-
-
-        sincronizarCierresConVps(reporte.companyId).catch(() => {});
-
+        sincronizarCierresConVps(companyId).catch(() => {});
 
 
 
-
-
-
-        return { success: true };
+        return { success: true, cierreId, cerrados: cerradosLocal };
 
 
 
@@ -6818,7 +6713,7 @@ ipcMain.handle('validar-saldo-nc', async (event, nroFactura) => {
 
 
 
-        const stmt = db.prepare("SELECT SUM(monto_total) as devuelto FROM ventas_locales WHERE es_nota_credito = 1 AND factura_afectada = ?");
+        const stmt = db.prepare("SELECT SUM(monto_total) as devuelto FROM ventas_locales WHERE es_nota_credito = 1 AND (es_anulada IS NULL OR es_anulada = 0) AND factura_afectada = ?");
 
 
 
@@ -13370,7 +13265,7 @@ function guardarVentasDescargadasConAislamiento(listaRaw, companyId, targetDb) {
             metodo_pago = excluded.metodo_pago,
             datos_json = excluded.datos_json,
             fecha_emision = excluded.fecha_emision,
-            estado_cierre = excluded.estado_cierre,
+            estado_cierre = MAX(COALESCE(ventas_locales.estado_cierre, 0), COALESCE(excluded.estado_cierre, 0)),
             es_nota_credito = excluded.es_nota_credito,
             es_nota_debito = excluded.es_nota_debito,
             factura_afectada = excluded.factura_afectada,
@@ -16545,7 +16440,7 @@ ipcMain.handle('obtener-factura-local', async (event, numFactura) => {
 
 
 
-            WHERE id = ? OR numero_factura = ? OR numero_factura LIKE ?
+            WHERE id = ? OR numero_factura = ? OR numero_factura LIKE ? OR numero_control = ? OR numero_control LIKE ?
 
 
 
@@ -16557,7 +16452,7 @@ ipcMain.handle('obtener-factura-local', async (event, numFactura) => {
 
 
 
-        const resultados = stmt.all(criterio, criterio, busquedaLike);
+        const resultados = stmt.all(criterio, criterio, busquedaLike, criterio, busquedaLike);
 
 
 
@@ -18771,7 +18666,31 @@ ipcMain.handle('obtener-usuarios-locales', async (event) => {
 
 
 
-ipcMain.handle('leer-puertos', async () => await SerialPort.list());
+ipcMain.handle('leer-puertos', async () => {
+    let puertos = [];
+    try {
+        puertos = await SerialPort.list();
+    } catch (e) {
+        console.warn('[leer-puertos] SerialPort.list() falló:', e.message);
+    }
+    if (process.platform === 'win32') {
+        try {
+            const { execFileSync } = require('child_process');
+            const salida = execFileSync('reg', ['query', 'HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM'], { encoding: 'utf8' });
+            const existentes = new Set(puertos.map(p => String(p.path || '').toUpperCase()));
+            const matches = [...salida.matchAll(/REG_SZ\s+(\S+)/g)].map(m => m[1].trim());
+            for (const com of matches) {
+                if (/^COM\d+$/i.test(com) && !existentes.has(com.toUpperCase())) {
+                    puertos.push({ path: com.toUpperCase(), manufacturer: 'Virtual / Registro Windows', friendlyName: `${com.toUpperCase()} (Virtual/Serial)` });
+                    existentes.add(com.toUpperCase());
+                }
+            }
+        } catch (eReg) {
+            // Sin entradas extra en registro
+        }
+    }
+    return puertos;
+});
 
 
 
@@ -18896,37 +18815,30 @@ ipcMain.handle('sincronizar-categorias-local', async (event, categoriasArray) =>
 
 
 ipcMain.handle('obtener-auditoria-fiscal', async () => {
-
-
-
     try {
+        let ipMaestro = '127.0.0.1';
+        if (!(config.isServer === true || String(config.isServer).toLowerCase() === 'true')) {
+            try { ipMaestro = getIpMaestro() || config.serverIP || '127.0.0.1'; } catch (_) { ipMaestro = config.serverIP || '127.0.0.1'; }
+        }
+        try {
+            const response = await fetch(`http://${ipMaestro}:3000/api/maestro/auditoria-fiscal`, {
+                signal: AbortSignal.timeout(5000)
+            });
+            if (response.ok) {
+                const resJson = await response.json();
+                if (resJson && (resJson.exito || resJson.success)) {
+                    return { success: true, data: Array.isArray(resJson.data) ? resJson.data : [] };
+                }
+            }
+        } catch (_) {}
 
-
-
-        const stmt = db.prepare('SELECT * FROM auditoria_fiscal ORDER BY fecha DESC LIMIT 1000');
-
-
-
-        return stmt.all();
-
-
-
+        const targetDb = (typeof masterDbDirect !== 'undefined' && masterDbDirect) ? masterDbDirect : db;
+        const stmt = targetDb.prepare('SELECT * FROM auditoria_fiscal ORDER BY fecha DESC LIMIT 1000');
+        return { success: true, data: stmt.all() };
     } catch (error) {
-
-
-
         console.error("❌ Error obteniendo auditoria fiscal:", error.message);
-
-
-
-        return [];
-
-
-
+        return { success: false, message: error.message, data: [] };
     }
-
-
-
 });
 
 
@@ -30660,6 +30572,866 @@ ipcMain.handle('programar-maquina-fiscal', async (event, comandos, puerto) => {
 
 
 
+// ============================================================================
+// BLOQUE INTEGRACIÓN MÁQUINA FISCAL CG (CGTECHS - MODELO CG)
+// Protocolo JSON unificado sobre SERIAL (115200 8N1), REST (/cg) y TCP (\n)
+// ============================================================================
+(() => {
+    const netCG = require('net');
+
+    const CG_ERROR_MAP = {
+        21: 'Error en reloj / batería interna (RTC).',
+        25: 'Error en cristal del reloj: no está avanzando la hora.',
+        29: 'Modo WiFi ocupado con otro cliente.',
+        32: 'Error en secuencia del comando fiscal.',
+        33: 'Comando no válido para el estado actual (o falta salto de línea \\n en Serial).',
+        34: 'Comando no válido en modo entrenamiento.',
+        39: 'Error en Memoria Fiscal.',
+        42: 'No se puede comunicar con el terminal térmico interno.',
+        43: 'La fecha ya fue cambiada.',
+        45: 'Existen ventas, notas de crédito o débito en el periodo. Emita Reporte Z primero.',
+        46: 'No se puede cambiar fecha/hora anterior a un documento impreso.',
+        47: 'No se puede cambiar fecha/hora mayor a 24 horas desde el último Reporte Z.',
+        48: 'No se puede cambiar fecha/hora antes de la última factura emitida.',
+        49: 'No se puede cambiar fecha/hora antes de la última nota de crédito emitida.',
+        50: 'No se puede cambiar fecha/hora antes del último documento no fiscal emitido.',
+        51: 'Comando no existe en el firmware CG.',
+        52: 'Error en descripción del artículo (vacía o excede 512 caracteres).',
+        53: 'Error en cantidad del artículo.',
+        54: 'Error: precio del artículo en cero.',
+        55: 'Error en precio del artículo.',
+        56: 'Desborde en totales del documento.',
+        57: 'Desborde en acumuladores del Reporte Z. Emita un Reporte Z.',
+        58: 'Porcentaje de descuento mayor o igual al 100%.',
+        59: 'Error aritmético en el cálculo del documento.',
+        60: 'Desborde de total en IVA.',
+        61: 'Desborde de acumulador de IVA del Reporte Z.',
+        62: 'Desborde de acumulador Total del Reporte Z.',
+        63: 'Error en memoria de trabajo.',
+        64: 'Memoria Fiscal Agotada (límite de 2.000 Reportes Z alcanzado).',
+        65: 'Error en direcciones de memoria de trabajo.',
+        66: 'Memoria de auditoría agotada (16 GB llenos).',
+        67: 'Error en código de verificación de trama (JSON corrupto o truncado).',
+        68: 'Se envió un comando ESC no válido al puerto fiscal CG.',
+        69: 'Máquina Fiscal CG no fiscalizada.',
+        70: 'Error en el subtotal del documento.',
+        71: 'Es necesario realizar el Cierre de Jornada Fiscal (imprimir Reporte Z) antes de facturar.',
+        72: 'Texto fiscal no válido.',
+        73: 'Texto no fiscal no válido.',
+        74: 'Tasa de IVA no registrada en la máquina fiscal CG.',
+        75: 'El monto del artículo no puede ser cero.',
+        76: 'Tasas de impuesto IVA no registradas.',
+        77: 'Desbordamiento en cantidad por precio del artículo.',
+        78: 'El monto del impuesto IVA no puede ser cero.',
+        79: 'El precio del artículo es menor al mínimo permitido.',
+        80: 'Falla en el terminal térmico.',
+        81: 'Impresora fiscal CG sin papel térmico (80 mm).',
+        82: 'Tapa de la impresora fiscal CG abierta.',
+        83: 'El monto del impuesto IGTF no puede ser cero.',
+        84: 'El subtotal del documento fiscal no puede ser cero.',
+        85: 'La factura ya está pagada en su totalidad.',
+        86: 'No se encontraron documentos para auditoría en el rango de fechas.',
+        87: 'No se encontraron documentos para auditoría en el rango de números.',
+        88: 'Error consultando reporte de Memoria Fiscal.',
+        89: 'Error consultando reporte de Memoria de Auditoría.',
+        90: 'No existen Reportes Z para los parámetros especificados.',
+        91: 'No existen documentos para los parámetros de Auditoría especificados.',
+        92: 'Error con reloj, fecha y hora (RTC).',
+        93: 'Error con reloj, fecha y hora (RTC).',
+        95: 'Integridad de datos comprometida (error 1).',
+        96: 'Integridad de datos comprometida (error 2).',
+        97: 'Integridad de datos comprometida (error 3).',
+        98: 'Error en forma de pago (id fuera de 1..16 o monto inválido).',
+        99: 'Falla en el sensor de cortar papel (guillotina térmica).',
+        100: 'Comando no válido para el estado actual (posible documento abierto previo).',
+        101: 'Máquina ya fiscalizada.',
+        102: 'Integridad de datos comprometida (error 4).',
+        103: 'Integridad de datos comprometida (error 5).',
+        104: 'Error leyendo memoria de trabajo.',
+        105: 'Falla en archivo de memoria de trabajo.',
+        106: 'Error en índice de memoria fiscal.',
+        107: 'Error en índice de memoria fiscal.',
+        108: 'Error físico en memoria de trabajo.',
+        109: 'Error físico en memoria de trabajo.',
+        110: 'Error en datos de memoria de auditoría.',
+        111: 'Error en memoria de auditoría.',
+        112: 'Se requiere cambiar tasas IVA.',
+        113: 'Falla en memoria de auditoría.',
+        114: 'Error crítico de integridad de datos (1-2-3).',
+        115: 'Error crítico de integridad de datos (2).',
+        116: 'Error escribiendo en memoria fiscal.',
+        117: 'Error leyendo memoria fiscal.'
+    };
+
+    function decodificarErrorCG(statusObj) {
+        const code = Number(statusObj?.error_code ?? -1);
+        let base = CG_ERROR_MAP[code];
+        if (!base && code >= 1 && code <= 20) {
+            base = `Error en campo de datos del comando JSON (código ${code}).`;
+        }
+        if (!base) {
+            base = `Error fiscal CG (código ${code >= 0 ? code : 'desconocido'}).`;
+        }
+        const detalles = Array.isArray(statusObj?.errors)
+            ? statusObj.errors.map(e => e?.message || e?.code || '').filter(Boolean).join(' | ')
+            : '';
+        return detalles ? `[CG-${code}] ${base} (${detalles})` : `[CG-${code}] ${base}`;
+    }
+
+    let cgMutexPromise = Promise.resolve();
+    function encolarOperacionCG(fn) {
+        const siguiente = cgMutexPromise.then(() => fn(), () => fn());
+        cgMutexPromise = siguiente.catch(() => {});
+        return siguiente;
+    }
+
+    function normalizarConfigCG(cgConfig) {
+        if (typeof cgConfig === 'string') {
+            return {
+                transporte: 'SERIAL',
+                puerto_com: cgConfig.trim().toUpperCase(),
+                baud_rate: 115200,
+                host: '127.0.0.1',
+                puerto_red: 80,
+                timeout_ms: 25000,
+                indice_pago_cambio: 1,
+                imprimir_ctrl_interno: true
+            };
+        }
+        const c = cgConfig && typeof cgConfig === 'object' ? cgConfig : {};
+        const transporteRaw = String(c.transporte || 'SERIAL').trim().toUpperCase();
+        const transporte = ['SERIAL', 'REST', 'TCP'].includes(transporteRaw) ? transporteRaw : 'SERIAL';
+        return {
+            transporte,
+            puerto_com: String(c.puerto_com || c.puerto || '').trim().toUpperCase(),
+            baud_rate: Number(c.baud_rate) || 115200,
+            host: String(c.host || '127.0.0.1').trim(),
+            puerto_red: Number(c.puerto_red || c.port) || (transporte === 'REST' ? 80 : 62466),
+            timeout_ms: Math.max(3000, Number(c.timeout_ms) || 25000),
+            indice_pago_cambio: Math.min(12, Math.max(1, Number(c.indice_pago_cambio) || 1)),
+            imprimir_ctrl_interno: c.imprimir_ctrl_interno !== false
+        };
+    }
+
+    function parsearJsonCG(rawStr, cmdName) {
+        const texto = String(rawStr || '').trim();
+        if (!texto) {
+            throw new Error(`Respuesta vacía de la máquina fiscal CG en comando "${cmdName}".`);
+        }
+        try {
+            return JSON.parse(texto);
+        } catch (errParse) {
+            const ini = texto.indexOf('{');
+            const fin = texto.lastIndexOf('}');
+            if (ini !== -1 && fin > ini) {
+                return JSON.parse(texto.slice(ini, fin + 1));
+            }
+            throw new Error(`Respuesta JSON inválida de la máquina fiscal CG en "${cmdName}": ${texto.slice(0, 160)}`);
+        }
+    }
+
+    async function enviarComandoRestCG(cfg, payloadObj, timeoutMs) {
+        const hostLimpio = cfg.host.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+        const url = `http://${hostLimpio}:${cfg.puerto_red}/cg`;
+        const resp = await axios.post(url, payloadObj, {
+            headers: { 'Content-Type': 'application/json' },
+            timeout: timeoutMs,
+            validateStatus: () => true
+        });
+        if (resp.data && typeof resp.data === 'object') {
+            return resp.data;
+        }
+        return parsearJsonCG(resp.data, payloadObj.cmd);
+    }
+
+    function enviarComandoTcpCG(cfg, payloadObj, timeoutMs) {
+        return new Promise((resolve, reject) => {
+            const socket = new netCG.Socket();
+            let buffer = '';
+            let resuelto = false;
+            const hostLimpio = cfg.host.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+
+            const finalizar = (err, data) => {
+                if (resuelto) return;
+                resuelto = true;
+                clearTimeout(timer);
+                try { socket.destroy(); } catch (_) {}
+                if (err) reject(err);
+                else resolve(data);
+            };
+
+            const timer = setTimeout(() => {
+                finalizar(new Error(`Timeout (${timeoutMs} ms) esperando respuesta TCP de máquina fiscal CG (${hostLimpio}:${cfg.puerto_red}) en "${payloadObj.cmd}".`));
+            }, timeoutMs);
+
+            socket.on('data', (chunk) => {
+                buffer += chunk.toString('utf8');
+                const idxNl = buffer.indexOf('\n');
+                if (idxNl !== -1) {
+                    const linea = buffer.slice(0, idxNl).trim();
+                    if (linea) {
+                        try {
+                            finalizar(null, parsearJsonCG(linea, payloadObj.cmd));
+                        } catch (e) {
+                            finalizar(e);
+                        }
+                    }
+                }
+            });
+
+            socket.on('end', () => {
+                if (!resuelto) {
+                    try {
+                        finalizar(null, parsearJsonCG(buffer, payloadObj.cmd));
+                    } catch (e) {
+                        finalizar(e);
+                    }
+                }
+            });
+
+            socket.on('error', (err) => {
+                finalizar(new Error(`Error de conexión TCP con máquina fiscal CG (${hostLimpio}:${cfg.puerto_red}): ${err.message}`));
+            });
+
+            socket.connect(cfg.puerto_red, hostLimpio, () => {
+                socket.write(JSON.stringify(payloadObj) + '\n', 'utf8');
+            });
+        });
+    }
+
+    async function ejecutarSesionCG(cgConfig, fn) {
+        const cfg = normalizarConfigCG(cgConfig);
+
+        if (cfg.transporte === 'REST') {
+            if (!cfg.host || !cfg.puerto_red) {
+                throw new Error('Configuración REST CG incompleta: especifique Host/IP y Puerto.');
+            }
+            const enviar = (payloadObj, timeoutOverride) => enviarComandoRestCG(cfg, payloadObj, timeoutOverride || cfg.timeout_ms);
+            return await fn(enviar, cfg);
+        }
+
+        if (cfg.transporte === 'TCP') {
+            if (!cfg.host || !cfg.puerto_red) {
+                throw new Error('Configuración TCP CG incompleta: especifique Host/IP y Puerto.');
+            }
+            const enviar = (payloadObj, timeoutOverride) => enviarComandoTcpCG(cfg, payloadObj, timeoutOverride || cfg.timeout_ms);
+            return await fn(enviar, cfg);
+        }
+
+        // SERIAL (USB / com0com) — mantiene el puerto abierto durante toda la transacción
+        if (!cfg.puerto_com) {
+            throw new Error('Configuración Serial CG incompleta: especifique el Puerto COM.');
+        }
+
+        const port = new SerialPort({
+            path: cfg.puerto_com,
+            baudRate: cfg.baud_rate || 115200,
+            dataBits: 8,
+            parity: 'none',
+            stopBits: 1,
+            rtscts: false,
+            xon: false,
+            xoff: false,
+            autoOpen: false
+        });
+
+        await new Promise((resolve, reject) => {
+            port.open((err) => {
+                if (err) reject(new Error(`No se pudo abrir ${cfg.puerto_com} (115200 8N1): ${err.message}`));
+                else resolve();
+            });
+        });
+
+        const enviarSerial = (payloadObj, timeoutOverride) => {
+            const timeoutMs = timeoutOverride || cfg.timeout_ms;
+            return new Promise((resolve, reject) => {
+                let buffer = '';
+                let terminado = false;
+
+                const limpiar = () => {
+                    clearTimeout(timer);
+                    port.removeListener('data', onData);
+                    port.removeListener('error', onError);
+                };
+
+                const terminar = (err, data) => {
+                    if (terminado) return;
+                    terminado = true;
+                    limpiar();
+                    if (err) reject(err);
+                    else resolve(data);
+                };
+
+                const onData = (chunk) => {
+                    buffer += chunk.toString('utf8');
+                    const idxNl = buffer.indexOf('\n');
+                    if (idxNl !== -1) {
+                        const linea = buffer.slice(0, idxNl).trim();
+                        if (linea) {
+                            try {
+                                terminar(null, parsearJsonCG(linea, payloadObj.cmd));
+                            } catch (e) {
+                                terminar(e);
+                            }
+                        }
+                        return;
+                    }
+                    const trimmed = buffer.trim();
+                    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+                        try {
+                            const parsed = JSON.parse(trimmed);
+                            terminar(null, parsed);
+                        } catch (_) {
+                            // Esperar más bytes
+                        }
+                    }
+                };
+
+                const onError = (err) => {
+                    terminar(new Error(`Error serial en ${cfg.puerto_com}: ${err.message}`));
+                };
+
+                const timer = setTimeout(() => {
+                    terminar(new Error(`Timeout (${timeoutMs} ms) esperando respuesta en ${cfg.puerto_com} para "${payloadObj.cmd}".`));
+                }, timeoutMs);
+
+                port.on('data', onData);
+                port.on('error', onError);
+
+                port.write(JSON.stringify(payloadObj) + '\n', 'utf8', (errWrite) => {
+                    if (errWrite) {
+                        terminar(new Error(`Error escribiendo en ${cfg.puerto_com}: ${errWrite.message}`));
+                    }
+                });
+            });
+        };
+
+        try {
+            return await fn(enviarSerial, cfg);
+        } finally {
+            await new Promise((resolve) => {
+                try {
+                    if (port.isOpen) {
+                        port.close(() => resolve());
+                    } else {
+                        resolve();
+                    }
+                } catch (_) {
+                    resolve();
+                }
+            });
+        }
+    }
+
+    function assertOkCG(res, nombreCmd) {
+        if (!res || !res.status || res.status.success !== true || Number(res.status.error_code || 0) !== 0) {
+            const err = new Error(res?.status ? decodificarErrorCG(res.status) : `Sin estado válido en respuesta de "${nombreCmd}".`);
+            err.errorCode = Number(res?.status?.error_code ?? -1);
+            err.cgStatus = res?.status || null;
+            throw err;
+        }
+        return res;
+    }
+
+    function fechaCGaISO(fechaStr) {
+        const s = String(fechaStr || '').trim();
+        const m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        return s;
+    }
+
+    function extraerResumenIvaCG(bloque) {
+        const res = {
+            exento: Number(bloque?.exento || 0) / 100,
+            base1: 0, impuesto1: 0,
+            base2: 0, impuesto2: 0,
+            base3: 0, impuesto3: 0
+        };
+        const arr = Array.isArray(bloque?.iva) ? bloque.iva : [];
+        for (const row of arr) {
+            const tasa = Number(row?.tasa_iva || 0);
+            const bi = Number(row?.bi || 0) / 100;
+            const imp = Number(row?.monto_iva || 0) / 100;
+            if (tasa === 1600) {
+                res.base1 += bi; res.impuesto1 += imp;
+            } else if (tasa === 800) {
+                res.base2 += bi; res.impuesto2 += imp;
+            } else if (tasa === 3100) {
+                res.base3 += bi; res.impuesto3 += imp;
+            }
+        }
+        return res;
+    }
+
+    function extraerTotalIgtfCG(bloqueIgtf) {
+        const arr = Array.isArray(bloqueIgtf?.igtf) ? bloqueIgtf.igtf : [];
+        return arr.reduce((acc, row) => acc + (Number(row?.monto_igtf || 0) / 100), 0);
+    }
+
+    // 1. Consultar estado, serial, firmware y contadores
+    ipcMain.handle('cg-consultar-estado', async (event, cgConfig) => {
+        return encolarOperacionCG(async () => {
+            try {
+                return await ejecutarSesionCG(cgConfig, async (enviar, cfg) => {
+                    const resSerial = assertOkCG(await enviar({ cmd: 'querySerial' }), 'querySerial');
+                    let firmware = null;
+                    try {
+                        const resFw = await enviar({ cmd: 'queryFirmware' });
+                        if (resFw?.status?.success) firmware = resFw.data || null;
+                    } catch (_) {}
+                    const resStatus = assertOkCG(await enviar({ cmd: 'queryStatus', data: { query: 'normal' } }), 'queryStatus');
+                    const cont = resStatus.data?.contadores || {};
+                    return {
+                        success: true,
+                        marca: 'CG',
+                        modelo: 'CG',
+                        transporte: cfg.transporte,
+                        serial: resSerial.data?.serial || '',
+                        rif: resSerial.data?.rif || '',
+                        fabricante: resSerial.data?.fabricante || 'CGTECHS, C.A.',
+                        firmware,
+                        fecha: resStatus.data?.fecha || '',
+                        hora: resStatus.data?.hora || '',
+                        nroFactura: String(cont.NroUltFac ?? 0).padStart(8, '0'),
+                        nroZ: String(cont.NroUltRptZ ?? 0).padStart(4, '0'),
+                        contadores: cont,
+                        fechas: resStatus.data?.fechas || {}
+                    };
+                });
+            } catch (error) {
+                console.error('[CG] Error en cg-consultar-estado:', error.message);
+                return {
+                    success: false,
+                    errorType: 'CG_ERROR',
+                    errorCode: error.errorCode ?? -1,
+                    msg: error.message
+                };
+            }
+        });
+    });
+
+    // 2. Emitir documento transaccional (FACTURA, NOTA_CREDITO, NOTA_DEBITO, NO_FISCAL)
+    ipcMain.handle('cg-emitir-documento', async (event, payload) => {
+        const { tipo, documento, cgConfig } = payload || {};
+        return encolarOperacionCG(async () => {
+            try {
+                return await ejecutarSesionCG(cgConfig, async (enviar, cfg) => {
+                    const doc = documento && typeof documento === 'object' ? documento : {};
+
+                    // --- CASO DOCUMENTO NO FISCAL (DNF) ---
+                    if (tipo === 'NO_FISCAL') {
+                        let dnfAbierto = false;
+                        try {
+                            assertOkCG(await enviar({ cmd: 'openNf' }), 'openNf');
+                            dnfAbierto = true;
+                            const lineas = Array.isArray(doc.lineas) ? doc.lineas : [];
+                            for (const l of lineas) {
+                                const text = String(typeof l === 'string' ? l : (l?.text || '')).trim();
+                                if (!text) continue;
+                                assertOkCG(await enviar({
+                                    cmd: 'addTextNf',
+                                    data: {
+                                        text,
+                                        center: Boolean(l?.center),
+                                        bold: Boolean(l?.bold),
+                                        double: Boolean(l?.double)
+                                    }
+                                }), 'addTextNf');
+                            }
+                            if (doc.codigoBarra?.code) {
+                                assertOkCG(await enviar({ cmd: 'printBar', data: doc.codigoBarra }), 'printBar');
+                            }
+                            if (doc.codigoQR?.content) {
+                                assertOkCG(await enviar({ cmd: 'printQR', data: doc.codigoQR }), 'printQR');
+                            }
+                            const resClose = assertOkCG(await enviar({ cmd: 'closeNf' }), 'closeNf');
+                            dnfAbierto = false;
+                            return {
+                                success: true,
+                                noFiscal: true,
+                                numeroDNF: resClose.data?.numero ?? null,
+                                tipoDocumento: resClose.data?.tipo_documento || 'No Fiscal'
+                            };
+                        } catch (errDnf) {
+                            if (dnfAbierto) {
+                                try { await enviar({ cmd: 'closeNf' }, 5000); } catch (_) {}
+                            }
+                            throw errDnf;
+                        }
+                    }
+
+                    // --- CASO DOCUMENTO FISCAL (FACTURA / NOTA_CREDITO / NOTA_DEBITO) ---
+                    let serialImpresora = String(doc.serialCache || '').trim();
+                    if (!serialImpresora) {
+                        const resSerial = assertOkCG(await enviar({ cmd: 'querySerial' }), 'querySerial');
+                        serialImpresora = String(resSerial.data?.serial || '').trim();
+                    }
+
+                    let docAbierto = false;
+                    let cierreParcialEnviado = false;
+
+                    try {
+                        // 1. Abrir documento
+                        const cliData = doc.cliente || {};
+                        if (tipo === 'NOTA_CREDITO' || tipo === 'NOTA_DEBITO') {
+                            const ref = doc.facturaAfectada || {};
+                            const invRef = String(ref.inv || '').replace(/[^0-9]/g, '');
+                            const serialRef = String(ref.serial || serialImpresora || '').trim();
+                            const dateRef = String(ref.date || '').trim();
+                            const timeRef = String(ref.time || '00:00').trim().slice(0, 5);
+                            if (!invRef) {
+                                throw new Error(`Falta el número físico de la factura afectada para emitir ${tipo === 'NOTA_CREDITO' ? 'Nota de Crédito' : 'Nota de Débito'} CG.`);
+                            }
+                            if (!serialRef) {
+                                throw new Error(`Falta el serial de la máquina fiscal de la factura afectada para emitir ${tipo === 'NOTA_CREDITO' ? 'Nota de Crédito' : 'Nota de Débito'} CG.`);
+                            }
+                            if (!/^\d{2}-\d{2}-\d{4}$/.test(dateRef)) {
+                                throw new Error(`Fecha de factura afectada inválida ("${dateRef}"). Formato requerido por CG: DD-MM-YYYY.`);
+                            }
+                            const cmdOpen = (tipo === 'NOTA_CREDITO') ? 'openNc' : 'openNd';
+                            assertOkCG(await enviar({
+                                cmd: cmdOpen,
+                                data: {
+                                    cli: String(cliData.cli || ''),
+                                    rif: String(cliData.rif || ''),
+                                    address: String(cliData.address || ''),
+                                    inv: invRef.padStart(8, '0').slice(-8),
+                                    serial: serialRef,
+                                    date: dateRef,
+                                    time: /^\d{2}:\d{2}$/.test(timeRef) ? timeRef : '00:00'
+                                }
+                            }), cmdOpen);
+                        } else {
+                            assertOkCG(await enviar({
+                                cmd: 'openF',
+                                data: {
+                                    cli: String(cliData.cli || ''),
+                                    rif: String(cliData.rif || ''),
+                                    address: String(cliData.address || '')
+                                }
+                            }), 'openF');
+                        }
+                        docAbierto = true;
+
+                        // 2. Textos iniciales opcionales
+                        const textosInicio = Array.isArray(doc.textosInicio) ? doc.textosInicio : [];
+                        for (const t of textosInicio) {
+                            const text = String(typeof t === 'string' ? t : (t?.text || '')).trim();
+                            if (!text) continue;
+                            assertOkCG(await enviar({
+                                cmd: 'addText',
+                                data: {
+                                    text,
+                                    center: Boolean(t?.center),
+                                    bold: Boolean(t?.bold),
+                                    double: Boolean(t?.double)
+                                }
+                            }), 'addText');
+                        }
+
+                        // 3. Ítems
+                        const items = Array.isArray(doc.items) ? doc.items : [];
+                        if (items.length === 0) {
+                            throw new Error('No hay ítems válidos para emitir en la máquina fiscal CG.');
+                        }
+                        for (const it of items) {
+                            assertOkCG(await enviar({
+                                cmd: 'addItem',
+                                data: {
+                                    desc: String(it.desc || 'PRODUCTO').slice(0, 512),
+                                    qty: Math.round(Number(it.qty) || 0),
+                                    price: Math.round(Number(it.price) || 0),
+                                    tax_iva: String(it.tax_iva ?? '0'),
+                                    incl_tax: it.incl_tax === 's' ? 's' : 'n'
+                                }
+                            }), 'addItem');
+                        }
+
+                        // 4. Descuentos por alícuota (opcionales)
+                        const descuentos = Array.isArray(doc.descuentos) ? doc.descuentos : [];
+                        for (const d of descuentos) {
+                            if (!d || !(Number(d.value) > 0)) continue;
+                            assertOkCG(await enviar({
+                                cmd: 'discount',
+                                data: {
+                                    desc: String(d.desc || 'Descuento'),
+                                    value: Math.round(Number(d.value)),
+                                    type: d.type === 'p' ? 'p' : 'a',
+                                    tax_iva: String(d.tax_iva ?? '0')
+                                }
+                            }), 'discount');
+                        }
+
+                        // 5. Código de barras / QR (opcionales)
+                        if (doc.codigoBarra?.code) {
+                            assertOkCG(await enviar({ cmd: 'printBar', data: doc.codigoBarra }), 'printBar');
+                        }
+                        if (doc.codigoQR?.content) {
+                            assertOkCG(await enviar({ cmd: 'printQR', data: doc.codigoQR }), 'printQR');
+                        }
+
+                        // 6. Pagos (addPay) solo para FACTURA y NOTA_CREDITO (en ND no aplica según manual CG)
+                        if (tipo !== 'NOTA_DEBITO') {
+                            const pagosRaw = Array.isArray(doc.pagos) ? doc.pagos : [];
+                            const pagosValidos = pagosRaw
+                                .map(p => ({ id: Math.round(Number(p.id) || 0), amount: Math.round(Number(p.amount) || 0) }))
+                                .filter(p => p.id >= 1 && p.id <= 16 && p.amount > 0);
+
+                            const pagosLocales = pagosValidos.filter(p => p.id <= 12);
+                            const pagosDivisas = pagosValidos.filter(p => p.id >= 13);
+
+                            for (const p of pagosLocales) {
+                                const resPay = await enviar({ cmd: 'addPay', data: { id: p.id, amount: p.amount } });
+                                if (resPay?.status?.error_code === 85) break; // Factura ya pagada
+                                assertOkCG(resPay, 'addPay');
+                            }
+
+                            for (const p of pagosDivisas) {
+                                const resPay = await enviar({ cmd: 'addPay', data: { id: p.id, amount: p.amount } });
+                                if (resPay?.status?.error_code === 85) break; // Factura ya pagada
+                                assertOkCG(resPay, 'addPay');
+                            }
+
+                            if (pagosDivisas.length > 0 || pagosLocales.length > 0) {
+                                try {
+                                    const resQPay = await enviar({ cmd: 'queryPayments' });
+                                    if (resQPay?.status?.success && resQPay.data) {
+                                        const totalFac = Number(resQPay.data.total_factura || 0);
+                                        const totalPag = Number(resQPay.data.total_pagos || 0);
+                                        const faltante = totalFac - totalPag;
+                                        if (faltante > 0) {
+                                            const resAjuste = await enviar({
+                                                cmd: 'addPay',
+                                                data: { id: cfg.indice_pago_cambio || 1, amount: Math.round(faltante) }
+                                            });
+                                            if (resAjuste?.status?.error_code !== 85) {
+                                                assertOkCG(resAjuste, 'addPay(ajuste)');
+                                            }
+                                        }
+                                    }
+                                } catch (errQPay) {
+                                    console.warn('[CG] Aviso al verificar queryPayments:', errQPay.message);
+                                }
+                            }
+                        }
+
+                        // 7. Cierre Total
+                        const resClose = assertOkCG(await enviar({ cmd: 'closeF', data: { type: 't' } }), 'closeF');
+                        docAbierto = false;
+                        cierreParcialEnviado = true;
+
+                        const nroNumero = resClose.data?.numero ?? 0;
+                        const numeroFacturaPad = String(nroNumero).padStart(8, '0');
+
+                        // 8. Consultar fecha/hora/nroZ exactos del RTC fiscal
+                        let fechaRtc = '';
+                        let horaRtc = '';
+                        let nroZ = '0000';
+                        try {
+                            const resSt = await enviar({ cmd: 'queryStatus', data: { query: 'normal' } });
+                            if (resSt?.status?.success && resSt.data) {
+                                fechaRtc = resSt.data.fecha || '';
+                                horaRtc = resSt.data.hora || '';
+                                nroZ = String(resSt.data.contadores?.NroUltRptZ ?? 0).padStart(4, '0');
+                            }
+                        } catch (_) {}
+
+                        return {
+                            success: true,
+                            numeroFactura: numeroFacturaPad,
+                            serialImpresora,
+                            fecha: fechaRtc,
+                            hora: horaRtc,
+                            numeroZ: nroZ,
+                            tipoDocumento: resClose.data?.tipo_documento || tipo
+                        };
+                    } catch (errDoc) {
+                        if (docAbierto && !cierreParcialEnviado) {
+                            try {
+                                await enviar({ cmd: 'cancelF' }, 8000);
+                                console.log('[CG] Auto-rollback cancelF ejecutado correctamente tras error.');
+                            } catch (errCancel) {
+                                console.error('[CG] No se pudo ejecutar cancelF de rollback:', errCancel.message);
+                            }
+                        }
+                        throw errDoc;
+                    }
+                });
+            } catch (error) {
+                console.error('[CG] Error en cg-emitir-documento:', error.message);
+                return {
+                    success: false,
+                    errorType: 'CG_ERROR',
+                    errorCode: error.errorCode ?? -1,
+                    msg: error.message
+                };
+            }
+        });
+    });
+
+    // 3. Emitir Reportes (X, X_CONSULTA, Z, MEMORIA_FISCAL, AUDITORIA)
+    ipcMain.handle('cg-emitir-reporte', async (event, payload) => {
+        const { tipoReporte, params, cgConfig } = payload || {};
+        return encolarOperacionCG(async () => {
+            try {
+                return await ejecutarSesionCG(cgConfig, async (enviar) => {
+                    const p = params && typeof params === 'object' ? params : {};
+                    const t = String(tipoReporte || '').toUpperCase();
+
+                    if (t === 'X' || t === 'X_CONSULTA') {
+                        const res = assertOkCG(await enviar({ cmd: 'rptX', data: { query_only: t === 'X_CONSULTA' } }, 35000), 'rptX');
+                        const ventas = extraerResumenIvaCG(res.data?.Ventas);
+                        return {
+                            success: true,
+                            tipoReporte: 'X',
+                            numeroZ: String(res.data?.nro_dnf ?? 0).padStart(4, '0'),
+                            fechaEmision: fechaCGaISO(res.data?.fecha),
+                            horaEmision: res.data?.hora || '',
+                            ...ventas,
+                            igtf: extraerTotalIgtfCG(res.data?.['IGTF ventas']),
+                            rawData: JSON.stringify(res.data || {})
+                        };
+                    }
+
+                    if (t === 'Z') {
+                        const res = assertOkCG(await enviar({ cmd: 'rptZ' }, 45000), 'rptZ');
+                        let ultimaFactura = '00000000';
+                        try {
+                            const resSt = await enviar({ cmd: 'queryStatus', data: { query: 'normal' } });
+                            if (resSt?.status?.success) {
+                                ultimaFactura = String(resSt.data?.contadores?.NroUltFac ?? 0).padStart(8, '0');
+                            }
+                        } catch (_) {}
+                        const ventas = extraerResumenIvaCG(res.data?.Ventas);
+                        return {
+                            success: true,
+                            tipoReporte: 'Z',
+                            numeroZ: String(res.data?.nro_z ?? 0).padStart(4, '0'),
+                            fechaEmision: fechaCGaISO(res.data?.fecha),
+                            horaEmision: res.data?.hora || '',
+                            ultimaFactura,
+                            ...ventas,
+                            igtf: extraerTotalIgtfCG(res.data?.['IGTF ventas']),
+                            rawData: JSON.stringify(res.data || {})
+                        };
+                    }
+
+                    if (t === 'MEMORIA_FISCAL') {
+                        const res = assertOkCG(await enviar({
+                            cmd: 'rptF',
+                            data: {
+                                mode: p.mode === 'number' ? 'number' : 'date',
+                                from: p.from,
+                                to: p.to,
+                                type: p.type || 'print'
+                            }
+                        }, 60000), 'rptF');
+                        return { success: true, tipoReporte: 'MEMORIA_FISCAL', data: res.data || {} };
+                    }
+
+                    if (t === 'AUDITORIA') {
+                        const filtroEs = String(p.filter || 'factura');
+                        const mapaEn = {
+                            factura: 'invoice',
+                            nota_credito: 'credit_note',
+                            nota_debito: 'debit_note',
+                            no_fiscal: 'non_fiscal',
+                            todos: 'all'
+                        };
+                        let res = await enviar({
+                            cmd: 'rptA',
+                            data: {
+                                mode: p.mode === 'date' ? 'date' : 'number',
+                                from: p.from,
+                                to: p.to,
+                                filter: filtroEs,
+                                print: p.print !== false
+                            }
+                        }, 60000);
+                        const ec = Number(res?.status?.error_code || 0);
+                        if (!res?.status?.success && ec >= 1 && ec <= 20 && mapaEn[filtroEs]) {
+                            res = await enviar({
+                                cmd: 'rptA',
+                                data: {
+                                    mode: p.mode === 'date' ? 'date' : 'number',
+                                    from: p.from,
+                                    to: p.to,
+                                    filter: mapaEn[filtroEs],
+                                    print: p.print !== false
+                                }
+                            }, 60000);
+                        }
+                        assertOkCG(res, 'rptA');
+                        return { success: true, tipoReporte: 'AUDITORIA', data: res.data || {} };
+                    }
+
+                    throw new Error(`Tipo de reporte CG no soportado: ${tipoReporte}`);
+                });
+            } catch (error) {
+                console.error('[CG] Error en cg-emitir-reporte:', error.message);
+                return {
+                    success: false,
+                    errorType: 'CG_ERROR',
+                    errorCode: error.errorCode ?? -1,
+                    msg: error.message
+                };
+            }
+        });
+    });
+
+    // 4. Configurar formas de pago (confPMTS + confChangePMTS + queryPMTS)
+    ipcMain.handle('cg-configurar-pagos', async (event, payload) => {
+        const { pagosConfig, indiceCambio, cgConfig } = payload || {};
+        return encolarOperacionCG(async () => {
+            try {
+                return await ejecutarSesionCG(cgConfig, async (enviar) => {
+                    if (Array.isArray(pagosConfig) && pagosConfig.length > 0) {
+                        assertOkCG(await enviar({ cmd: 'confPMTS', data: { config: pagosConfig } }), 'confPMTS');
+                    }
+                    if (indiceCambio && Number(indiceCambio) >= 1 && Number(indiceCambio) <= 16) {
+                        assertOkCG(await enviar({ cmd: 'confChangePMTS', data: { index: Math.round(Number(indiceCambio)) } }), 'confChangePMTS');
+                    }
+                    const resQuery = assertOkCG(await enviar({ cmd: 'queryPMTS' }), 'queryPMTS');
+                    return { success: true, formas_pago: resQuery.data?.formas_pago || [] };
+                });
+            } catch (error) {
+                console.error('[CG] Error en cg-configurar-pagos:', error.message);
+                return {
+                    success: false,
+                    errorType: 'CG_ERROR',
+                    errorCode: error.errorCode ?? -1,
+                    msg: error.message
+                };
+            }
+        });
+    });
+
+    // 5. Comando JSON directo para diagnóstico / soporte
+    ipcMain.handle('cg-comando-directo', async (event, payload) => {
+        const { comando, cgConfig } = payload || {};
+        const cmdObj = payload?.payload || comando;
+        return encolarOperacionCG(async () => {
+            try {
+                return await ejecutarSesionCG(cgConfig, async (enviar) => {
+                    const res = await enviar(cmdObj);
+                    return { success: Boolean(res?.status?.success), response: res };
+                });
+            } catch (error) {
+                console.error('[CG] Error en cg-comando-directo:', error.message);
+                return {
+                    success: false,
+                    errorType: 'CG_ERROR',
+                    errorCode: error.errorCode ?? -1,
+                    msg: error.message
+                };
+            }
+        });
+    });
+})();
+// ============================================================================
+// FIN BLOQUE INTEGRACIÓN MÁQUINA FISCAL CG
+// ============================================================================
+
 function calcularChecksum(trama) {
 
 
@@ -33390,13 +34162,9 @@ async function createWindow() {
         gestorConsolas.aplicarPreferencia(showConsoleEnabled, win);
         if (showConsoleEnabled) {
             gestorConsolas.acoplarVentana(win);
-            console.log("🛠️ Consola de desarrollo persistente desplegada automáticamente al iniciar.");
+            console.log("🛠️ Consola del sistema (CMD) desplegada automáticamente al iniciar.");
         }
-    } catch (eConsInit) {
-        if (showConsoleEnabled && win && !win.isDestroyed()) {
-            win.webContents.openDevTools({ mode: 'detach' });
-        }
-    }
+    } catch (eConsInit) {}
 
 
 
@@ -38757,6 +39525,18 @@ app.on('before-quit', () => {
     } catch (_) {}
     try {
         gestorConsolas.cerrarTodo();
+    } catch (_) {}
+    try {
+        if (db && db.open) {
+            try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch (_) {}
+            db.close();
+        }
+    } catch (_) {}
+    try {
+        if (masterDbDirect && masterDbDirect.open) {
+            try { masterDbDirect.pragma('wal_checkpoint(TRUNCATE)'); } catch (_) {}
+            masterDbDirect.close();
+        }
     } catch (_) {}
 });
 

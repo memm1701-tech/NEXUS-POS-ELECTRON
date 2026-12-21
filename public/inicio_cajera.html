@@ -347,25 +347,45 @@ window.descargandoFondo = false;
     let app = null;
     let db = null;
 
-    // --- LÓGICA Y VIGILANTE DE VENCIMIENTO DEL PLAN DE EMPRESA ---
+    // --- LÓGICA Y VIGILANTE DE ESTADO Y VENCIMIENTO DEL PLAN DE EMPRESA ---
     function esPlanVencido(planObjeto) {
-        if (!planObjeto) return false;
+        if (!planObjeto) return true;
         try {
-            let plan = planObjeto;
+            let obj = planObjeto;
             if (typeof planObjeto === 'string') {
-                plan = JSON.parse(planObjeto);
+                obj = JSON.parse(planObjeto);
             }
-            const fechaStr = plan.fecha_vencimiento || (plan.plan && plan.plan.fecha_vencimiento);
-            if (!fechaStr) return false;
+            if (!obj || typeof obj !== 'object') return true;
 
-            const fVenc = new Date(fechaStr + "T00:00:00");
+            if (obj.activo === false) return true;
+            if (obj.estado !== undefined && obj.estado !== null && String(obj.estado).trim() !== '') {
+                if (String(obj.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+            }
+
+            const plan = (obj.plan && typeof obj.plan === 'object') ? obj.plan : obj;
+            if (!plan || typeof plan !== 'object') return true;
+
+            if (plan.activo === false) return true;
+            if (plan.estado !== undefined && plan.estado !== null && String(plan.estado).trim() !== '') {
+                if (String(plan.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+            }
+
+            const fechaStr = plan.fecha_vencimiento;
+            if (!fechaStr) return true;
+
+            const soloFecha = String(fechaStr).trim().slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(soloFecha)) return true;
+
+            const fVenc = new Date(soloFecha + "T00:00:00");
+            if (isNaN(fVenc.getTime())) return true;
+
             const hoy = new Date();
             hoy.setHours(0, 0, 0, 0);
 
-            return hoy > fVenc;
+            return hoy >= fVenc;
         } catch (e) {
-            console.error("Error al verificar vencimiento del plan:", e);
-            return false;
+            console.error("Error al verificar vencimiento/estado del plan:", e);
+            return true;
         }
     }
 
@@ -574,27 +594,40 @@ window.descargandoFondo = false;
                         }
                     }
                 }
-                if (docSnap.exists() && docSnap.data().plan) {
-                    const planNube = docSnap.data().plan;
+                if (docSnap.exists()) {
+                    const snapData = docSnap.data() || {};
+                    const planNube = snapData.plan;
 
-                    // VERIFICACIÓN DE VENCIMIENTO EN TIEMPO REAL DESDE NUBE
-                    if (esPlanVencido(planNube)) {
+                    if (!planNube || esPlanVencido(snapData)) {
+                        if (planNube) {
+                            await window.nexusAPI.guardarPlanLocal({ ...planNube, companyId: companyId }).catch(() => {});
+                        }
                         mostrarAlertaSuspensionSesionActiva();
                         return;
                     }
 
                     const planLocalFresco = await window.nexusAPI.obtenerPlanLocal(companyId);
+                    const datosParaGuardar = { ...planNube, companyId: companyId };
 
                     const esPlanDistinto = !planLocalFresco ||
                         planLocalFresco.clave_producto !== planNube.clave_producto ||
                         JSON.stringify(planLocalFresco.permisos) !== JSON.stringify(planNube.permisos);
 
+                    const cambioVigenciaOEstado = !planLocalFresco ||
+                        planLocalFresco.fecha_vencimiento !== planNube.fecha_vencimiento ||
+                        planLocalFresco.estado !== planNube.estado ||
+                        planLocalFresco.periodo_inicio !== planNube.periodo_inicio ||
+                        planLocalFresco.periodo_fin !== planNube.periodo_fin ||
+                        planLocalFresco.fecha_corte_fija !== planNube.fecha_corte_fija;
+
                     if (esPlanDistinto) {
                         console.log("♻️ [NEXUS UPDATE] El plan cambió en la nube. Actualizando...");
-                        const datosParaGuardar = { ...planNube, companyId: companyId };
                         await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                         aplicarRestriccionesSaaS(planNube);
                         mostrarModalReinicioPlan(planNube.nombre_plan);
+                    } else if (cambioVigenciaOEstado) {
+                        console.log("🗓️ [NEXUS UPDATE] Vigencia o estado del plan actualizado localmente.");
+                        await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                     }
                 }
             });
@@ -1887,16 +1920,28 @@ async function inicializarDashboard() {
                 
                 // === APLICAR RESTRICCIONES SAAS ===
                 const planLocal = await window.nexusAPI.obtenerPlanLocal(sesion.companyId);
+                const companyDataRaw = sesion.company_data || sesion.companyData || null;
+                let planDesdeCompanyData = null;
+                if (!planLocal && companyDataRaw) {
+                    try {
+                        const parsed = typeof companyDataRaw === 'string' ? JSON.parse(companyDataRaw) : companyDataRaw;
+                        planDesdeCompanyData = parsed && parsed.plan ? parsed.plan : parsed;
+                        if (planDesdeCompanyData && sesion.companyId && window.nexusAPI.guardarPlanLocal) {
+                            await window.nexusAPI.guardarPlanLocal({ ...planDesdeCompanyData, companyId: sesion.companyId }).catch(() => {});
+                        }
+                    } catch (_) {}
+                }
+                const planEfectivo = planLocal || planDesdeCompanyData;
 
-                // === VERIFICACIÓN DE VENCIMIENTO DEL PLAN EN ARRANQUE ===
-                if (esPlanVencido(planLocal) || (sesion.company_data && esPlanVencido(sesion.company_data)) || (sesion.companyData && esPlanVencido(sesion.companyData))) {
+                // === VERIFICACIÓN DE ESTADO Y VENCIMIENTO DEL PLAN EN ARRANQUE ===
+                if (esPlanVencido(planEfectivo)) {
                     ocultarLoading();
                     mostrarAlertaSuspensionSesionActiva();
                     return;
                 }
 
                 if (typeof aplicarRestriccionesSaaS === "function") {
-                    aplicarRestriccionesSaaS(planLocal || { nombre_plan: 'SIN PLAN', permisos: [] });
+                    aplicarRestriccionesSaaS(planEfectivo || { nombre_plan: 'SIN PLAN', permisos: [] });
                 }
 
                 const appContainer = document.querySelector('.app-container') || document.getElementById('app-container');

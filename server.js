@@ -849,18 +849,18 @@ server.post('/api/maestro/guardar-clave-admin', (req, res) => {
 
 server.get('/api/maestro/buscar-factura/:criterio', (req, res) => {
     try {
-        const criterio = req.params.criterio;
+        const criterio = String(req.params.criterio || '').trim();
         const soloNumeros = criterio.replace(/[^0-9]/g, '');
-        const busquedaLike = `%-${soloNumeros.padStart(8, '0')}`;
+        const busquedaLike = soloNumeros ? `%-${soloNumeros.padStart(8, '0')}` : criterio;
 
         // BUSCAMOS SOLO EN LA DB CENTRALIZADA
         const stmt = serverDb.prepare(`
             SELECT * FROM ventas_locales 
-            WHERE id = ? OR numero_factura = ? OR numero_factura LIKE ?
+            WHERE id = ? OR numero_factura = ? OR numero_factura LIKE ? OR numero_control = ? OR numero_control LIKE ?
             ORDER BY fecha_emision DESC
         `);
         
-        const resultados = stmt.all(criterio, criterio, busquedaLike);
+        const resultados = stmt.all(criterio, criterio, busquedaLike, criterio, busquedaLike);
         res.json({ total: resultados.length, data: resultados });
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -2842,36 +2842,65 @@ server.post('/api/maestro/registrar-pago-movil', (req, res) => {
 });
 
 server.post('/api/maestro/registrar-cierre', (req, res) => {
-    const c = req.body;
-    console.log(`\n🏁 [API MAESTRO] Recibiendo Cierre Z de Caja: ${c.cashierId} | Sucursal: ${c.branchId}`);
+    const c = req.body || {};
+    const companyId = String(c.companyId || c.company_id || '').trim();
+    const branchId = String(c.branchId || c.branch_id || '').trim();
+    const cashierId = String(c.cashierId || c.cashier_id || '').trim();
+    console.log(`\n🏁 [API MAESTRO] Recibiendo Cierre de Caja: ${cashierId || 'N/A'} | Sucursal: ${branchId || 'N/A'}`);
 
     try {
-        const stmt = serverDb.prepare(`
-            INSERT OR REPLACE INTO cierres_caja_maestros (
-                id, fecha, company_id, branch_id, cashier_id,
-                total_ventas_bs, total_ventas_usd, total_gastos_bs,
-                total_gastos_usd, total_ingresos_bs, total_diferencia_bs,
-                total_diferencia_usd, detalle_pagos_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `);
+        const txCierre = serverDb.transaction(() => {
+            const stmt = serverDb.prepare(`
+                INSERT OR REPLACE INTO cierres_caja_maestros (
+                    id, fecha, company_id, branch_id, cashier_id,
+                    total_ventas_bs, total_ventas_usd, total_gastos_bs,
+                    total_gastos_usd, total_ingresos_bs, total_diferencia_bs,
+                    total_diferencia_usd, detalle_pagos_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `);
 
-        stmt.run(
-            c.id,
-            c.fecha || getCaracasTime(),
-            c.companyId,
-            c.branchId,
-            c.cashierId,
-            c.totalSalesBs || 0,
-            c.totalSalesDollars || 0,
-            c.totalExpensesBs || 0,
-            c.totalExpensesDollars || 0,
-            c.totalIncomes || 0,
-            c.totalDifferenceBs || 0,
-            c.totalDifferenceDollars || 0,
-            c.paymentsConciliation || '{}'
-        );
+            stmt.run(
+                c.id,
+                c.fecha || getCaracasTime(),
+                companyId,
+                branchId,
+                cashierId,
+                c.totalSalesBs || 0,
+                c.totalSalesDollars || 0,
+                c.totalExpensesBs || 0,
+                c.totalExpensesDollars || 0,
+                c.totalIncomes || 0,
+                c.totalDifferenceBs || 0,
+                c.totalDifferenceDollars || 0,
+                typeof c.paymentsConciliation === 'string' ? c.paymentsConciliation : JSON.stringify(c.paymentsConciliation || {})
+            );
 
-        console.log(`✅ Cierre ${c.id} guardado en Servidor Maestro.`);
+            if (companyId) {
+                let sqlV = `UPDATE ventas_locales SET estado_cierre = 1 WHERE company_id = ? AND estado_cierre = 0`;
+                const pV = [companyId];
+                if (branchId) { sqlV += ` AND (branch_id = ? OR branch_id IS NULL OR branch_id = '')`; pV.push(branchId); }
+                if (cashierId) { sqlV += ` AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '')`; pV.push(cashierId); }
+                serverDb.prepare(sqlV).run(...pV);
+
+                let sqlM = `UPDATE movimientos_caja_locales SET estado_cierre = 1 WHERE company_id = ? AND estado_cierre = 0`;
+                const pM = [companyId];
+                if (cashierId) { sqlM += ` AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '')`; pM.push(cashierId); }
+                if (branchId) { sqlM += ` AND (branch_id = ? OR branch_id IS NULL OR branch_id = '')`; pM.push(branchId); }
+                serverDb.prepare(sqlM).run(...pM);
+
+                let sqlP = `UPDATE pagos_moviles_locales SET estado_cierre = 1
+                            WHERE (company_id = ? OR company_id IS NULL OR company_id = '' OR company_id = 'DEFAULT_COMPANY')
+                              AND estado_cierre = 0`;
+                const pP = [companyId];
+                if (branchId) { sqlP += ` AND (branch_id = ? OR branch_id IS NULL OR branch_id = '' OR branch_id = 'SUC-01')`; pP.push(branchId); }
+                if (cashierId) { sqlP += ` AND (cashier_id = ? OR cashier_id IS NULL OR cashier_id = '' OR cashier_id = 'CAJERO-01')`; pP.push(cashierId); }
+                serverDb.prepare(sqlP).run(...pP);
+            }
+        });
+
+        txCierre();
+
+        console.log(`✅ Cierre ${c.id} guardado y estados lógicos actualizados en Servidor Maestro.`);
         res.json({ exito: true });
     } catch (e) {
         console.error("❌ Error guardando cierre en Maestro:", e.message);
@@ -2993,7 +3022,7 @@ server.post('/api/maestro/registrar-venta', (req, res) => {
                 estado_sync_maestro = 1,
                 sync_server = CASE WHEN excluded.sync_server = 0 THEN 0 ELSE ventas_locales.sync_server END,
                 fecha_emision = excluded.fecha_emision,
-                estado_cierre = excluded.estado_cierre,
+                estado_cierre = MAX(COALESCE(ventas_locales.estado_cierre, 0), COALESCE(excluded.estado_cierre, 0)),
                 es_nota_credito = excluded.es_nota_credito,
                 es_nota_debito = excluded.es_nota_debito,
                 factura_afectada = excluded.factura_afectada,

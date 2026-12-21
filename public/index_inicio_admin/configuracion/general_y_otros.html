@@ -3,231 +3,516 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Configuración de Red - Nexus POS</title>
+    <title>Configuración de Sistema - Nexus POS</title>
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
     <script src="tailwindcss.js"></script>
     <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: #f3f4f6;
-        }
-        .nexus-card {
-            background-color: #FFFFFF;
-            border-radius: 0;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-        }
-        .nexus-input {
-            border: 1px solid #E0E0E0;
-            border-radius: 0;
-            padding: 0.75rem;
-            width: 100%;
-            transition: border-color 0.2s;
-        }
-        .nexus-input:focus-within {
-            border-color: #0288D1;
-            outline: none;
-        }
-        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button {
-            -webkit-appearance: none; margin: 0;
-        }
-        .ip-box {
-            width: 50px;
-            text-align: center;
-            background: transparent;
-            outline: none;
-            font-family: monospace;
-        }
-        .ip-box::placeholder {
-            color: #d1d5db; /* Gris muy claro para que se vea que está en blanco */
+        @layer base, components;
+
+        @scope (.settings-shell) {
+            :scope {
+                --bg-canvas: #fafafa;
+                --surface: #ffffff;
+                --surface-subtle: #f4f4f5;
+                --ink: #18181b;
+                --ink-muted: #52525b;
+                --ink-soft: #71717a;
+                --border: #e4e4e7;
+                --border-strong: #a1a1aa;
+                --danger: #b91c1c;
+                --radius-card: 0.75rem;
+                --radius-inner: 0.5rem;
+                --radius-sm: 0.375rem;
+
+                container-type: inline-size;
+                box-sizing: border-box;
+                display: grid;
+                gap: clamp(1rem, 2vw, 1.5rem);
+                width: 100%;
+                max-width: none;
+                margin-inline: 0;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(0.75rem, 1.5vw, 1.25rem);
+                color: var(--ink);
+                font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+                accent-color: var(--ink);
+            }
+
+            .settings-header {
+                padding-block-end: 1rem;
+                border-block-end: 1px solid var(--border);
+
+                & h2 {
+                    margin: 0;
+                    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    color: var(--ink);
+                    text-wrap: balance;
+                }
+
+                & p {
+                    margin: 0.35rem 0 0;
+                    font-size: 0.875rem;
+                    color: var(--ink-muted);
+                    text-wrap: pretty;
+                }
+            }
+
+            .nexus-card {
+                background-color: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius-card);
+                padding: clamp(1.1rem, 2.2vw, 1.65rem);
+                box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+            }
+
+            .section-head {
+                padding-block-end: 0.85rem;
+                margin-block-end: 1rem;
+                border-block-end: 1px solid var(--border);
+
+                & h3 {
+                    margin: 0;
+                    font-size: 1.05rem;
+                    font-weight: 700;
+                    color: var(--ink);
+                    text-wrap: balance;
+                }
+
+                & p {
+                    margin: 0.3rem 0 0;
+                    font-size: 0.84rem;
+                    line-height: 1.45;
+                    color: var(--ink-muted);
+                    text-wrap: pretty;
+                }
+            }
+
+            .mode-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 0.9rem;
+            }
+
+            .mode-card {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                padding: 1rem;
+                border: 1px solid var(--border);
+                border-radius: var(--radius-inner);
+                background-color: var(--surface);
+                cursor: pointer;
+                transition: border-color 180ms ease, background-color 180ms ease;
+
+                &:hover {
+                    border-color: var(--border-strong);
+                }
+
+                &:has(input[type="radio"]:checked) {
+                    border-color: var(--ink);
+                    box-shadow: inset 0 0 0 1px var(--ink);
+                    background-color: var(--surface-subtle);
+                }
+
+                &:has(input[type="radio"]:focus-visible) {
+                    outline: 2px solid var(--ink);
+                    outline-offset: 2px;
+                }
+            }
+
+            .mode-badge {
+                font-size: 0.65rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                padding: 0.2rem 0.5rem;
+                border: 1px solid var(--border);
+                border-radius: var(--radius-sm);
+                background-color: var(--surface-subtle);
+                color: var(--ink-muted);
+            }
+
+            .formula-box {
+                margin-block-start: auto;
+                padding: 0.6rem 0.75rem;
+                background-color: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius-sm);
+                font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                font-size: 0.76rem;
+                line-height: 1.5;
+                color: var(--ink-muted);
+
+                & strong {
+                    color: var(--ink);
+                }
+            }
+
+            .note-box {
+                margin-block-start: 0.9rem;
+                padding: 0.7rem 0.9rem;
+                background-color: var(--surface-subtle);
+                border: 1px solid var(--border);
+                border-inline-start: 3px solid var(--border-strong);
+                border-radius: var(--radius-sm);
+                font-size: 0.78rem;
+                line-height: 1.45;
+                color: var(--ink-muted);
+                text-wrap: pretty;
+            }
+
+            .toggle-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1rem;
+
+                & h3 {
+                    margin: 0;
+                    font-size: 1.02rem;
+                    font-weight: 700;
+                    color: var(--ink);
+                }
+
+                & p {
+                    margin: 0.25rem 0 0;
+                    font-size: 0.84rem;
+                    color: var(--ink-muted);
+                    text-wrap: pretty;
+                }
+            }
+
+            .check-control {
+                inline-size: 1.25rem;
+                block-size: 1.25rem;
+                flex-shrink: 0;
+                cursor: pointer;
+            }
+
+            .btn-secondary {
+                padding: 0.45rem 0.85rem;
+                font-size: 0.75rem;
+                font-weight: 700;
+                color: var(--ink);
+                background-color: var(--surface);
+                border: 1px solid var(--border-strong);
+                border-radius: var(--radius-sm);
+                cursor: pointer;
+                transition: background-color 150ms ease, border-color 150ms ease;
+
+                &:hover {
+                    background-color: var(--surface-subtle);
+                    border-color: var(--ink);
+                }
+
+                &:focus-visible {
+                    outline: 2px solid var(--ink);
+                    outline-offset: 2px;
+                }
+            }
+
+            .btn-primary-action {
+                width: 100%;
+                padding: 0.95rem 1.25rem;
+                font-size: 0.85rem;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: #ffffff;
+                background-color: var(--ink);
+                border: 1px solid var(--ink);
+                border-radius: var(--radius-inner);
+                cursor: pointer;
+                transition: background-color 180ms ease;
+
+                &:hover {
+                    background-color: color-mix(in oklch, var(--ink) 85%, #ffffff);
+                }
+
+                &:focus-visible {
+                    outline: 2px solid var(--ink);
+                    outline-offset: 2px;
+                }
+            }
+
+            .metrics-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.75rem;
+            }
+
+            .metric-cell {
+                background-color: var(--surface-subtle);
+                border: 1px solid var(--border);
+                border-radius: var(--radius-sm);
+                padding: 0.75rem;
+                font-size: 0.75rem;
+
+                & span {
+                    display: block;
+                    color: var(--ink-soft);
+                }
+
+                & strong {
+                    display: block;
+                    margin-block-start: 0.2rem;
+                    color: var(--ink);
+                    font-variant-numeric: tabular-nums;
+                }
+            }
+
+            .network-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 1.25rem;
+                align-items: center;
+            }
+
+            .server-toggle-box {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.95rem 1rem;
+                border: 1px solid var(--border);
+                border-radius: var(--radius-inner);
+                background-color: var(--surface-subtle);
+                font-size: 0.875rem;
+                font-weight: 600;
+                color: var(--ink);
+
+                &:has(input:checked) {
+                    border-color: var(--ink);
+                }
+            }
+
+            .nexus-input {
+                border: 1px solid var(--border-strong);
+                border-radius: var(--radius-inner);
+                padding: 0.65rem 0.75rem;
+                width: 100%;
+                background-color: var(--surface);
+                transition: border-color 160ms ease;
+
+                &:focus-within {
+                    border-color: var(--ink);
+                    outline: none;
+                }
+            }
+
+            .ip-box {
+                width: 50px;
+                text-align: center;
+                background: transparent;
+                outline: none;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                color: var(--ink);
+
+                &::placeholder {
+                    color: #a1a1aa;
+                }
+            }
+
+            input::-webkit-outer-spin-button,
+            input::-webkit-inner-spin-button {
+                -webkit-appearance: none;
+                margin: 0;
+            }
+
+            @container (min-width: 640px) {
+                .mode-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+
+                .metrics-grid {
+                    grid-template-columns: repeat(4, minmax(0, 1fr));
+                }
+
+                .network-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .mode-card,
+                .btn-secondary,
+                .btn-primary-action,
+                .nexus-input {
+                    transition: none;
+                }
+            }
         }
     </style>
 </head>
-<body class="py-6 flex justify-center">
-    <div class="w-full px-4 space-y-6">
-        
-        <div class="flex items-center space-x-3 mb-2">
-            <i class="material-icons text-3xl text-gray-700">settings</i>
-            <h2 class="text-2xl font-bold text-gray-800">Configuración de Sistema</h2>
-        </div>
+<body class="bg-[#fafafa] w-full m-0 p-0">
+    <div class="settings-shell">
+        <header class="settings-header">
+            <h2>Configuración de Sistema</h2>
+            <p>Modalidad de cálculo de precios, control de stock, consola de diagnóstico y red local.</p>
+        </header>
 
         <!-- MODALIDAD DE CÁLCULO DE UTILIDAD Y PRECIOS -->
-        <div class="nexus-card p-6">
-            <div class="border-b pb-3 mb-4">
-                <h3 class="text-lg font-bold text-gray-800 flex items-center">
-                    <i class="material-icons mr-2 text-emerald-600">calculate</i>
-                    Modalidad de Cálculo de Precios y Margen de Ganancia
-                </h3>
-                <p class="text-sm text-gray-500 mt-1">
-                    Seleccione cómo el inventario calcula automáticamente el precio de venta a partir del costo y el porcentaje de ganancia.
-                </p>
+        <section class="nexus-card">
+            <div class="section-head">
+                <h3>Modalidad de Cálculo de Precios y Margen de Ganancia</h3>
+                <p>Seleccione cómo el inventario calcula automáticamente el precio de venta a partir del costo y el porcentaje de ganancia.</p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="mode-grid">
                 <!-- Opción 1: Margen sobre Costo (Markup) -->
-                <label for="calc-mode-costo" class="relative flex flex-col p-4 border-2 cursor-pointer transition-all rounded-none hover:border-emerald-500 bg-white" id="card-calc-costo">
-                    <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center space-x-2">
-                            <input type="radio" id="calc-mode-costo" name="tipo_calculo_margen" value="SOBRE_COSTO" class="h-5 w-5 text-emerald-600 focus:ring-emerald-500" checked>
-                            <span class="font-bold text-gray-800 text-sm">Margen sobre Costo (Markup)</span>
+                <label for="calc-mode-costo" class="mode-card" id="card-calc-costo">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2.5">
+                            <input type="radio" id="calc-mode-costo" name="tipo_calculo_margen" value="SOBRE_COSTO" class="check-control" checked>
+                            <span class="font-bold text-zinc-900 text-sm">Margen sobre Costo (Markup)</span>
                         </div>
-                        <span class="text-[10px] font-bold px-2 py-0.5 bg-gray-100 text-gray-600 uppercase">Estándar</span>
+                        <span class="mode-badge">Estándar</span>
                     </div>
-                    <p class="text-xs text-gray-500 mb-2">
+                    <p class="text-xs text-zinc-600 mb-3">
                         Multiplica directamente el porcentaje sobre el costo base.
                     </p>
-                    <div class="bg-gray-50 p-2 text-xs font-mono text-gray-700 border border-gray-100 mt-auto">
-                        Fórmula: <span class="font-bold text-emerald-700">Costo × (1 + %)</span><br>
-                        Ejemplo: Costo 80 + 20% = <span class="font-bold text-emerald-800">96.00</span>
+                    <div class="formula-box">
+                        Fórmula: <strong>Costo x (1 + %)</strong><br>
+                        Ejemplo: Costo 80 + 20% = <strong>96.00</strong>
                     </div>
                 </label>
 
                 <!-- Opción 2: Margen sobre Venta (Margen Real) -->
-                <label for="calc-mode-venta" class="relative flex flex-col p-4 border-2 cursor-pointer transition-all rounded-none hover:border-emerald-500 bg-white" id="card-calc-venta">
-                    <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center space-x-2">
-                            <input type="radio" id="calc-mode-venta" name="tipo_calculo_margen" value="SOBRE_VENTA" class="h-5 w-5 text-emerald-600 focus:ring-emerald-500">
-                            <span class="font-bold text-gray-800 text-sm">Margen sobre Precio de Venta (Margen Real)</span>
+                <label for="calc-mode-venta" class="mode-card" id="card-calc-venta">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2.5">
+                            <input type="radio" id="calc-mode-venta" name="tipo_calculo_margen" value="SOBRE_VENTA" class="check-control">
+                            <span class="font-bold text-zinc-900 text-sm">Margen sobre Precio de Venta (Margen Real)</span>
                         </div>
-                        <span class="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 uppercase">Comercial</span>
+                        <span class="mode-badge">Comercial</span>
                     </div>
-                    <p class="text-xs text-gray-500 mb-2">
+                    <p class="text-xs text-zinc-600 mb-3">
                         Calcula el precio para que el porcentaje sea la ganancia neta exacta sobre el total facturado.
                     </p>
-                    <div class="bg-gray-50 p-2 text-xs font-mono text-gray-700 border border-gray-100 mt-auto">
-                        Fórmula: <span class="font-bold text-emerald-700">Costo ÷ (1 - %)</span><br>
-                        Ejemplo: Costo 80 con 20% margen = <span class="font-bold text-emerald-800">100.00</span>
+                    <div class="formula-box">
+                        Fórmula: <strong>Costo / (1 - %)</strong><br>
+                        Ejemplo: Costo 80 con 20% margen = <strong>100.00</strong>
                     </div>
                 </label>
             </div>
-            <div class="mt-3 bg-emerald-50 p-3 text-xs text-emerald-800 italic font-medium">
-                * Por defecto está activo el cálculo sobre costo tradicional (80 + 20% = 96). Si selecciona margen sobre venta, el porcentaje representará el margen comercial neto en inventario (80 + 20% = 100).
-            </div>
-        </div>
 
-        <div class="nexus-card p-6">
-            <div class="flex items-center justify-between">
+            <div class="note-box">
+                Por defecto está activo el cálculo sobre costo tradicional (80 + 20% = 96). Si selecciona margen sobre venta, el porcentaje representará el margen comercial neto en inventario (80 + 20% = 100).
+            </div>
+        </section>
+
+        <section class="nexus-card">
+            <div class="toggle-row">
                 <div>
-                    <h3 class="text-lg font-bold text-gray-800 flex items-center">
-                        <i class="material-icons mr-2 text-orange-500">warning</i>
-                        Desactivar Validación de Stock
-                    </h3>
-                    <p class="text-sm text-gray-500 mt-1">Permite facturar productos aunque no haya existencia en el Servidor Main.</p>
+                    <h3>Desactivar Validación de Stock</h3>
+                    <p>Permite facturar productos aunque no haya existencia en el Servidor Main.</p>
                 </div>
-                <input type="checkbox" id="local-discount-stock" class="h-6 w-6 cursor-pointer">
+                <input type="checkbox" id="local-discount-stock" class="check-control">
             </div>
-            <div class="mt-4 bg-orange-50 p-3 text-xs text-orange-700 italic font-medium">
-                * Por defecto, Nexus POS siempre valida el stock. Marque esta casilla solo si desea vender en negativo.
+            <div class="note-box">
+                Por defecto, Nexus POS siempre valida el stock. Marque esta casilla solo si desea vender en negativo.
             </div>
-        </div>
+        </section>
 
-        <div class="nexus-card p-6">
-            <div class="flex items-center justify-between gap-4">
+        <section class="nexus-card">
+            <div class="toggle-row">
                 <div>
-                    <h3 class="text-lg font-bold text-gray-800 flex items-center">
-                        <i class="material-icons mr-2 text-gray-700">terminal</i>
-                        Mostrar Inicialización con Consola (CMD + Chrome DevTools)
-                    </h3>
-                    <p class="text-sm text-gray-500 mt-1">Mantiene abiertas la consola de sistema (CMD) y la consola DevTools sin cerrarse al cambiar entre Login, Administración y Caja.</p>
+                    <h3>Mostrar Inicialización con Consola del Sistema (CMD)</h3>
+                    <p>Mantiene abierta únicamente la consola de sistema (CMD) sin cerrarse al cambiar entre Login, Administración y Caja.</p>
                 </div>
                 <div class="flex items-center gap-3">
-                    <button type="button" id="btn-reabrir-consolas" class="px-3 py-1.5 text-xs font-bold bg-gray-800 hover:bg-gray-900 text-white cursor-pointer">
-                        Reabrir Consolas
+                    <button type="button" id="btn-reabrir-consolas" class="btn-secondary">
+                        Reabrir Consola CMD
                     </button>
-                    <input type="checkbox" id="local-show-console" class="h-6 w-6 cursor-pointer">
+                    <input type="checkbox" id="local-show-console" class="check-control">
                 </div>
             </div>
-            <div class="mt-4 bg-gray-50 p-3 text-xs text-gray-600 italic font-medium">
-                * Al activar/desactivar y guardar, ambas consolas se aplican al instante sin reiniciar.
+            <div class="note-box">
+                Al activar/desactivar y guardar, la consola CMD se aplica al instante sin reiniciar.
             </div>
-        </div>
+        </section>
 
-        <div class="nexus-card p-6 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-3">
+        <section class="nexus-card space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-zinc-200">
                 <div>
-                    <h3 class="text-lg font-bold text-gray-800 flex items-center">
-                        <i class="material-icons mr-2 text-red-600">bug_report</i>
-                        Registro Automático de Errores (.md → VPS cada 48h)
-                    </h3>
-                    <p class="text-xs text-gray-500 mt-1">Captura errores de código, API/HTTP (404/500), BD, impresoras y sincronización en archivos .md locales con envío automático al VPS.</p>
+                    <h3 class="text-base font-bold text-zinc-900">Registro Automático de Errores (.md a VPS cada 48h)</h3>
+                    <p class="text-xs text-zinc-600 mt-1">Captura errores de código, API/HTTP (404/500), BD, impresoras y sincronización en archivos .md locales con envío automático al VPS.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="btn-enviar-errores-ahora" class="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                    <button type="button" id="btn-enviar-errores-ahora" class="btn-secondary">
                         Enviar Ahora
                     </button>
-                    <button type="button" id="btn-abrir-carpeta-errores" class="px-3 py-1.5 text-xs font-bold bg-gray-200 hover:bg-gray-300 text-gray-800 cursor-pointer">
+                    <button type="button" id="btn-abrir-carpeta-errores" class="btn-secondary">
                         Abrir Carpeta
                     </button>
                 </div>
             </div>
-            <div id="errores-resumen-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div class="bg-gray-50 p-3 border border-gray-200">
-                    <span class="text-gray-500 block">Eventos (periodo)</span>
-                    <strong id="err-total-periodo" class="text-base text-gray-800">-</strong>
+
+            <div id="errores-resumen-grid" class="metrics-grid">
+                <div class="metric-cell">
+                    <span>Eventos (periodo)</span>
+                    <strong id="err-total-periodo" class="text-base">-</strong>
                 </div>
-                <div class="bg-gray-50 p-3 border border-gray-200">
-                    <span class="text-gray-500 block">Errores únicos / Fatales</span>
-                    <strong id="err-unicos-fatales" class="text-base text-gray-800">-</strong>
+                <div class="metric-cell">
+                    <span>Errores únicos / Fatales</span>
+                    <strong id="err-unicos-fatales" class="text-base">-</strong>
                 </div>
-                <div class="bg-gray-50 p-3 border border-gray-200">
-                    <span class="text-gray-500 block">Pendientes .md</span>
-                    <strong id="err-pendientes-count" class="text-base text-gray-800">-</strong>
+                <div class="metric-cell">
+                    <span>Pendientes .md</span>
+                    <strong id="err-pendientes-count" class="text-base">-</strong>
                 </div>
-                <div class="bg-gray-50 p-3 border border-gray-200">
-                    <span class="text-gray-500 block">Último envío</span>
-                    <strong id="err-ultimo-envio" class="text-xs text-gray-800">-</strong>
+                <div class="metric-cell">
+                    <span>Último envío</span>
+                    <strong id="err-ultimo-envio" class="text-xs">-</strong>
                 </div>
             </div>
-            <div id="err-recientes-lista" class="text-xs bg-gray-50 border border-gray-200 p-3 max-h-40 overflow-y-auto font-mono text-gray-700">
+
+            <div id="err-recientes-lista" class="text-xs bg-zinc-50 border border-zinc-200 rounded-lg p-3 max-h-40 overflow-y-auto font-mono text-zinc-700">
                 Cargando resumen de errores...
             </div>
-            <p id="err-accion-status" class="text-xs font-bold text-gray-600"></p>
-        </div>
+            <p id="err-accion-status" class="text-xs font-semibold text-zinc-700"></p>
+        </section>
 
-
-        <div class="nexus-card p-8 space-y-6">
-            <div class="border-b pb-4">
-                <h3 class="text-lg font-bold text-gray-800 flex items-center">
-                    <i class="material-icons mr-2 text-blue-600">dns</i>
-                    Configuración de Red Local
-                </h3>
+        <section class="nexus-card space-y-5">
+            <div class="section-head">
+                <h3>Configuración de Red Local</h3>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                <div class="p-4 bg-blue-50 flex items-center justify-between border border-blue-100">
-                    <span class="font-medium text-blue-800 text-sm">¿Esta PC es el Servidor (Main)?</span>
-                    <input type="checkbox" id="local-is-server" class="h-6 w-6 cursor-pointer">
-                </div>
+            <div class="network-grid">
+                <label for="local-is-server" class="server-toggle-box cursor-pointer">
+                    <span>¿Esta PC es el Servidor (Main)?</span>
+                    <input type="checkbox" id="local-is-server" class="check-control">
+                </label>
 
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">IP de la PC Principal</label>
-                    
-                    <div id="ip-wrapper" class="nexus-input flex justify-between items-center text-lg bg-white relative">
-                        
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-zinc-600 uppercase tracking-wider">IP de la PC Principal</label>
+
+                    <div id="ip-wrapper" class="nexus-input flex justify-between items-center text-base bg-white relative">
                         <div id="ip-boxes" class="flex w-full justify-between items-center">
                             <input type="text" id="ip1" maxlength="3" class="ip-box">
-                            <span class="text-gray-400 font-bold">.</span>
+                            <span class="text-zinc-400 font-bold">.</span>
                             <input type="text" id="ip2" maxlength="3" class="ip-box">
-                            <span class="text-gray-400 font-bold">.</span>
+                            <span class="text-zinc-400 font-bold">.</span>
                             <input type="text" id="ip3" maxlength="3" class="ip-box">
-                            <span class="text-gray-400 font-bold">.</span>
+                            <span class="text-zinc-400 font-bold">.</span>
                             <input type="text" id="ip4" maxlength="3" class="ip-box">
                         </div>
 
-                        <input type="text" id="ip-localhost" value="localhost" disabled 
-                               class="w-full bg-transparent text-center text-gray-500 font-mono hidden outline-none">
+                        <input type="text" id="ip-localhost" value="localhost" disabled
+                               class="w-full bg-transparent text-center text-zinc-500 font-mono hidden outline-none">
                     </div>
 
-                    <p class="text-[11px] text-gray-400 font-medium text-right">Deje en blanco si no conoce la IP.</p>
+                    <p class="text-[11px] text-zinc-500 text-right">Deje en blanco si no conoce la IP.</p>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <button id="saveBtn" class="w-full bg-[#0288D1] hover:bg-[#0177BB] text-white font-bold py-4 rounded-none shadow-md transition-all flex items-center justify-center uppercase tracking-widest">
-            <i class="material-icons mr-2">save</i> Guardar Configuración
+        <button id="saveBtn" class="btn-primary-action">
+            Guardar Configuración
         </button>
 
-        <p id="statusMsg" class="text-center font-bold text-sm h-6"></p>
+        <p id="statusMsg" class="text-center font-semibold text-sm h-6 text-zinc-700"></p>
     </div>
 
 <script>
@@ -270,6 +555,153 @@
                 parts.forEach((p, i) => { if(ipInputs[i]) ipInputs[i].value = p; });
             };
 
+            const TIENDA_CONFIG_FALLBACK_URLS = [
+                'https://api.nexusposgobal.com/api/maestro/configuracion_tienda',
+                'http://68.168.218.147:4010/api/maestro/configuracion_tienda'
+            ];
+
+            function getCaracasTimestamp() {
+                const d = new Date();
+                const c = new Date(d.getTime() + (d.getTimezoneOffset() * 60000) - (4 * 3600000));
+                const p = (n) => String(n).padStart(2, '0');
+                return `${c.getFullYear()}-${p(c.getMonth() + 1)}-${p(c.getDate())} ${p(c.getHours())}:${p(c.getMinutes())}:${p(c.getSeconds())}`;
+            }
+
+            async function obtenerCompanyIdActual() {
+                let compId = null;
+                if (window.nexusAPI && typeof window.nexusAPI.obtenerSesionLocal === 'function') {
+                    try {
+                        const sesion = await window.nexusAPI.obtenerSesionLocal();
+                        compId = sesion && (sesion.companyId || sesion.company_id);
+                    } catch (_) {}
+                }
+                if (!compId) {
+                    compId = window.currentCompanyId
+                        || (window.parent && window.parent.currentCompanyId)
+                        || localStorage.getItem('companyId')
+                        || '';
+                }
+                compId = String(compId || '').trim();
+                return (!compId || compId === 'NEXUS-LOCAL') ? null : compId;
+            }
+
+            async function obtenerUrlsConfigTiendaVps() {
+                const urls = [];
+                if (window.nexusAPI && typeof window.nexusAPI.obtenerConfigServer === 'function') {
+                    try {
+                        const cfg = await window.nexusAPI.obtenerConfigServer();
+                        const vpsHost = cfg && (cfg.vpsIp || (cfg.isServer ? (cfg.serverIp || cfg.SERVER_IP) : ''));
+                        const vpsPort = (cfg && (cfg.vpsPort || cfg.serverPort || cfg.SERVER_PORT)) || 4010;
+                        if (vpsHost && vpsHost !== 'localhost' && vpsHost !== '127.0.0.1') {
+                            urls.push(`http://${vpsHost}:${vpsPort}/api/maestro/configuracion_tienda`);
+                        }
+                    } catch (_) {}
+                }
+                for (const u of TIENDA_CONFIG_FALLBACK_URLS) {
+                    if (!urls.includes(u)) urls.push(u);
+                }
+                return urls;
+            }
+
+            async function fetchConfigTiendaVps(endpointPath, options = {}) {
+                const candidateUrls = await obtenerUrlsConfigTiendaVps();
+                let lastError = null;
+                for (const baseUrl of candidateUrls) {
+                    try {
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 7000);
+                        const response = await fetch(`${baseUrl}${endpointPath}`, {
+                            ...options,
+                            signal: controller.signal
+                        });
+                        clearTimeout(timeoutId);
+                        if (response.status === 403 || response.status >= 500) {
+                            lastError = new Error(`HTTP ${response.status} en ${baseUrl}`);
+                            continue;
+                        }
+                        return response;
+                    } catch (err) {
+                        lastError = err;
+                    }
+                }
+                throw lastError || new Error('No se pudo conectar al servidor VPS');
+            }
+
+            async function sincronizarConfigPosGeneralVps(tipoCalculoMargen, allowNoStockVal, opciones = {}) {
+                const { soloSiDifiere = false, encolarSiFalla = false } = opciones;
+                const companyId = await obtenerCompanyIdActual();
+                if (!companyId) return { ok: false, omitido: true, motivo: 'sin_company_id' };
+
+                const payload = {
+                    tipo_calculo_margen: tipoCalculoMargen || 'SOBRE_COSTO',
+                    allowNoStock: Boolean(allowNoStockVal),
+                    ultima_actualizacion: getCaracasTimestamp()
+                };
+                const bodyObj = {
+                    companyId: companyId,
+                    tipo_configuracion: 'config_pos_general',
+                    payload: payload
+                };
+
+                if (!navigator.onLine) {
+                    if (encolarSiFalla && window.nexusAPI && typeof window.nexusAPI.encolarSincronizacion === 'function') {
+                        await window.nexusAPI.encolarSincronizacion({
+                            operacion: 'UPSERT',
+                            tabla: 'configuracion_tienda',
+                            id_registro: `${companyId}_config_pos_general`,
+                            datos: bodyObj
+                        }).catch(() => {});
+                        return { ok: false, encolado: true };
+                    }
+                    return { ok: false, offline: true };
+                }
+
+                try {
+                    if (soloSiDifiere) {
+                        const getResp = await fetchConfigTiendaVps(`/${encodeURIComponent(companyId)}/config_pos_general`, {
+                            method: 'GET'
+                        });
+                        if (getResp.ok) {
+                            const getJson = await getResp.json().catch(() => null);
+                            let remoteData = getJson && getJson.data ? getJson.data : null;
+                            if (typeof remoteData === 'string') {
+                                try { remoteData = JSON.parse(remoteData); } catch (_) { remoteData = null; }
+                            }
+                            const remotePayload = (remoteData && remoteData.payload) ? remoteData.payload : remoteData;
+                            if (
+                                remotePayload &&
+                                remotePayload.tipo_calculo_margen === payload.tipo_calculo_margen &&
+                                Boolean(remotePayload.allowNoStock) === payload.allowNoStock
+                            ) {
+                                return { ok: true, sinCambios: true };
+                            }
+                        }
+                    }
+
+                    const postResp = await fetchConfigTiendaVps('/sincronizar', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(bodyObj)
+                    });
+                    if (!postResp.ok) {
+                        throw new Error(`HTTP ${postResp.status}`);
+                    }
+                    return { ok: true, actualizado: true };
+                } catch (err) {
+                    console.warn('[CONFIG POS GENERAL] No se pudo sincronizar con VPS:', err.message);
+                    if (encolarSiFalla && window.nexusAPI && typeof window.nexusAPI.encolarSincronizacion === 'function') {
+                        await window.nexusAPI.encolarSincronizacion({
+                            operacion: 'UPSERT',
+                            tabla: 'configuracion_tienda',
+                            id_registro: `${companyId}_config_pos_general`,
+                            datos: bodyObj
+                        }).catch(() => {});
+                        return { ok: false, encolado: true, error: err.message };
+                    }
+                    return { ok: false, error: err.message };
+                }
+            }
+
             async function init() {
                 try {
                     if (!window.nexusAPI) return;
@@ -300,6 +732,12 @@
                     actualizarEstadoIP();
                     actualizarEstiloCardsMargen();
 
+                    // Al abrir la configuración, sube o actualiza directamente config_pos_general en el VPS (UPSERT sin generar 404 previo)
+                    sincronizarConfigPosGeneralVps(tipoCalculo, allowNoStockCb.checked, {
+                        soloSiDifiere: false,
+                        encolarSiFalla: false
+                    }).catch(() => {});
+
                 } catch (e) {
                     console.error("Error al leer config:", e);
                 }
@@ -314,7 +752,7 @@
                     if (ipLocalhost) ipLocalhost.classList.remove('hidden');
                     
                     if (ipWrapper) {
-                        ipWrapper.classList.add('bg-gray-100');
+                        ipWrapper.classList.add('bg-zinc-100');
                         ipWrapper.classList.remove('bg-white');
                     }
                 } else {
@@ -323,7 +761,7 @@
                     if (ipLocalhost) ipLocalhost.classList.add('hidden');
                     
                     if (ipWrapper) {
-                        ipWrapper.classList.remove('bg-gray-100');
+                        ipWrapper.classList.remove('bg-zinc-100');
                         ipWrapper.classList.add('bg-white');
                     }
                 }
@@ -344,32 +782,23 @@
 
             
             function actualizarEstiloCardsMargen() {
-                const cardCosto = document.getElementById('card-calc-costo');
-                const cardVenta = document.getElementById('card-calc-venta');
-                const rVenta = document.getElementById('calc-mode-venta');
-                if (rVenta && rVenta.checked) {
-                    if (cardVenta) { cardVenta.classList.add('border-emerald-600', 'bg-emerald-50/20'); cardVenta.classList.remove('border-gray-200'); }
-                    if (cardCosto) { cardCosto.classList.remove('border-emerald-600', 'bg-emerald-50/20'); cardCosto.classList.add('border-gray-200'); }
-                } else {
-                    if (cardCosto) { cardCosto.classList.add('border-emerald-600', 'bg-emerald-50/20'); cardCosto.classList.remove('border-gray-200'); }
-                    if (cardVenta) { cardVenta.classList.remove('border-emerald-600', 'bg-emerald-50/20'); cardVenta.classList.add('border-gray-200'); }
-                }
+                // La selección visual se gestiona en CSS mediante :has(input[type="radio"]:checked)
             }
             document.querySelectorAll('input[name="tipo_calculo_margen"]').forEach(r => {
                 r.addEventListener('change', actualizarEstiloCardsMargen);
             });
 
             saveBtn.addEventListener('click', async () => {
-                statusMsg.textContent = "⏳ Guardando...";
-                statusMsg.className = "text-center font-bold text-[#0288D1]";
+                statusMsg.textContent = "Guardando configuración...";
+                statusMsg.className = "text-center font-semibold text-sm h-6 text-zinc-700";
 
                 try {
                     const finalIP = isServerCb.checked ? "localhost" : getFullIP();
                     
                     // MEJORA: Validación para que no intente guardar una IP vacía o incompleta si es esclava
                     if (!isServerCb.checked && (!finalIP || finalIP === "0.0.0.0")) {
-                        statusMsg.textContent = "❌ Ingrese una IP válida para el Servidor Maestro.";
-                        statusMsg.className = "text-center font-bold text-red-600";
+                        statusMsg.textContent = "Error: Ingrese una IP válida para el Servidor Maestro.";
+                        statusMsg.className = "text-center font-semibold text-sm h-6 text-red-700";
                         return;
                     }
 
@@ -382,6 +811,11 @@
                     await window.nexusAPI.guardarConfiguracion('tipo_calculo_margen', selectedMargen);
                     window.tipoCalculoMargen = selectedMargen;
                     if (window.parent) window.parent.tipoCalculoMargen = selectedMargen;
+
+                    const resVps = await sincronizarConfigPosGeneralVps(selectedMargen, allowNoStockCb.checked, {
+                        soloSiDifiere: false,
+                        encolarSiFalla: true
+                    });
 
                     let maestroError = false;
 
@@ -397,17 +831,25 @@
 
                     // MEJORA: CONTROL VISUAL CONDICIONADO
                     if (maestroError) {
-                        statusMsg.innerHTML = "⚠️ Configuración local guardada.<br>❌ Error: Servidor Maestro no responde (Revise la IP).";
-                        statusMsg.className = "text-center font-bold text-yellow-600";
+                        statusMsg.textContent = "Configuración local guardada. Error: Servidor Maestro no responde (revise la IP).";
+                        statusMsg.className = "text-center font-semibold text-sm h-6 text-red-700";
+                    } else if (resVps && resVps.encolado) {
+                        statusMsg.textContent = "Guardado localmente (en cola para subir al VPS al reconectar). Reinicie el sistema.";
+                        statusMsg.className = "text-center font-semibold text-sm h-6 text-zinc-700";
+                        setTimeout(() => statusMsg.textContent = "", 5000);
+                    } else if (resVps && resVps.ok) {
+                        statusMsg.textContent = "Configuración guardada y sincronizada con la nube. Reinicie el sistema.";
+                        statusMsg.className = "text-center font-semibold text-sm h-6 text-zinc-900";
+                        setTimeout(() => statusMsg.textContent = "", 4000);
                     } else {
-                        statusMsg.textContent = "✅ Configuración guardada correctamente. Reinicie el sistema.";
-                        statusMsg.className = "text-center font-bold text-green-600";
+                        statusMsg.textContent = "Configuración guardada correctamente. Reinicie el sistema.";
+                        statusMsg.className = "text-center font-semibold text-sm h-6 text-zinc-900";
                         setTimeout(() => statusMsg.textContent = "", 4000);
                     }
 
                 } catch (e) {
-                    statusMsg.textContent = "❌ Error crítico al escribir en disco local.";
-                    statusMsg.className = "text-center font-bold text-red-600";
+                    statusMsg.textContent = "Error crítico al escribir en disco local.";
+                    statusMsg.className = "text-center font-semibold text-sm h-6 text-red-700";
                 }
             });
 
@@ -453,17 +895,17 @@
             if (btnEnviarErrores) {
                 btnEnviarErrores.addEventListener('click', async () => {
                     const st = document.getElementById('err-accion-status');
-                    if (st) st.textContent = '⏳ Sellando y enviando reporte .md al VPS...';
+                    if (st) st.textContent = 'Sellando y enviando reporte .md al VPS...';
                     try {
                         const res = await window.nexusAPI.enviarErroresAhora();
                         await cargarResumenErrores();
                         if (st) {
                             const sub = res && res.resultado ? res.resultado.subidos || 0 : 0;
                             const pend = res && res.resumen ? res.resumen.pendientesCount || 0 : 0;
-                            st.textContent = `✅ Periodo sellado. Subidos: ${sub} | Pendientes: ${pend}`;
+                            st.textContent = `Periodo sellado. Subidos: ${sub} | Pendientes: ${pend}`;
                         }
                     } catch (e) {
-                        if (st) st.textContent = `❌ Error: ${e.message}`;
+                        if (st) st.textContent = `Error: ${e.message}`;
                     }
                 });
             }

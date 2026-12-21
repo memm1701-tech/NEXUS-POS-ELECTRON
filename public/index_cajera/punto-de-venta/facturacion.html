@@ -2126,7 +2126,7 @@ window.__metodosFacturacionTimer = setTimeout(() => {
 
                     </div>
 
-                <div class="mt-8 p-4 bg-orange-100 border-l-4 border-orange-500 text-orange-800 text-xs italic">
+                <div class="mt-3 px-0 py-1 text-orange-600 text-xs italic">
 
                     <i class="fas fa-info-circle mr-1"></i> El cliente entregó estos fondos en la venta original. Debe devolver la parte proporcional a los productos que sacó del carrito.
 
@@ -2134,7 +2134,7 @@ window.__metodosFacturacionTimer = setTimeout(() => {
 
 
 
-                <div id="nc-productos-reintegro-container" class="mt-4">
+                <div id="nc-productos-reintegro-container" class="mt-3">
 
                     <p class="text-[10px] font-bold text-gray-400 uppercase mb-2 tracking-widest">
 
@@ -2170,11 +2170,17 @@ window.__metodosFacturacionTimer = setTimeout(() => {
 
 
 
-                    <h3 class="text-sm font-bold text-gray-700 mb-4 uppercase text-center border-b pb-2 italic">
+                    <h3 class="text-sm font-bold text-gray-700 mb-3 uppercase text-center border-b pb-2 italic">
 
                         <i class="fas fa-hand-holding-usd mr-2"></i>¿Cómo se devuelve el dinero?
 
                     </h3>
+
+                    <div class="flex items-center justify-center gap-2 text-[10px] text-gray-500 mb-3">
+                        <span>Atajos:</span>
+                        <span class="px-1.5 py-0.5 border border-gray-300 bg-gray-50 font-mono text-gray-700">T</span><span>Total</span>
+                        <span class="px-1.5 py-0.5 border border-gray-300 bg-gray-50 font-mono text-gray-700">R</span><span>Restante</span>
+                    </div>
 
                     
 
@@ -5191,6 +5197,25 @@ document.addEventListener('keydown', (event) => {
 
         return;
 
+    }
+
+    // Atajos T (Total) y R (Restante) en los 3 campos de reintegro de Nota de Crédito
+    const ncModalEl = document.getElementById('modal-pago-nc');
+    const isNcModalVisible = ncModalEl && !ncModalEl.classList.contains('hidden');
+    if (
+        isNcModalVisible &&
+        activeElement &&
+        ['nc-reintegro-efectivo', 'nc-reintegro-dolar', 'nc-reintegro-pagomovil'].includes(activeElement.id) &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.isComposing &&
+        (keyLower === 't' || keyLower === 'r')
+    ) {
+        event.preventDefault();
+        event.stopPropagation();
+        window.aplicarAtajoMontoReintegroNC(activeElement, keyLower === 't' ? 'total' : 'restante');
+        return;
     }
 
     // Atajos adicionales dentro del modal de pagos: L (Limpiar), ↑/↓ (Navegar), V (Vuelto), R/↑/↓ en Vuelto
@@ -9973,19 +9998,45 @@ async function processSale() {
 
             confirmBtn.textContent = 'Revisando Impresora...';
 
-            // Pásale el puerto aquí también
+            if (typeof window.esMaquinaFiscalCG === 'function' && window.esMaquinaFiscalCG()) {
 
-            const estadoImpresora = await window.nexusAPI.consultarEstadoFiscal(window.configFiscalHKA.puerto);
+                const estadoCG = await window.nexusAPI.consultarEstadoCG(window.configFiscalCG);
 
-            if (!estadoImpresora || !estadoImpresora.success) {
+                if (!estadoCG || !estadoCG.success) {
 
-                if (estadoImpresora && estadoImpresora.errorType === 'HKA_ERROR') {
+                    if (estadoCG && estadoCG.errorType === 'CG_ERROR') {
 
-                    throw new Error(JSON.stringify({ isHkaError: true, msg: estadoImpresora.msg }));
+                        throw new Error(JSON.stringify({ isHkaError: true, msg: estadoCG.msg }));
 
-                } else {
+                    } else {
 
-                    throw new Error("⚠️ La Máquina Fiscal no responde o está apagada. Venta abortada para proteger el inventario.");
+                        throw new Error("⚠️ La Máquina Fiscal CG no responde o está apagada. Venta abortada para proteger el inventario.");
+
+                    }
+
+                }
+
+                if (estadoCG.serial && window.configFiscalCG) {
+                    window.configFiscalCG.serialCache = estadoCG.serial;
+                }
+
+            } else {
+
+                // Pásale el puerto aquí también
+
+                const estadoImpresora = await window.nexusAPI.consultarEstadoFiscal(window.configFiscalHKA.puerto);
+
+                if (!estadoImpresora || !estadoImpresora.success) {
+
+                    if (estadoImpresora && estadoImpresora.errorType === 'HKA_ERROR') {
+
+                        throw new Error(JSON.stringify({ isHkaError: true, msg: estadoImpresora.msg }));
+
+                    } else {
+
+                        throw new Error("⚠️ La Máquina Fiscal no responde o está apagada. Venta abortada para proteger el inventario.");
+
+                    }
 
                 }
 
@@ -10342,8 +10393,9 @@ async function processSale() {
 
         } else if (currentEmissionMode === 'FISCAL_HKA') {
 
-            // 🟢 NUEVO BLOQUE: MÁQUINA FISCAL
+            // 🟢 NUEVO BLOQUE: MÁQUINA FISCAL (HKA o CGtechs CG)
             const esPagoDeudaHka = Boolean(esPagoDeuda && window.modoOperacion !== 'NOTA_CREDITO' && window.modoOperacion !== 'NOTA_DEBITO');
+            const usaCG = (typeof window.esMaquinaFiscalCG === 'function' && window.esMaquinaFiscalCG());
 
             if (window.modoOperacion === 'NOTA_CREDITO') confirmBtn.textContent = 'Imprimiendo NC Fiscal...';
 
@@ -10353,43 +10405,69 @@ async function processSale() {
 
             else confirmBtn.textContent = 'Imprimiendo Doc. Fiscal...';
 
+            let resultadoFiscal;
 
+            if (usaCG) {
 
-            let tramaComandos;
+                let tipoDocCG = 'FACTURA';
+                let payloadDocCG;
 
-            if (window.modoOperacion === 'NOTA_CREDITO' && window.facturaOriginalAfectada) {
+                if (window.modoOperacion === 'NOTA_CREDITO' && window.facturaOriginalAfectada) {
+                    tipoDocCG = 'NOTA_CREDITO';
+                    payloadDocCG = prepararDocumentoNotaCreditoCG(clienteActivo, cartSnapshot, pagosRecopilados, window.facturaOriginalAfectada, nroFacturaOficial);
+                } else if (window.modoOperacion === 'NOTA_DEBITO' && window.facturaOriginalAfectada) {
+                    tipoDocCG = 'NOTA_DEBITO';
+                    payloadDocCG = prepararDocumentoNotaDebitoCG(clienteActivo, cart, window.facturaOriginalAfectada, nroFacturaOficial);
+                } else if (esPagoDeudaHka) {
+                    tipoDocCG = 'NO_FISCAL';
+                    console.log(`🖨️ [NEXUS FISCAL CG] Emitiendo Documento No Fiscal para abono de deuda...`);
+                    payloadDocCG = prepararDocumentoNoFiscalCG(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+                } else {
+                    tipoDocCG = 'FACTURA';
+                    payloadDocCG = prepararDocumentoFacturaCG(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+                }
 
-                // 🔥 PASAMOS nroFacturaOficial PARA EL ENCABEZADO
-
-                tramaComandos = prepararComandosNotaCreditoFiscal(clienteActivo, cart, pagosRecopilados, window.facturaOriginalAfectada, nroFacturaOficial);
-
-            } else if (window.modoOperacion === 'NOTA_DEBITO' && window.facturaOriginalAfectada) {
-
-                // 🔥 PASAMOS nroFacturaOficial PARA EL ENCABEZADO
-
-                tramaComandos = prepararComandosNotaDebitoFiscal(clienteActivo, cart, pagosRecopilados, window.facturaOriginalAfectada, nroFacturaOficial);
-
-            } else if (esPagoDeudaHka) {
-
-                console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
-
-                tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+                resultadoFiscal = await window.nexusAPI.emitirDocumentoCG({
+                    tipo: tipoDocCG,
+                    documento: payloadDocCG,
+                    cgConfig: window.configFiscalCG
+                });
 
             } else {
 
-                tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+                let tramaComandos;
+
+                if (window.modoOperacion === 'NOTA_CREDITO' && window.facturaOriginalAfectada) {
+
+                    // 🔥 PASAMOS nroFacturaOficial PARA EL ENCABEZADO
+
+                    tramaComandos = prepararComandosNotaCreditoFiscal(clienteActivo, cart, pagosRecopilados, window.facturaOriginalAfectada, nroFacturaOficial);
+
+                } else if (window.modoOperacion === 'NOTA_DEBITO' && window.facturaOriginalAfectada) {
+
+                    // 🔥 PASAMOS nroFacturaOficial PARA EL ENCABEZADO
+
+                    tramaComandos = prepararComandosNotaDebitoFiscal(clienteActivo, cart, pagosRecopilados, window.facturaOriginalAfectada, nroFacturaOficial);
+
+                } else if (esPagoDeudaHka) {
+
+                    console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
+
+                    tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+
+                } else {
+
+                    tramaComandos = prepararComandosFacturaFiscal(clienteActivo, cartSnapshot, pagosRecopilados, nroFacturaOficial);
+
+                }
+
+                // Enviamos los comandos al backend (que habla por el Puerto 99)
+
+                resultadoFiscal = await window.nexusAPI.emitirTramasHKA(tramaComandos, window.configFiscalHKA.puerto);
 
             }
 
-
-
-            // Enviamos los comandos al backend (que habla por el Puerto 99)
-
-            const resultadoFiscal = await window.nexusAPI.emitirTramasHKA(tramaComandos, window.configFiscalHKA.puerto);
-
-            
-
-            if (resultadoFiscal.success) {
+            if (resultadoFiscal && resultadoFiscal.success) {
 
                 if (esPagoDeudaHka) {
 
@@ -10401,7 +10479,9 @@ async function processSale() {
 
                         es_abono_deuda: true,
 
-                        hka_tipo_doc: "DNF"
+                        hka_tipo_doc: "DNF",
+
+                        ...(usaCG ? { marca_fiscal: 'CG', modelo_fiscal: 'CG', cg_nro_dnf: resultadoFiscal.numeroDNF } : {})
 
                     };
 
@@ -10417,8 +10497,6 @@ async function processSale() {
 
                     nroControlOficialHKA = `${resultadoFiscal.serialImpresora}-${nroFisicoTiquera}`;
 
-                    
-
                     datosExtraHKA = {
 
                         hka_nro_doc: nroFisicoTiquera, // El número legal impreso en el papel (TEST-1)
@@ -10429,7 +10507,9 @@ async function processSale() {
 
                         hka_hora_impresion: resultadoFiscal.hora,
 
-                        hka_nro_z: resultadoFiscal.numeroZ
+                        hka_nro_z: resultadoFiscal.numeroZ,
+
+                        ...(usaCG ? { marca_fiscal: 'CG', modelo_fiscal: 'CG' } : {})
 
                     };
 
@@ -10439,17 +10519,17 @@ async function processSale() {
 
                 // Si la impresora pita, se queda sin papel o rechaza la trama, detenemos TODO aquí.
 
-                if (resultadoFiscal.msg === 'IGTF_FLAG_ERROR') {
+                if (resultadoFiscal && resultadoFiscal.msg === 'IGTF_FLAG_ERROR') {
 
                     throw new Error(JSON.stringify({ isHkaError: true, isIgtfError: true, msg: 'Error de Configuración IGTF', detalle: resultadoFiscal.detalle }));
 
-                } else if (resultadoFiscal.errorType === 'HKA_ERROR') {
+                } else if (resultadoFiscal && (resultadoFiscal.errorType === 'HKA_ERROR' || resultadoFiscal.errorType === 'CG_ERROR')) {
 
                     throw new Error(JSON.stringify({ isHkaError: true, msg: resultadoFiscal.msg }));
 
                 } else {
 
-                    throw new Error(`Impresora Fiscal rechazó la operación: ${resultadoFiscal.msg}`);
+                    throw new Error(`Impresora Fiscal rechazó la operación: ${resultadoFiscal ? resultadoFiscal.msg : 'Sin respuesta del hardware'}`);
 
                 }
 
@@ -15844,8 +15924,11 @@ async function fetchFacturaConfig() {
                 // AGREGAMOS LA EXTRACCIÓN DEL PUERTO
 
                 window.configFiscalHKA.puerto = fullConfigData.puerto_com_fiscal || ""; 
-
-
+                window.configFiscalHKA.marca = fullConfigData.marca_fiscal || "HKA";
+                window.configFiscalHKA.modelo = fullConfigData.modelo_fiscal || "";
+                window.configFiscalCG = (typeof obtenerConfigFiscalCG === 'function')
+                    ? obtenerConfigFiscalCG(fullConfigData)
+                    : (fullConfigData.cg_fiscal || { transporte: 'SERIAL', puerto_com: fullConfigData.puerto_com_fiscal || '', baud_rate: 115200, host: '127.0.0.1', puerto_red: 62465, timeout_ms: 25000, indice_pago_cambio: 1, imprimir_ctrl_interno: true });
 
                 if (fullConfigData.codigo_barra_fiscal) {
 
@@ -15857,49 +15940,53 @@ async function fetchFacturaConfig() {
 
                 }
 
-
-
                 currentEmissionMode = fullConfigData.tipo_emision || 'TICKET_NO_FISCAL';
-
-
 
                 if (currentEmissionMode === 'FISCAL_HKA') {
 
                     isFiscalMode = true;
 
-                    console.log(`🚀 Modo seleccionado: Máquina Fiscal (HKA/Bematech) en puerto: ${window.configFiscalHKA.puerto}`);
+                    if (typeof window.esMaquinaFiscalCG === 'function' && window.esMaquinaFiscalCG()) {
 
-                    // PASAMOS EL PUERTO COMO PARÁMETRO
+                        console.log(`🚀 Modo seleccionado: Máquina Fiscal CGtechs (CG) — Transporte: ${window.configFiscalCG.transporte}`);
 
-                    if (typeof checkFiscalStatus === 'function') checkFiscalStatus(window.configFiscalHKA.puerto); 
+                        if (typeof checkFiscalStatusCG === 'function') checkFiscalStatusCG(window.configFiscalCG);
 
-                    
+                    } else {
 
-                    window.nexusAPI.consultarModeloFiscal(window.configFiscalHKA.puerto).then(modeloInfo => {
+                        console.log(`🚀 Modo seleccionado: Máquina Fiscal (HKA/Bematech) en puerto: ${window.configFiscalHKA.puerto}`);
 
-                        if (modeloInfo && modeloInfo.success) {
+                        // PASAMOS EL PUERTO COMO PARÁMETRO
 
-                            if (!modeloInfo.soportaDebitoND) {
+                        if (typeof checkFiscalStatus === 'function') checkFiscalStatus(window.configFiscalHKA.puerto); 
 
-                                const btnND = document.getElementById('btn-nota-debito');
+                        window.nexusAPI.consultarModeloFiscal(window.configFiscalHKA.puerto).then(modeloInfo => {
 
-                                if (btnND) {
+                            if (modeloInfo && modeloInfo.success) {
 
-                                    btnND.removeAttribute('onclick');
+                                if (!modeloInfo.soportaDebitoND) {
 
-                                    btnND.onclick = () => alert(`Nota de Débito no disponible: la impresora ${modeloInfo.modelo} no soporta este documento según el protocolo HKA.`);
+                                    const btnND = document.getElementById('btn-nota-debito');
 
-                                    btnND.title = `Nota de Débito no disponible: la impresora ${modeloInfo.modelo} no soporta este documento según el protocolo HKA. Se requiere un modelo más reciente.`;
+                                    if (btnND) {
 
-                                    btnND.classList.add('opacity-40', 'cursor-not-allowed');
+                                        btnND.removeAttribute('onclick');
+
+                                        btnND.onclick = () => alert(`Nota de Débito no disponible: la impresora ${modeloInfo.modelo} no soporta este documento según el protocolo HKA.`);
+
+                                        btnND.title = `Nota de Débito no disponible: la impresora ${modeloInfo.modelo} no soporta este documento según el protocolo HKA. Se requiere un modelo más reciente.`;
+
+                                        btnND.classList.add('opacity-40', 'cursor-not-allowed');
+
+                                    }
 
                                 }
 
                             }
 
-                        }
+                        }).catch(e => console.log('Error consultando modelo fiscal:', e)); 
 
-                    }).catch(e => console.log('Error consultando modelo fiscal:', e)); 
+                    }
 
                 } else if (currentEmissionMode === 'ELECTRONICA') {
 
@@ -18803,9 +18890,327 @@ function prepararComandosNotaDebitoFiscal(cliente, cart, pagos, facturaOriginal,
 
 }
 
+// ============================================================================
+// BLOQUE INTEGRACIÓN MÁQUINA FISCAL CG (CGTECHS - MODELO CG)
+// Constructores de Payload JSON y Helpers de Estado Fiscal CG
+// ============================================================================
 
+window.esMaquinaFiscalCG = function() {
+    const modo = typeof currentEmissionMode !== 'undefined' ? currentEmissionMode : '';
+    const marca = String(window.configFiscalHKA?.marca || '').toUpperCase();
+    const modelo = String(window.configFiscalHKA?.modelo || '').toUpperCase();
+    return (modo === 'FISCAL_HKA' && (marca === 'CGTECHS' || modelo === 'CG')) || modo === 'FISCAL_CG';
+};
 
+function obtenerConfigFiscalCG(fullConfigData) {
+    const cfg = (fullConfigData && fullConfigData.cg_fiscal && typeof fullConfigData.cg_fiscal === 'object')
+        ? fullConfigData.cg_fiscal
+        : {};
+    const transporteRaw = String(cfg.transporte || 'SERIAL').toUpperCase();
+    const transporte = ['SERIAL', 'REST', 'TCP'].includes(transporteRaw) ? transporteRaw : 'SERIAL';
+    return {
+        transporte,
+        puerto_com: String(cfg.puerto_com || fullConfigData?.puerto_com_fiscal || '').trim().toUpperCase(),
+        baud_rate: Number(cfg.baud_rate) || 115200,
+        host: String(cfg.host || '127.0.0.1').trim(),
+        puerto_red: Number(cfg.puerto_red) || (transporte === 'REST' ? 80 : 62466),
+        timeout_ms: Math.max(3000, Number(cfg.timeout_ms) || 25000),
+        indice_pago_cambio: Math.min(12, Math.max(1, Number(cfg.indice_pago_cambio) || 1)),
+        imprimir_ctrl_interno: cfg.imprimir_ctrl_interno !== false
+    };
+}
 
+function limpiarTextoCG(texto, maxLen = 512) {
+    if (!texto) return '';
+    return String(texto)
+        .replace(/[\x00-\x1F\x7F]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen);
+}
+
+function normalizarClienteCG(cliente) {
+    const c = cliente && typeof cliente === 'object' ? cliente : {};
+    const nombre = limpiarTextoCG(c.nombre || c.name || '', 120);
+    const rif = limpiarTextoCG(c.rif || c.ci || '', 30);
+    const direccion = limpiarTextoCG(c.direccion || c.address || '', 180);
+
+    const esConsumidorFinal = !nombre || nombre.toUpperCase() === 'CONSUMIDOR FINAL' || /^V-?0+$/i.test(rif);
+    if (esConsumidorFinal && !c.direccion && !c.address) {
+        return { cli: '', rif: '', address: '' };
+    }
+    return { cli: nombre, rif, address: direccion };
+}
+
+function mapearIndiceIvaCG(item) {
+    if (!item) return '0';
+    if (item.esPercibido === true || String(item.tipo_alicuota || '').toUpperCase() === 'P') return '1';
+    const aliq = String(item.tipo_alicuota || '').toUpperCase().trim();
+    const tasaRaw = parseFloat(item.tasaIva);
+    const tasa = !isNaN(tasaRaw) ? tasaRaw : (parseFloat(item.tipo_alicuota) || 0);
+
+    if (tasa === 16 || aliq === 'G') return '3';
+    if (tasa === 8 || aliq === 'R') return '2';
+    if (tasa === 31 || aliq === 'A') return '4';
+    if (tasa === 0 || aliq === 'E') return '0';
+    if (tasa > 0 && tasa <= 10) return '2';
+    if (tasa > 10 && tasa <= 20) return '3';
+    if (tasa > 20) return '4';
+    return '0';
+}
+
+function buscarMetodoPagoDinamicoCG(idMetodo) {
+    const lista = Array.isArray(window.metodosPagoDinámicos) ? window.metodosPagoDinámicos : [];
+    return lista.find(m => String(m.id) === String(idMetodo)) || null;
+}
+
+function esMetodoPagoDivisaCG(idMetodo, inputDOM) {
+    const monedaAttr = String(inputDOM?.getAttribute('data-moneda') || '').toUpperCase();
+    const isUsdAttr = String(inputDOM?.getAttribute('data-is-usd') || '').toLowerCase();
+    if (monedaAttr === 'USD' || isUsdAttr === 'true') return true;
+
+    const mObj = buscarMetodoPagoDinamicoCG(idMetodo);
+    if (mObj && String(mObj.tipo_moneda || '').toUpperCase() === 'USD') return true;
+
+    const texto = `${inputDOM?.getAttribute('data-nombre') || ''} ${mObj?.nombre || ''} ${idMetodo || ''}`.toLowerCase();
+    return (
+        texto.includes('dolar') ||
+        texto.includes('dólar') ||
+        texto.includes('divisa') ||
+        texto.includes('usd') ||
+        texto.includes('zelle') ||
+        texto.includes('binance') ||
+        texto.includes('paypal')
+    );
+}
+
+function mapearIndicePagoCG(idMetodo, inputDOM) {
+    const esDivisa = esMetodoPagoDivisaCG(idMetodo, inputDOM);
+    const mObj = buscarMetodoPagoDinamicoCG(idMetodo);
+    const flagNum = parseInt(inputDOM?.getAttribute('data-flag') || mObj?.flag_impresora || '0', 10);
+
+    if (esDivisa) {
+        if (flagNum >= 13 && flagNum <= 16) return { id: flagNum, esDivisa: true };
+        if (flagNum >= 20 && flagNum <= 23) return { id: 13 + (flagNum - 20), esDivisa: true };
+        return { id: 13, esDivisa: true };
+    }
+    if (flagNum >= 1 && flagNum <= 12) return { id: flagNum, esDivisa: false };
+    return { id: 1, esDivisa: false };
+}
+
+function construirItemsCG(cart) {
+    const tasaCambio = parseFloat(window.dolarExchangeRate) || 1;
+    const incluyeIva = (typeof window.includeIVA !== 'undefined') ? Boolean(window.includeIVA) : true;
+    const lista = Array.isArray(cart) ? cart : [];
+
+    return lista.map(item => {
+        const factor = (item.moneda === 'USD' || item.isUSD === true) ? tasaCambio : 1;
+        const cantidad = Math.max(0.001, parseFloat(item.cantidad || 1));
+        const precioUnitBs = parseFloat(item.precio || 0) * factor;
+        const taxIva = mapearIndiceIvaCG(item);
+        const inclTax = (taxIva === '0') ? 'n' : (incluyeIva ? 's' : 'n');
+        return {
+            desc: limpiarTextoCG(item.nombre || 'PRODUCTO', 512) || 'PRODUCTO',
+            qty: Math.max(1, Math.round(cantidad * 1000)),
+            price: Math.round(precioUnitBs * 100),
+            tax_iva: taxIva,
+            incl_tax: inclTax
+        };
+    });
+}
+
+function construirPagosCG(pagos) {
+    const tasaCambio = parseFloat(window.dolarExchangeRate) || 1;
+    const resultado = [];
+    if (!pagos || typeof pagos !== 'object') return resultado;
+
+    Object.keys(pagos).forEach(idMetodo => {
+        if (String(idMetodo).startsWith('vuelto_')) return;
+        const montoRaw = parseFloat(pagos[idMetodo]);
+        if (!(montoRaw > 0)) return;
+
+        const inputDOM = document.getElementById('pago-' + idMetodo + '-amount');
+        const info = mapearIndicePagoCG(idMetodo, inputDOM);
+        const montoBs = info.esDivisa ? (montoRaw * tasaCambio) : montoRaw;
+        const amount = Math.round(montoBs * 100);
+        if (amount > 0) {
+            resultado.push({ id: info.id, amount, esDivisa: info.esDivisa });
+        }
+    });
+
+    return resultado;
+}
+
+function extraerDatosFacturaAfectadaCG(facturaOriginal) {
+    const f = facturaOriginal && typeof facturaOriginal === 'object' ? facturaOriginal : {};
+    let datosJson = {};
+    try {
+        datosJson = typeof f.datos_json === 'string' ? JSON.parse(f.datos_json) : (f.datos_json || {});
+    } catch (_) {}
+    const hka = datosJson.hka || f.datos_hka || {};
+    const nroControl = String(f.numero_control || '');
+    const partesControl = nroControl.includes('-') ? nroControl.split('-') : [];
+
+    let inv = String(hka.hka_nro_doc || (partesControl.length >= 2 ? partesControl[partesControl.length - 1] : '') || f.numero_factura || '').replace(/[^0-9]/g, '');
+    if (inv) inv = inv.padStart(8, '0').slice(-8);
+
+    const serial = String(hka.hka_serial_impresora || (partesControl.length >= 2 ? partesControl[0] : '') || window.configFiscalCG?.serialCache || '').trim();
+
+    let date = String(hka.hka_fecha_impresion || '').trim();
+    if (date) {
+        const mDateIso = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (mDateIso) date = `${mDateIso[3]}-${mDateIso[2]}-${mDateIso[1]}`;
+        else {
+            const mDateDmy = date.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+            if (mDateDmy) date = `${mDateDmy[1]}-${mDateDmy[2]}-${mDateDmy[3]}`;
+        }
+    }
+    let time = String(hka.hka_hora_impresion || '').trim();
+
+    const fechaEm = String(f.fecha_emision || '').trim();
+    if (!date && fechaEm) {
+        const mIso = fechaEm.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        const mDmy = fechaEm.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+        if (mIso) date = `${mIso[3]}-${mIso[2]}-${mIso[1]}`;
+        else if (mDmy) date = `${mDmy[1]}-${mDmy[2]}-${mDmy[3]}`;
+    }
+    if (!time && fechaEm) {
+        const mHora = fechaEm.match(/(\d{2}:\d{2})(?::\d{2})?/);
+        if (mHora) time = mHora[1];
+    }
+    if (time) {
+        const mT = time.match(/(\d{2}:\d{2})/);
+        time = mT ? mT[1] : '00:00';
+    }
+
+    return {
+        inv: inv || '00000001',
+        serial,
+        date: /^\d{2}-\d{2}-\d{4}$/.test(date) ? date : (() => {
+            const d = new Date();
+            const p = n => String(n).padStart(2, '0');
+            return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()}`;
+        })(),
+        time: /^\d{2}:\d{2}$/.test(time) ? time : '00:00'
+    };
+}
+
+function construirCodigoBarraCG(nroControlInterno) {
+    if (!window.configBarrasFiscal || !window.configBarrasFiscal.habilitado || !nroControlInterno) {
+        return null;
+    }
+    const tipo = String(window.configBarrasFiscal.tipo_codigo || 'CODE128').toUpperCase();
+    const maxChars = Number(window.configBarrasFiscal.max_caracteres) || 32;
+    const dato = String(nroControlInterno).slice(0, maxChars);
+    if (tipo === 'QR') {
+        return { esQR: true, data: { align: 'c', ecl: 'M', size: 4, content: dato.slice(0, 255) } };
+    }
+    const permitidos = ['UPC_A', 'UPC_E', 'EAN13', 'EAN8', 'CODE39', 'ITF', 'CODABAR', 'CODE128'];
+    const typeBar = permitidos.includes(tipo) ? tipo : 'CODE128';
+    return { esQR: false, data: { code: dato, type: typeBar, label: 'bottom' } };
+}
+
+function construirTextosInicioCG(nroControlInterno, comentario) {
+    const textos = [];
+    if (window.configFiscalCG?.imprimir_ctrl_interno !== false && nroControlInterno) {
+        textos.push({ text: `REF INTERNA: ${limpiarTextoCG(nroControlInterno, 48)}`, center: false, bold: false, double: false });
+    }
+    if (comentario && String(comentario).trim()) {
+        const lineas = limpiarTextoCG(comentario, 192).match(/.{1,48}/g) || [];
+        lineas.slice(0, 4).forEach(l => textos.push({ text: l.trim(), center: false, bold: false, double: false }));
+    }
+    return textos;
+}
+
+function prepararDocumentoFacturaCG(cliente, cart, pagos, nroControlInterno = null, comentario = null) {
+    const cb = construirCodigoBarraCG(nroControlInterno);
+    return {
+        serialCache: window.configFiscalCG?.serialCache || '',
+        cliente: normalizarClienteCG(cliente),
+        textosInicio: construirTextosInicioCG(nroControlInterno, comentario),
+        items: construirItemsCG(cart),
+        pagos: construirPagosCG(pagos),
+        codigoBarra: (cb && !cb.esQR) ? cb.data : null,
+        codigoQR: (cb && cb.esQR) ? cb.data : null
+    };
+}
+
+function prepararDocumentoNotaCreditoCG(cliente, cart, pagos, facturaOriginal, nroControlInterno = null, comentario = null) {
+    const cb = construirCodigoBarraCG(nroControlInterno);
+    return {
+        serialCache: window.configFiscalCG?.serialCache || '',
+        cliente: normalizarClienteCG(cliente),
+        facturaAfectada: extraerDatosFacturaAfectadaCG(facturaOriginal),
+        textosInicio: construirTextosInicioCG(nroControlInterno, comentario),
+        items: construirItemsCG(cart),
+        pagos: construirPagosCG(pagos),
+        codigoBarra: (cb && !cb.esQR) ? cb.data : null,
+        codigoQR: (cb && cb.esQR) ? cb.data : null
+    };
+}
+
+function prepararDocumentoNotaDebitoCG(cliente, cart, facturaOriginal, nroControlInterno = null, comentario = null) {
+    const cb = construirCodigoBarraCG(nroControlInterno);
+    return {
+        serialCache: window.configFiscalCG?.serialCache || '',
+        cliente: normalizarClienteCG(cliente),
+        facturaAfectada: extraerDatosFacturaAfectadaCG(facturaOriginal),
+        textosInicio: construirTextosInicioCG(nroControlInterno, comentario),
+        items: construirItemsCG(cart),
+        pagos: [],
+        codigoBarra: (cb && !cb.esQR) ? cb.data : null,
+        codigoQR: (cb && cb.esQR) ? cb.data : null
+    };
+}
+
+function prepararDocumentoNoFiscalCG(cliente, cart, pagos, nroRecibo = null) {
+    const cli = cliente && typeof cliente === 'object' ? cliente : {};
+    const lineas = [
+        { text: 'RECIBO DE PAGO DE DEUDA', center: true, bold: true, double: false }
+    ];
+    if (nroRecibo) lineas.push({ text: `RECIBO NRO: ${limpiarTextoCG(nroRecibo, 40)}`, center: false, bold: false, double: false });
+    if (cli.nombre || cli.name) {
+        lineas.push({ text: `CLIENTE: ${limpiarTextoCG(cli.nombre || cli.name, 40)}`, center: false, bold: false, double: false });
+    }
+    if (cli.rif || cli.ci) {
+        lineas.push({ text: `CI/RIF: ${limpiarTextoCG(cli.rif || cli.ci, 32)}`, center: false, bold: false, double: false });
+    }
+    const lista = Array.isArray(cart) ? cart : [];
+    lista.forEach(it => {
+        const desc = limpiarTextoCG(it.nombre || 'ABONO DE DEUDA', 40);
+        const monto = (parseFloat(it.precio || 0) * parseFloat(it.cantidad || 1)).toFixed(2);
+        lineas.push({ text: `${desc}: BS ${monto}`, center: false, bold: false, double: false });
+    });
+    const totalPagos = construirPagosCG(pagos).reduce((acc, p) => acc + p.amount, 0) / 100;
+    if (totalPagos > 0) {
+        lineas.push({ text: `TOTAL ABONADO BS: ${totalPagos.toFixed(2)}`, center: false, bold: true, double: false });
+    }
+    return { lineas };
+}
+
+async function checkFiscalStatusCG(cgConfig) {
+    console.log('🟢 [FRONTEND CG] Verificando estado de máquina fiscal CG:', cgConfig);
+    try {
+        const status = await window.nexusAPI.consultarEstadoCG(cgConfig);
+        if (!status || !status.success) {
+            if (status && status.errorType === 'CG_ERROR') {
+                window.mostrarErrorHardwareFiscal(status.msg);
+            } else {
+                messageBox('⚠️ Máquina Fiscal CG desconectada o apagada.', 'bg-red-500');
+            }
+        } else {
+            if (window.configFiscalCG) window.configFiscalCG.serialCache = status.serial || '';
+            messageBox(`🟢 Máquina Fiscal CG en línea — Serial: ${status.serial || 'N/A'}`, 'bg-green-500');
+        }
+    } catch (error) {
+        console.error('🔴 [FRONTEND CG] Error verificando estado CG:', error);
+        messageBox('Error de comunicación con la Máquina Fiscal CG.', 'bg-red-500');
+    }
+}
+
+// ============================================================================
+// FIN BLOQUE INTEGRACIÓN MÁQUINA FISCAL CG
+// ============================================================================
 
 window.abrirModalRetencionIVA = function() {
 
@@ -21227,9 +21632,8 @@ async function printInvoice(saleData = null) {
 
     if (modoDefinitivo === 'FISCAL_HKA' && !esPresupuestoDoc) {
 
-        console.log(`🖨️ [NEXUS FISCAL] Desviando impresión hacia hardware HKA...`);
-
-
+        const usaCGPrint = (typeof window.esMaquinaFiscalCG === 'function' && window.esMaquinaFiscalCG());
+        console.log(`🖨️ [NEXUS FISCAL] Desviando impresión hacia hardware ${usaCGPrint ? 'CG' : 'HKA'}...`);
 
         // Extraemos los pagos de saleData si existen, sino mandamos un objeto vacío 
 
@@ -21239,43 +21643,57 @@ async function printInvoice(saleData = null) {
 
             : {};
 
-
-
-        // 🔥 MODIFICACIÓN: Detectar abonos de deuda para emitir como Documento No Fiscal en HKA
+        // 🔥 MODIFICACIÓN: Detectar abonos de deuda para emitir como Documento No Fiscal
 
         const esPagoDeuda = itemsParaImprimir.some(item => item.id === 'PAGO-DEUDA' || String(item.nombre || '').toUpperCase().includes('ABONO') || String(item.nombre || '').toUpperCase().includes('PAGO DE DEUDA'));
 
-        let tramaComandos = [];
-
-        
-
-        if (esPagoDeuda) {
-
-            console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
-
-            tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
-
-        } else {
-
-            tramaComandos = prepararComandosFacturaFiscal(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
-
-        }
-
-        
-
-        const puertoDestino = (window.configFiscalHKA && window.configFiscalHKA.puerto) ? window.configFiscalHKA.puerto : 'COM99';
-
-
-
         try {
 
-            const resultadoFiscal = await window.nexusAPI.emitirTramasHKA(tramaComandos, puertoDestino);
+            let resultadoFiscal;
 
-            console.log("📬 Respuesta Fiscal HKA:", resultadoFiscal);
+            if (usaCGPrint) {
+                const esNCCG = Boolean(saleData && saleData.es_nota_credito);
+                const esNDCG = Boolean(saleData && saleData.es_nota_debito);
+                const factOrigCG = window.facturaOriginalAfectada || (saleData && saleData.facturaOriginal) || null;
+                let tipoCG = 'FACTURA';
+                let docCG;
+                if (esPagoDeuda) {
+                    tipoCG = 'NO_FISCAL';
+                    docCG = prepararDocumentoNoFiscalCG(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
+                } else if (esNCCG && factOrigCG) {
+                    tipoCG = 'NOTA_CREDITO';
+                    docCG = prepararDocumentoNotaCreditoCG(clienteActivo, itemsParaImprimir, pagosFormateados, factOrigCG, nroFactura);
+                } else if (esNDCG && factOrigCG) {
+                    tipoCG = 'NOTA_DEBITO';
+                    docCG = prepararDocumentoNotaDebitoCG(clienteActivo, itemsParaImprimir, factOrigCG, nroFactura);
+                } else {
+                    tipoCG = 'FACTURA';
+                    docCG = prepararDocumentoFacturaCG(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
+                }
+                resultadoFiscal = await window.nexusAPI.emitirDocumentoCG({ tipo: tipoCG, documento: docCG, cgConfig: window.configFiscalCG });
+            } else {
+                let tramaComandos = [];
+
+                if (esPagoDeuda) {
+
+                    console.log(`🖨️ [NEXUS FISCAL] Emitiendo Documento No Fiscal para abono de deuda...`);
+
+                    tramaComandos = prepararComandosNoFiscalHKA(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
+
+                } else {
+
+                    tramaComandos = prepararComandosFacturaFiscal(clienteActivo, itemsParaImprimir, pagosFormateados, nroFactura);
+
+                }
+
+                const puertoDestino = (window.configFiscalHKA && window.configFiscalHKA.puerto) ? window.configFiscalHKA.puerto : 'COM99';
+
+                resultadoFiscal = await window.nexusAPI.emitirTramasHKA(tramaComandos, puertoDestino);
+            }
+
+            console.log(`📬 Respuesta Fiscal ${usaCGPrint ? 'CG' : 'HKA'}:`, resultadoFiscal);
 
             console.groupEnd();
-
-            
 
             if (resultadoFiscal && resultadoFiscal.success) {
 
@@ -21285,13 +21703,13 @@ async function printInvoice(saleData = null) {
 
             } else {
 
-                if (resultadoFiscal.errorType === 'HKA_ERROR') {
+                if (resultadoFiscal && (resultadoFiscal.errorType === 'HKA_ERROR' || resultadoFiscal.errorType === 'CG_ERROR')) {
 
                     throw new Error(JSON.stringify({ isHkaError: true, msg: resultadoFiscal.msg }));
 
                 } else {
 
-                    throw new Error(resultadoFiscal.msg || "Rechazo del hardware fiscal");
+                    throw new Error((resultadoFiscal && resultadoFiscal.msg) || "Rechazo del hardware fiscal");
 
                 }
 
@@ -24106,8 +24524,9 @@ window.buscarFacturaAfectada = async function() {
             const cliente = f.cliente_nombre || "Cliente General";
 
             const esAnulada = (f.estado === 'ANULADA' || f.status === 'ANULADA' || f.status === -1);
-
-            
+            const esNotaCred = Number(f.es_nota_credito) === 1;
+            const esNotaDeb = Number(f.es_nota_debito) === 1;
+            const controlFiscal = (f.numero_control && f.numero_control !== 'MAESTRO-001') ? f.numero_control : '';
 
             htmlBase += `
 
@@ -24115,15 +24534,21 @@ window.buscarFacturaAfectada = async function() {
 
                  class="p-3 mb-3 bg-white border-2 ${esAnulada ? 'border-red-400 bg-red-50' : 'border-gray-200 hover:border-blue-500 hover:bg-blue-50'} rounded-none cursor-pointer transition-all shadow-sm">
 
-                <div class="flex justify-between items-center mb-1">
+                <div class="flex justify-between items-center mb-1 gap-2">
 
                     <span class="text-blue-700 font-bold text-md">${f.numero_factura}</span>
 
-                    ${esAnulada ? '<span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-none">ANULADA</span>' : ''}
+                    <div class="flex items-center gap-1">
+                        ${esNotaCred ? '<span class="bg-orange-500 text-white text-[10px] font-black px-2 py-0.5 rounded-none">NC</span>' : ''}
+                        ${esNotaDeb ? '<span class="bg-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-none">ND</span>' : ''}
+                        ${esAnulada ? '<span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-none">ANULADA</span>' : ''}
+                    </div>
 
                 </div>
 
                 <div class="text-xs text-gray-700 leading-relaxed">
+
+                    ${controlFiscal ? `<strong>Control Fiscal:</strong> <span class="font-mono text-gray-900">${controlFiscal}</span><br>` : ''}
 
                     <strong>Cliente:</strong> ${cliente}<br>
 
@@ -24198,6 +24623,20 @@ window.procesarFacturaSeleccionada = async function(factura) {
 
 
     // 🛑 VALIDACIÓN PARA ANULACIÓN: Si ya está anulada, no permitir anular de nuevo
+
+    if (window.tipoOperacionFutura === 'nota_credito' || window.tipoOperacionFutura === 'nota_debito') {
+        if (Number(factura.es_nota_credito) === 1 || Number(factura.es_nota_debito) === 1) {
+            const tipoDocExist = Number(factura.es_nota_credito) === 1 ? 'Nota de Crédito' : 'Nota de Débito';
+            infoDiv.innerHTML = `
+                <div class="bg-red-50 p-3 rounded-none border border-red-200 text-center">
+                    <p class="text-red-700 font-bold text-sm mb-1"><i class="fas fa-ban mr-1"></i> Documento no válido como Factura Original</p>
+                    <p class="text-lg font-bold text-gray-800">${factura.numero_factura}</p>
+                    <p class="text-xs text-red-600 mt-2">Este registro ya es una <b>${tipoDocExist}</b>. Seleccione la Factura original.</p>
+                </div>
+            `;
+            return;
+        }
+    }
 
     if (window.tipoOperacionFutura === 'anulacion_no_fiscal') {
 
@@ -24335,6 +24774,10 @@ window.procesarFacturaSeleccionada = async function(factura) {
 
 
 
+    const controlVinc = (factura.numero_control && factura.numero_control !== 'MAESTRO-001')
+        ? `<p class="text-xs text-gray-700 font-mono mt-0.5">Control Fiscal: <b>${factura.numero_control}</b></p>`
+        : '';
+
     infoDiv.innerHTML = `
 
         <div class="bg-green-50 p-3 rounded-none border border-green-200 text-center">
@@ -24342,6 +24785,8 @@ window.procesarFacturaSeleccionada = async function(factura) {
             <p class="text-green-700 font-bold text-sm mb-1">✅ Factura Vinculada Exitosamente</p>
 
             <p class="text-lg font-bold text-gray-800">${factura.numero_factura}</p>
+
+            ${controlVinc}
 
             ${textoSaldo}
 
@@ -25227,13 +25672,13 @@ window.abrirModalPagoNC = function() {
 
         htmlSeLleva += `
 
-            <div class="flex justify-between items-center text-[11px] p-2 bg-red-50 rounded-none border-b border-red-100">
+            <div class="flex justify-between items-center text-[11px] p-2 rounded-none border-b border-gray-200">
 
                 <div class="flex-1">
 
-                    <span class="font-bold text-red-700 block leading-tight">${pDev.nombre}</span>
+                    <span class="font-bold text-gray-900 block leading-tight">${pDev.nombre}</span>
 
-                    <span class="text-red-500 text-[10px]">Devuelve: ${pDev.cantidad} x Bs. ${precioBs.toFixed(2)}</span>
+                    <span class="text-gray-500 text-[10px]">Devuelve: ${pDev.cantidad} x Bs. ${precioBs.toFixed(2)}</span>
 
                 </div>
 
@@ -25390,6 +25835,35 @@ window.abrirModalPagoNC = function() {
 };
 
 
+
+window.aplicarAtajoMontoReintegroNC = function(inputEl, modo) {
+    if (!inputEl) return;
+    const totalBs = parseFloat(window.exactTotalReintegroBs) || 0;
+    const tasa = parseFloat(window.dolarExchangeRate) || 1;
+    const inputEfec = document.getElementById('nc-reintegro-efectivo');
+    const inputUsd = document.getElementById('nc-reintegro-dolar');
+    const inputPm = document.getElementById('nc-reintegro-pagomovil');
+    const esUsd = inputEl.id === 'nc-reintegro-dolar';
+
+    if (modo === 'total') {
+        if (inputEfec && inputEfec !== inputEl) inputEfec.value = '';
+        if (inputUsd && inputUsd !== inputEl) inputUsd.value = '';
+        if (inputPm && inputPm !== inputEl) inputPm.value = '';
+        const montoObjetivo = esUsd ? (totalBs / tasa) : totalBs;
+        inputEl.value = montoObjetivo > 0 ? montoObjetivo.toFixed(2) : '';
+    } else {
+        let cubiertoBs = 0;
+        if (inputEfec && inputEfec !== inputEl) cubiertoBs += (parseFloat(inputEfec.value) || 0);
+        if (inputUsd && inputUsd !== inputEl) cubiertoBs += ((parseFloat(inputUsd.value) || 0) * tasa);
+        if (inputPm && inputPm !== inputEl) cubiertoBs += (parseFloat(inputPm.value) || 0);
+        const faltanteBs = Math.max(0, totalBs - cubiertoBs);
+        const montoObjetivo = esUsd ? (faltanteBs / tasa) : faltanteBs;
+        inputEl.value = montoObjetivo > 0 ? montoObjetivo.toFixed(2) : '';
+    }
+
+    inputEl.focus();
+    if (typeof inputEl.select === 'function') inputEl.select();
+};
 
 window.confirmarDevolucionFinal = async function() {
 
