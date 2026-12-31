@@ -4,67 +4,173 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acceso de Administrador</title>
-    
+
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <script src="tailwindcss.js"></script> 
-    <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
+    <script src="tailwindcss.js"></script>
 
     <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: #f3f4f6;
-            margin: 0;
-            padding: 0;
-            /* Asegura que el cuerpo ocupe al menos el 100% de la altura de la ventana */
-            min-height: 100vh; 
+        @layer nexus-tokens, nexus-base;
+
+        @layer nexus-tokens {
+            :root {
+                --nx-bg: #ffffff;
+                --nx-ink: #0f172a;
+                --nx-ink-label: #334155;
+                --nx-ink-muted: #475569;
+                --nx-border: #e4e4e7;
+                --nx-border-strong: #cbd5e1;
+                --nx-primary: #2563eb;
+                --nx-primary-hover: #1d4ed8;
+                --nx-font: 'Roboto', system-ui, -apple-system, sans-serif;
+                --nx-size-h1: clamp(1.4rem, 2.3vw, 1.75rem);
+                --nx-size-body: 0.875rem;
+                --nx-radius-control: 6px;
+            }
         }
 
-        .login-container {
-            box-sizing: border-box;
-            text-align: center;
-            /* Añadir una ligera transición al contenedor para un efecto más suave */
-            transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+        @layer nexus-base {
+            html, body {
+                font-family: var(--nx-font);
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                margin: 0;
+                padding: 0;
+                min-height: 100vh;
+            }
         }
 
-        /* Efecto de "Levitación" al pasar el ratón */
-        .login-container:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        @scope (.nx-flat-module) {
+            :scope {
+                container-type: inline-size;
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 24rem;
+                padding-block: 1.5rem;
+                padding-inline: 1.5rem;
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                font-family: var(--nx-font);
+                accent-color: var(--nx-primary);
+            }
+
+            .nx-page-title {
+                margin: 0 0 1rem;
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--nx-border);
+                font-size: var(--nx-size-h1);
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                line-height: 1.2;
+                text-align: left;
+                color: var(--nx-ink);
+                text-wrap: balance;
+            }
+
+            .nx-status {
+                margin: 0 0 1.5rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                line-height: 1.5;
+                text-align: left;
+                color: var(--nx-primary);
+            }
+
+            .nx-label {
+                display: block;
+                margin-block-end: 0.375rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                text-align: left;
+                color: var(--nx-ink-label);
+            }
+
+            .nx-control {
+                display: block;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 0.6rem 0.8rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink);
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: var(--nx-radius-control);
+                transition: border-color 150ms ease, box-shadow 150ms ease;
+            }
+
+            .nx-control:focus {
+                border-color: var(--nx-primary);
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 14%, transparent);
+                outline: none;
+            }
+
+            .nx-btn-primary {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                padding: 0.65rem 1.1rem;
+                font-size: var(--nx-size-body);
+                font-weight: 500;
+                color: #ffffff;
+                background-color: var(--nx-primary);
+                border: 1px solid var(--nx-primary);
+                border-radius: var(--nx-radius-control);
+                cursor: pointer;
+                transition: background-color 150ms ease, border-color 150ms ease;
+            }
+
+            .nx-btn-primary:hover:not(:disabled) {
+                background-color: var(--nx-primary-hover);
+                border-color: var(--nx-primary-hover);
+            }
+
+            .nx-btn-primary:focus-visible {
+                outline: 2px solid var(--nx-primary);
+                outline-offset: 2px;
+            }
+
+            .nx-btn-primary:disabled {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
         }
-        
+
         .custom-alert {
             position: fixed;
             top: 20px;
             right: 20px;
-            color: white;
-            padding: 15px;
-            border-radius: 0;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            color: #ffffff;
+            padding: 0.8rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 400;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
             z-index: 1000;
-            opacity: 0; /* Inicia invisible */
-            transition: opacity 0.5s ease-in-out;
+            opacity: 0;
+            transition: opacity 0.3s ease;
         }
     </style>
 </head>
-<body class="bg-gray-100 min-h-screen flex items-center justify-center"> 
-    <main class="main-content flex justify-center items-center p-8 w-full">
-        <div class="login-container bg-white p-10 rounded-none shadow-xl w-full max-w-sm">
-            <h1 class="text-3xl font-bold text-gray-800 text-center mb-8 flex items-center justify-center">
-                <span id="key-icon" class="material-icons text-red-600 mr-3 text-4xl transition duration-300 ease-in-out">vpn_key</span>
+<body class="bg-white min-h-screen flex items-center justify-center">
+    <main class="main-content flex justify-center items-center p-6 w-full">
+        <div class="login-container nx-flat-module">
+            <h1 class="nx-page-title">
+                <span id="key-icon" class="hidden" aria-hidden="true"></span>
                 Acceso de Administrador
             </h1>
-            
-            <p id="auth-status" class="text-blue-600 mb-6 font-medium text-sm">
+
+            <p id="auth-status" class="nx-status">
                 Cargando autenticación...
             </p>
 
             <div class="form-group mb-6 text-left">
-                <label for="admin-code-input" class="block text-sm font-medium text-gray-700 mb-2">Clave de Seguridad:</label>
+                <label for="admin-code-input" class="nx-label">Clave de Seguridad:</label>
                 <input type="password" id="admin-code-input" placeholder="Clave de 4+ caracteres" required minlength="4"
-                       class="block w-full rounded-none border-gray-300 shadow-sm focus:border-red-500 focus:ring-2 focus:ring-red-500 sm:text-base p-2.5 border transition duration-150 ease-in-out">
+                       class="nx-control">
             </div>
 
-            <button class="btn-submit w-full bg-[#2D3748] text-white py-3 px-6 rounded-none hover:bg-[#1A202C] focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition duration-150 ease-in-out text-lg font-semibold shadow-md" 
+            <button class="btn-submit nx-btn-primary"
                     id="btn-submit" disabled>
                 Desbloquear Funcionalidad
             </button>
@@ -241,15 +347,17 @@
             alertDiv.textContent = message;
             alertDiv.classList.add('custom-alert'); 
             
-            let backgroundColor = '#10B981'; // success
-            if (type === 'error') backgroundColor = '#EF4444';
-            else if (type === 'warning') backgroundColor = '#F59E0B';
-            
+            let backgroundColor = '#059669'; // success
+            if (type === 'error') backgroundColor = '#dc2626';
+            else if (type === 'warning') backgroundColor = '#d97706';
+
             alertDiv.style.cssText = `
                 position: fixed; top: 20px; right: 20px;
                 background-color: ${backgroundColor};
-                color: white; padding: 15px; border-radius: 0;
-                box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000;
+                color: #ffffff; padding: 0.8rem 1rem; border-radius: 6px;
+                font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+                font-size: 0.875rem; font-weight: 400;
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14); z-index: 1000;
                 opacity: 0; transition: opacity 0.3s ease;
             `;
             

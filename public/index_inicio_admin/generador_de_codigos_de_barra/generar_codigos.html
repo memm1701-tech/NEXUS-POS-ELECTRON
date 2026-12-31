@@ -4,49 +4,156 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NEXUS POS - Diseñador de Etiquetas y Códigos de Barras</title>
-    <link rel="icon" type="image/png" href="../../logo_nexus.png">
+    <link rel="icon" type="image/png" href="../../../assets/logo_nexus.png">
     
     <!-- Librerías locales prioritarias (100% offline) -->
     <script src="../../jsbarcode.all.min.js"></script>
     <script src="../../tailwindcss.js"></script>
     <link href="../../../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <link href="../../../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
-    <link href="../../../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
 
     <style>
+        /* === [ESTRUCTURA-PLANA] INICIO === */
+        @layer base, components;
+
         :root {
-            --primary-blue: #0284c7;
-            --primary-hover: #0369a1;
-            --gray-bg: #f8fafc;
-            --text-dark: #1e293b;
-            --border-color: #e2e8f0;
+            --primary-blue: #2563eb;
+            --primary-hover: #1d4ed8;
+            --gray-bg: #ffffff;
+            --text-dark: #0f172a;
+            --border-color: #e4e4e7;
         }
 
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: var(--gray-bg);
-            margin: 0;
-            padding: 0;
-            color: var(--text-dark);
-        }
-
-        /* Contenedor principal de 2 columnas al 100% */
-        .workspace-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 1.5rem;
-            align-items: start;
-            width: 100%;
-        }
-
-        @media (min-width: 1024px) {
-            .workspace-grid {
-                grid-template-columns: 1fr 1fr;
-                width: 100%;
+        @layer base {
+            body {
+                font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+                background-color: #ffffff;
+                margin: 0;
+                padding: 0;
+                color: var(--text-dark);
             }
         }
 
-        /* Estilos de la etiqueta física simulación */
+        @scope (.flat-module) {
+            :scope {
+                --surface: #ffffff;
+                --ink: #0f172a;
+                --ink-muted: #475569;
+                --border: #e4e4e7;
+                --border-strong: #cbd5e1;
+                --accent: #2563eb;
+                --accent-hover: #1d4ed8;
+
+                container-type: inline-size;
+                box-sizing: border-box;
+                display: grid;
+                gap: clamp(1.1rem, 2vw, 1.5rem);
+                align-content: start;
+                grid-auto-rows: max-content;
+                width: 100%;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+                background-color: var(--surface);
+                color: var(--ink);
+                accent-color: var(--accent);
+                scrollbar-gutter: stable;
+            }
+
+            .flat-header {
+                padding-block-end: 0.9rem;
+                border-block-end: 1px solid var(--border);
+
+                & h1 {
+                    margin: 0;
+                    font-size: clamp(1.4rem, 2.3vw, 1.75rem);
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    line-height: 1.2;
+                    text-align: left;
+                    color: var(--ink);
+                    text-wrap: balance;
+                }
+
+                & p {
+                    margin: 0.3rem 0 0;
+                    font-size: 0.875rem;
+                    color: var(--ink-muted);
+                    text-wrap: pretty;
+                }
+            }
+
+            /* Contenedor principal de 2 columnas planas al 100% */
+            .workspace-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: clamp(1.5rem, 2.5vw, 2.25rem);
+                align-items: start;
+                width: 100%;
+            }
+
+            .preview-col {
+                display: grid;
+                gap: 1rem;
+                align-content: start;
+            }
+
+            .config-col {
+                display: grid;
+                gap: 0;
+                align-content: start;
+                padding-block-start: 1.25rem;
+                border-block-start: 1px solid var(--border);
+            }
+
+            .flat-section {
+                display: grid;
+                gap: 0.85rem;
+                align-content: start;
+                padding-block: 1.2rem;
+
+                &:first-child {
+                    padding-block-start: 0;
+                }
+
+                &:last-child {
+                    padding-block-end: 0;
+                }
+
+                & + .flat-section {
+                    border-block-start: 1px solid var(--border);
+                }
+            }
+
+            .section-heading {
+                margin: 0;
+                font-size: clamp(1.05rem, 1.4vw, 1.15rem);
+                font-weight: 600;
+                letter-spacing: -0.01em;
+                text-align: left;
+                color: var(--ink);
+            }
+
+            @container (min-width: 960px) {
+                .workspace-grid {
+                    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                    column-gap: clamp(1.75rem, 3vw, 2.5rem);
+                }
+
+                .preview-col {
+                    position: sticky;
+                    top: 1rem;
+                }
+
+                .config-col {
+                    padding-block-start: 0;
+                    border-block-start: none;
+                    padding-inline-start: clamp(1.5rem, 2.5vw, 2.25rem);
+                    border-inline-start: 1px solid var(--border);
+                }
+            }
+        }
+        /* === [ESTRUCTURA-PLANA] FIN === */
+
+        /* Estilos de la etiqueta física simulación (no alterar tamaños internos de impresión) */
         .thermal-ticket {
             background: #ffffff;
             color: #000000;
@@ -103,260 +210,237 @@
         }
 
         .dropdown-menu {
-            max-height: 250px;
+            max-height: 260px;
             overflow-y: auto;
             scrollbar-width: thin;
         }
     </style>
 </head>
-<body class="p-4 md:p-6 bg-slate-100 min-h-screen w-full">
+<body class="bg-white min-h-screen w-full">
 
-    <div class="w-full">
+    <div class="flat-module">
         <!-- Encabezado estándar del sistema Nexus POS -->
-        <header class="mb-6 pb-2 border-b border-gray-200">
-            <h1 class="text-3xl font-bold text-gray-800 flex items-center">
-                <span class="material-icons text-blue-600 mr-3 text-4xl">qr_code_2</span>
-                Diseñador y Generador de Códigos de Barras
-            </h1>
-            <p class="text-gray-500 text-sm mt-1">
+        <header class="flat-header">
+            <h1>Diseñador y Generador de Códigos de Barras</h1>
+            <p>
                 Crea, personaliza e imprime etiquetas inteligentes y códigos de barras adaptados a tu tiquera.
             </p>
         </header>
 
-        <!-- Contenedor 50% / 50% -->
+        <!-- Contenedor 50% / 50% plano -->
         <div class="workspace-grid">
 
             <!-- ========================================== -->
             <!-- MITAD IZQUIERDA: VISTA PREVIA (50%) -->
             <!-- ========================================== -->
-            <div class="flex flex-col gap-4">
-                <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sticky top-4">
-                    
-                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                        <h2 class="text-xs font-bold text-slate-700 tracking-wider uppercase">Vista Previa de Etiqueta</h2>
+            <div class="preview-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                    <h2 class="section-heading">Vista Previa de Etiqueta</h2>
 
-                        <!-- Selector de tamaño de tiquera -->
-                        <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded text-xs font-medium text-slate-600">
-                            <button type="button" data-size="58" class="size-btn px-2.5 py-1 rounded bg-white shadow-xs font-bold text-slate-800">58mm</button>
-                            <button type="button" data-size="80" class="size-btn px-2.5 py-1 rounded hover:bg-white text-slate-600">80mm</button>
-                            <button type="button" data-size="free" class="size-btn px-2.5 py-1 rounded hover:bg-white text-slate-600">Libre</button>
-                        </div>
+                    <!-- Selector de tamaño de tiquera -->
+                    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-md text-sm font-medium text-slate-600">
+                        <button type="button" data-size="58" class="size-btn px-3 py-1 rounded bg-white shadow-xs font-medium text-slate-800 cursor-pointer">58mm</button>
+                        <button type="button" data-size="80" class="size-btn px-3 py-1 rounded hover:bg-white text-slate-600 cursor-pointer">80mm</button>
+                        <button type="button" data-size="free" class="size-btn px-3 py-1 rounded hover:bg-white text-slate-600 cursor-pointer">Libre</button>
                     </div>
-
-                    <!-- Contenedor que simula la etiqueta física -->
-                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 md:p-6 flex items-center justify-center min-h-[440px] overflow-hidden">
-                        
-                        <div id="printable-label" class="thermal-ticket thermal-58mm rounded-md p-4 text-center flex flex-col justify-center items-center">
-                            
-                            <!-- Texto Libre Superior (Opcional) -->
-                            <div id="pv-top-text-box" class="w-full text-xs font-bold tracking-wider text-slate-800 uppercase mb-1">
-                                NEXUS STORE
-                            </div>
-
-                            <!-- Separador Superior -->
-                            <div id="pv-sep-top" class="w-full sep-solid my-1.5"></div>
-
-                            <!-- Nombre del Producto -->
-                            <div id="pv-product-name-box" class="w-full text-sm font-extrabold text-slate-900 leading-snug px-1 mb-1">
-                                NOMBRE DEL PRODUCTO
-                            </div>
-
-                            <!-- ============================================== -->
-                            <!-- DISEÑO A: PRECIO GRANDE / HABLANTE DE ANAQUEL  -->
-                            <!-- (Para productos sin código de barras o modo precio) -->
-                            <!-- ============================================== -->
-                            <div id="pv-hero-price-container" class="w-full my-2 flex flex-col items-center justify-center py-1">
-                                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">PRECIO</span>
-                                <div class="flex items-baseline justify-center gap-1 my-0.5">
-                                    <span id="pv-hero-currency" class="text-xl font-bold text-slate-900">$</span>
-                                    <span id="pv-hero-val" class="text-4xl font-black text-slate-900 tracking-tight leading-none">10.00</span>
-                                </div>
-                                
-                                <!-- Precios secundarios P2 y P3 si existen y son mayores a 0 -->
-                                <div id="pv-hero-secondary-box" class="flex flex-wrap items-center justify-center gap-2 mt-2">
-                                    <div id="pv-hero-badge-p2" class="px-2 py-0.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800">
-                                        <span class="font-normal text-slate-600">P2:</span> <span id="pv-hero-val-p2">$9.50</span>
-                                    </div>
-                                    <div id="pv-hero-badge-p3" class="px-2 py-0.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800">
-                                        <span class="font-normal text-slate-600">P3:</span> <span id="pv-hero-val-p3">$9.00</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- ============================================== -->
-                            <!-- DISEÑO B: PRECIOS EN BADGES COMPACTOS         -->
-                            <!-- (Se usa cuando está activo el código de barras)-->
-                            <!-- ============================================== -->
-                            <div id="pv-compact-prices-container" class="hidden w-full my-2">
-                                <div class="flex flex-wrap items-center justify-center gap-2">
-                                    <div id="pv-badge-p1" class="px-2 py-1 bg-white text-slate-900 border border-slate-400 rounded text-xs font-bold flex items-center gap-1 shadow-2xs">
-                                        <span class="font-semibold text-slate-600">P1:</span> <span id="pv-val-p1" class="font-extrabold text-slate-900">$10.00</span>
-                                    </div>
-                                    <div id="pv-badge-p2" class="px-2 py-1 bg-white text-slate-900 border border-slate-300 rounded text-xs font-bold flex items-center gap-1 shadow-2xs">
-                                        <span class="font-normal text-slate-600">P2:</span> <span id="pv-val-p2">$9.50</span>
-                                    </div>
-                                    <div id="pv-badge-p3" class="px-2 py-1 bg-white text-slate-900 border border-slate-300 rounded text-xs font-bold flex items-center gap-1 shadow-2xs">
-                                        <span class="font-normal text-slate-600">P3:</span> <span id="pv-val-p3">$9.00</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Separador Intermedio -->
-                            <div id="pv-sep-mid" class="w-full sep-dashed my-1.5"></div>
-
-                            <!-- ============================================== -->
-                            <!-- ZONA DE CÓDIGO DE BARRAS                       -->
-                            <!-- (Se oculta limpiamente si no hay código)       -->
-                            <!-- ============================================== -->
-                            <div id="barcode-display-section" class="hidden w-full flex flex-col items-center justify-center py-1">
-                                <svg id="barcode-svg" class="max-w-full"></svg>
-                                <div id="barcode-error-notice" class="hidden text-xs text-red-600 bg-red-50 p-2 rounded mt-1 border border-red-200"></div>
-                            </div>
-
-                            <!-- Separador Inferior -->
-                            <div id="pv-sep-bot" class="w-full sep-solid my-1.5"></div>
-
-                            <!-- Texto Libre Inferior (Opcional) -->
-                            <div id="pv-bottom-text-box" class="w-full text-[11px] text-slate-700 font-medium tracking-tight">
-                                Gracias por su preferencia
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <!-- Botones de Impresión y Copiado -->
-                    <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <button id="btn-print-ticket" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-lg shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="material-icons text-lg">print</i>
-                            <span>Imprimir Etiqueta</span>
-                        </button>
-                        <button id="btn-copy-code" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-3 px-4 rounded-lg border border-slate-300 transition flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="material-icons text-lg">content_copy</i>
-                            <span id="copy-btn-label">Copiar Código</span>
-                        </button>
-                    </div>
-
-                    <p class="text-center text-xs text-slate-400 mt-2.5">
-                        Compatible con impresoras térmicas ESC/POS de 58mm y 80mm.
-                    </p>
                 </div>
+
+                <!-- Contenedor que simula la etiqueta física -->
+                <div class="bg-slate-50 border border-slate-200 rounded-md p-5 md:p-7 flex items-center justify-center min-h-[430px] overflow-hidden">
+                    
+                    <div id="printable-label" class="thermal-ticket thermal-58mm rounded-md p-4 text-center flex flex-col justify-center items-center">
+                        
+                        <!-- Texto Libre Superior (Opcional) -->
+                        <div id="pv-top-text-box" class="w-full text-xs font-bold tracking-wider text-slate-800 uppercase mb-1">
+                            NEXUS STORE
+                        </div>
+
+                        <!-- Separador Superior -->
+                        <div id="pv-sep-top" class="w-full sep-solid my-1.5"></div>
+
+                        <!-- Nombre del Producto -->
+                        <div id="pv-product-name-box" class="w-full text-sm font-extrabold text-slate-900 leading-snug px-1 mb-1">
+                            NOMBRE DEL PRODUCTO
+                        </div>
+
+                        <!-- ============================================== -->
+                        <!-- DISEÑO A: PRECIO GRANDE / HABLANTE DE ANAQUEL  -->
+                        <!-- ============================================== -->
+                        <div id="pv-hero-price-container" class="w-full my-2 flex flex-col items-center justify-center py-1">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">PRECIO</span>
+                            <div class="flex items-baseline justify-center gap-1 my-0.5">
+                                <span id="pv-hero-currency" class="text-xl font-bold text-slate-900">$</span>
+                                <span id="pv-hero-val" class="text-4xl font-black text-slate-900 tracking-tight leading-none">10.00</span>
+                            </div>
+                            
+                            <!-- Precios secundarios P2 y P3 si existen y son mayores a 0 -->
+                            <div id="pv-hero-secondary-box" class="flex flex-wrap items-center justify-center gap-2 mt-2">
+                                <div id="pv-hero-badge-p2" class="px-2 py-0.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800">
+                                    <span class="font-normal text-slate-600">P2:</span> <span id="pv-hero-val-p2">$9.50</span>
+                                </div>
+                                <div id="pv-hero-badge-p3" class="px-2 py-0.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-800">
+                                    <span class="font-normal text-slate-600">P3:</span> <span id="pv-hero-val-p3">$9.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ============================================== -->
+                        <!-- DISEÑO B: PRECIOS EN BADGES COMPACTOS         -->
+                        <!-- ============================================== -->
+                        <div id="pv-compact-prices-container" class="hidden w-full my-2">
+                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                <div id="pv-badge-p1" class="px-2 py-1 bg-white text-slate-900 border border-slate-400 rounded text-xs font-bold flex items-center gap-1 shadow-2xs">
+                                    <span class="font-semibold text-slate-600">P1:</span> <span id="pv-val-p1" class="font-extrabold text-slate-900">$10.00</span>
+                                </div>
+                                <div id="pv-badge-p2" class="px-2 py-1 bg-white text-slate-900 border border-slate-300 rounded text-xs font-bold flex items-center gap-1 shadow-2xs">
+                                    <span class="font-normal text-slate-600">P2:</span> <span id="pv-val-p2">$9.50</span>
+                                </div>
+                                <div id="pv-badge-p3" class="px-2 py-1 bg-white text-slate-900 border border-slate-300 rounded text-xs font-bold flex items-center gap-1 shadow-2xs">
+                                    <span class="font-normal text-slate-600">P3:</span> <span id="pv-val-p3">$9.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Separador Intermedio -->
+                        <div id="pv-sep-mid" class="w-full sep-dashed my-1.5"></div>
+
+                        <!-- ZONA DE CÓDIGO DE BARRAS -->
+                        <div id="barcode-display-section" class="hidden w-full flex flex-col items-center justify-center py-1">
+                            <svg id="barcode-svg" class="max-w-full"></svg>
+                            <div id="barcode-error-notice" class="hidden text-xs text-red-600 bg-red-50 p-2 rounded mt-1 border border-red-200"></div>
+                        </div>
+
+                        <!-- Separador Inferior -->
+                        <div id="pv-sep-bot" class="w-full sep-solid my-1.5"></div>
+
+                        <!-- Texto Libre Inferior (Opcional) -->
+                        <div id="pv-bottom-text-box" class="w-full text-[11px] text-slate-700 font-medium tracking-tight">
+                            Gracias por su preferencia
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Botones de Impresión y Copiado -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="btn-print-ticket" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm py-3 px-4 rounded-md transition flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Imprimir Etiqueta</span>
+                    </button>
+                    <button id="btn-copy-code" class="w-full bg-white hover:bg-slate-50 text-slate-800 font-medium text-sm py-3 px-4 rounded-md border border-slate-300 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <span id="copy-btn-label">Copiar Código</span>
+                    </button>
+                </div>
+
+                <p class="text-center text-xs text-slate-500 m-0">
+                    Compatible con impresoras térmicas ESC/POS de 58mm y 80mm.
+                </p>
             </div>
 
             <!-- ========================================== -->
-            <!-- MITAD DERECHA: CONFIGURACIÓN LIBRE (50%) -->
+            <!-- MITAD DERECHA: CONFIGURACIÓN PLANA (50%) -->
             <!-- ========================================== -->
-            <div class="flex flex-col gap-4">
+            <div class="config-col">
 
                 <!-- 1. BÚSQUEDA DE PRODUCTO EN INVENTARIO LOCAL -->
-                <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4">
-                    <div class="flex items-center justify-between mb-2.5">
-                        <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Buscar Producto en Inventario</h2>
-                        <span class="text-[11px] text-slate-400">Base de datos local</span>
+                <section class="flat-section">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="section-heading">Buscar Producto en Inventario</h2>
+                        <span class="text-xs text-slate-500">Base de datos local</span>
                     </div>
 
                     <div class="relative">
                         <div class="relative flex items-center">
-                            <i class="material-icons absolute left-3 text-slate-400 text-lg">inventory_2</i>
                             <input type="text" id="product-search-input" 
                                 placeholder="Escribe el nombre o código del producto..." 
-                                class="w-full pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition"
+                                class="w-full px-3.5 pr-16 py-2.5 bg-white border border-slate-300 rounded-md text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition"
                                 autocomplete="off">
-                            <button id="clear-search-btn" class="hidden absolute right-3 text-slate-400 hover:text-slate-600">
-                                <i class="material-icons text-base">close</i>
-                            </button>
+                            <button id="clear-search-btn" class="hidden absolute right-3 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer">Limpiar</button>
                         </div>
 
                         <!-- Dropdown de resultados -->
-                        <div id="product-results-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-50 dropdown-menu"></div>
+                        <div id="product-results-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg z-50 dropdown-menu"></div>
                     </div>
 
                     <!-- Notificación de producto seleccionado -->
-                    <div id="selected-product-card" class="hidden mt-3 p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                        <div class="flex items-center gap-2.5">
-                            <div class="p-1.5 bg-slate-800 text-white rounded">
-                                <i class="material-icons text-base">check</i>
-                            </div>
-                            <div>
-                                <h4 id="sp-name" class="text-xs font-bold text-slate-900 leading-tight">Nombre Producto</h4>
-                                <p id="sp-code" class="text-[11px] text-slate-500">Código: Sin código</p>
-                            </div>
+                    <div id="selected-product-card" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-md flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 id="sp-name" class="text-sm font-medium text-slate-900 leading-tight">Nombre Producto</h4>
+                            <p id="sp-code" class="text-xs text-slate-600 mt-0.5">Código: Sin código</p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <span id="sp-mode-badge" class="px-2 py-0.5 bg-slate-200 text-slate-800 font-bold text-[10px] rounded uppercase">Etiqueta de Precio</span>
-                            <button id="btn-quick-generate-code" class="hidden text-[11px] text-blue-600 hover:underline font-semibold flex items-center gap-0.5">
-                                <i class="material-icons text-xs">add</i> Crear código
+                            <span id="sp-mode-badge" class="px-2.5 py-1 bg-slate-200 text-slate-800 font-medium text-xs rounded uppercase">Etiqueta de Precio</span>
+                            <button id="btn-quick-generate-code" class="hidden text-xs text-blue-600 hover:underline font-medium cursor-pointer">
+                                Crear código
                             </button>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 <!-- 2. TIPO DE ETIQUETA: HABLANTE DE PRECIO VS CON CÓDIGO -->
-                <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Modo de Etiqueta</h2>
-                        <span id="format-status-text" class="text-[11px] font-bold text-slate-600">Modo Hablador de Precio</span>
+                <section class="flat-section">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="section-heading">Modo de Etiqueta</h2>
+                        <span id="format-status-text" class="text-xs font-medium text-blue-700">Modo Hablador de Precio</span>
                     </div>
 
                     <!-- Selector de tipo de diseño -->
-                    <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-lg">
-                        <button type="button" id="btn-mode-price-tag" class="py-2 px-3 rounded-md text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs">
-                            <i class="material-icons text-sm">sell</i>
+                    <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-md">
+                        <button type="button" id="btn-mode-price-tag" class="py-2.5 px-3 rounded text-sm font-medium transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs cursor-pointer">
                             <span>Hablador de Precio (Sin código)</span>
                         </button>
-                        <button type="button" id="btn-mode-barcode" class="py-2 px-3 rounded-md text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                            <i class="material-icons text-sm">barcode_reader</i>
+                        <button type="button" id="btn-mode-barcode" class="py-2.5 px-3 rounded text-sm font-normal transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer">
                             <span>Con Código de Barras</span>
                         </button>
                     </div>
 
                     <!-- Opciones del modo Hablador de Precio -->
-                    <div id="price-tag-options-panel" class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
-                        <label for="hero-price-size" class="text-xs font-bold text-slate-700">Tamaño del Precio:</label>
-                        <select id="hero-price-size" class="p-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-semibold text-slate-800">
+                    <div id="price-tag-options-panel" class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                        <label for="hero-price-size" class="text-sm font-normal text-slate-700">Tamaño del Precio:</label>
+                        <select id="hero-price-size" class="py-2 px-3 bg-white border border-slate-300 rounded-md text-sm font-normal text-slate-800 focus:border-blue-500 outline-none">
                             <option value="text-3xl">Grande (3xl)</option>
                             <option value="text-4xl" selected>Muy Grande (4xl)</option>
                             <option value="text-5xl">Gigante (5xl)</option>
                         </select>
                     </div>
-                </div>
+                </section>
 
                 <!-- 3. CONFIGURACIÓN DEL CÓDIGO DE BARRAS -->
-                <div id="barcode-settings-panel" class="bg-white rounded-xl border border-slate-200 shadow-xs p-4">
-                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                        <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Código de Barras en el Diseño</h2>
-                        <span id="auto-detected-indicator" class="text-[11px] font-bold text-slate-600">Simbología: CODE128</span>
+                <section id="barcode-settings-panel" class="flat-section">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                        <h2 class="section-heading">Código de Barras en el Diseño</h2>
+                        <span id="auto-detected-indicator" class="text-xs font-normal text-slate-600">Simbología: CODE128</span>
                     </div>
 
                     <!-- OPCIONES PRINCIPALES DE VISIBILIDAD: QUITAR CÓDIGO Y QUITAR NÚMEROS -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg mb-3">
-                        <label class="flex items-center gap-2 cursor-pointer font-bold text-xs text-slate-800">
-                            <input type="checkbox" id="toggle-barcode" checked class="rounded text-slate-800 h-4 w-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-md">
+                        <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-800">
+                            <input type="checkbox" id="toggle-barcode" checked class="h-4 w-4">
                             <span>Mostrar Código de Barras</span>
                         </label>
-                        <label class="flex items-center gap-2 cursor-pointer font-bold text-xs text-slate-700" id="label-toggle-numbers">
-                            <input type="checkbox" id="toggle-barcode-numbers" checked class="rounded text-slate-800 h-4 w-4">
+                        <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-700" id="label-toggle-numbers">
+                            <input type="checkbox" id="toggle-barcode-numbers" checked class="h-4 w-4">
                             <span>Mostrar Números del Código</span>
                         </label>
                     </div>
 
-                    <div id="barcode-inputs-container" class="flex flex-col gap-3">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div id="barcode-inputs-container" class="flex flex-col gap-3.5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                             <!-- Código manual -->
                             <div class="flex flex-col gap-1">
-                                <label for="barcode-data" class="text-xs font-bold text-slate-700">Número o Texto del Código</label>
+                                <label for="barcode-data" class="text-sm font-normal text-slate-700">Número o Texto del Código</label>
                                 <input type="text" id="barcode-data" value="" 
-                                    class="p-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono focus:bg-white focus:ring-1 focus:ring-slate-400 outline-none w-full" 
+                                    class="p-2.5 bg-white border border-slate-300 rounded-md text-sm font-mono focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none w-full" 
                                     placeholder="Ej. 7591234567890">
-                                <span id="code-length-hint" class="text-[11px] text-slate-400">0 caracteres</span>
+                                <span id="code-length-hint" class="text-xs text-slate-500">0 caracteres</span>
                             </div>
 
                             <!-- Selector de Simbología -->
                             <div class="flex flex-col gap-1">
-                                <div class="flex items-center justify-between">
-                                    <label for="barcode-type" class="text-xs font-bold text-slate-700">Simbología</label>
-                                    <span class="text-[10px] text-blue-600 font-semibold cursor-pointer hover:underline" id="btn-fix-checksum" style="display:none;">Corregir Dígito Control</span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="barcode-type" class="text-sm font-normal text-slate-700">Simbología</label>
+                                    <span class="text-xs text-blue-600 font-medium cursor-pointer hover:underline" id="btn-fix-checksum" style="display:none;">Corregir Dígito Control</span>
                                 </div>
-                                <select id="barcode-type" class="p-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:bg-white focus:ring-1 focus:ring-slate-400 outline-none w-full font-medium">
+                                <select id="barcode-type" class="p-2.5 bg-white border border-slate-300 rounded-md text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none w-full font-normal">
                                     <option value="AUTO" selected>Automático (según dígitos)</option>
                                     <option value="CODE128">CODE128 (Universal)</option>
                                     <option value="EAN13">EAN-13 (13 dígitos)</option>
@@ -371,116 +455,117 @@
                         </div>
 
                         <!-- Generador manual aleatorio -->
-                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-2">
-                                <span class="text-xs font-bold text-slate-600">Generar código aleatorio:</span>
+                                <span class="text-sm font-normal text-slate-700">Generar código aleatorio:</span>
                                 <input type="number" id="random-code-length" value="13" min="4" max="18" 
-                                    class="w-14 p-1 text-center bg-slate-50 border border-slate-300 rounded text-xs font-bold outline-none">
-                                <span class="text-[11px] text-slate-400">dígitos</span>
+                                    class="w-16 p-1.5 text-center bg-white border border-slate-300 rounded-md text-sm font-normal outline-none focus:border-blue-500">
+                                <span class="text-xs text-slate-500">dígitos</span>
                             </div>
-                            <button id="btn-generate-random" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded text-xs font-bold transition flex items-center gap-1 cursor-pointer">
-                                <i class="material-icons text-xs">shuffle</i>
+                            <button id="btn-generate-random" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-md text-sm font-medium transition flex items-center gap-1 cursor-pointer">
                                 <span>Generar</span>
                             </button>
                         </div>
 
                         <!-- Ajustes visuales de barras -->
-                        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3">
+                        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3.5">
                             <div class="flex flex-col gap-1">
-                                <label for="barcode-width" class="text-[11px] font-bold text-slate-600">Grosor de Barras</label>
+                                <label for="barcode-width" class="text-sm font-normal text-slate-700">Grosor de Barras</label>
                                 <input type="number" id="barcode-width" value="2" min="1" max="4" step="0.5" 
-                                    class="p-1.5 bg-slate-50 border border-slate-300 rounded text-xs text-center font-bold outline-none">
+                                    class="p-2 bg-white border border-slate-300 rounded-md text-sm text-center font-normal outline-none focus:border-blue-500">
                             </div>
                             <div class="flex flex-col gap-1">
-                                <label for="barcode-height" class="text-[11px] font-bold text-slate-600">Alto de Barras (px)</label>
+                                <label for="barcode-height" class="text-sm font-normal text-slate-700">Alto de Barras (px)</label>
                                 <input type="number" id="barcode-height" value="60" min="25" max="150" step="5" 
-                                    class="p-1.5 bg-slate-50 border border-slate-300 rounded text-xs text-center font-bold outline-none">
+                                    class="p-2 bg-white border border-slate-300 rounded-md text-sm text-center font-normal outline-none focus:border-blue-500">
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 <!-- 4. PERSONALIZACIÓN DE TEXTOS, PRECIOS Y LÍNEAS -->
-                <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 flex flex-col gap-4">
+                <section class="flat-section">
                     <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Textos y Precios de Etiqueta</h2>
+                        <h2 class="section-heading">Textos y Precios de Etiqueta</h2>
                     </div>
 
                     <!-- A. Nombre del Producto -->
-                    <div class="flex flex-col gap-1.5">
-                        <div class="flex items-center justify-between">
-                            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-xs text-slate-700">
-                                <input type="checkbox" id="toggle-name" checked class="rounded text-slate-800 h-4 w-4">
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-700">
+                                <input type="checkbox" id="toggle-name" checked class="h-4 w-4">
                                 <span>Nombre del Producto</span>
                             </label>
-                            <select id="name-font-size" class="text-xs p-1 bg-slate-50 border border-slate-200 rounded font-medium text-slate-700">
+                            <select id="name-font-size" class="text-sm py-1.5 px-2.5 bg-white border border-slate-300 rounded-md font-normal text-slate-700 focus:border-blue-500 outline-none">
                                 <option value="text-xs">Pequeño</option>
                                 <option value="text-sm" selected>Mediano</option>
                                 <option value="text-base">Grande</option>
                             </select>
                         </div>
                         <input type="text" id="custom-product-name" value="CAFE" 
-                            class="p-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold focus:bg-white focus:ring-1 focus:ring-slate-400 outline-none w-full">
+                            class="p-2.5 bg-white border border-slate-300 rounded-md text-sm font-normal focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none w-full">
                     </div>
 
                     <!-- B. Niveles de Precios -->
-                    <div class="flex flex-col gap-2 pt-2 border-t border-slate-100">
-                        <div class="flex items-center justify-between">
-                            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-xs text-slate-700">
-                                <input type="checkbox" id="toggle-prices" checked class="rounded text-slate-800 h-4 w-4">
+                    <div class="flex flex-col gap-2.5 pt-3 border-t border-slate-100">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-700">
+                                <input type="checkbox" id="toggle-prices" checked class="h-4 w-4">
                                 <span>Precios</span>
                             </label>
-                            <div class="flex items-center gap-2">
-                                <label class="flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer">
-                                    <input type="checkbox" id="hide-zero-prices" checked class="rounded text-slate-800 h-3.5 w-3.5">
+                            <div class="flex items-center gap-3">
+                                <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                                    <input type="checkbox" id="hide-zero-prices" checked class="h-4 w-4">
                                     <span>Ocultar en $0.00</span>
                                 </label>
-                                <label for="currency-symbol" class="text-xs text-slate-500 font-medium ml-1">Moneda:</label>
-                                <input type="text" id="currency-symbol" value="$" class="w-8 p-1 text-center bg-slate-50 border border-slate-200 rounded text-xs font-bold">
+                                <div class="flex items-center gap-1.5">
+                                    <label for="currency-symbol" class="text-xs text-slate-600 font-normal">Moneda:</label>
+                                    <input type="text" id="currency-symbol" value="$" class="w-10 p-1.5 text-center bg-white border border-slate-300 rounded-md text-sm font-normal focus:border-blue-500 outline-none">
+                                </div>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-3 gap-2.5">
                             <!-- P1 -->
-                            <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg flex flex-col gap-1">
-                                <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" id="toggle-p1" checked class="rounded text-slate-800 h-3.5 w-3.5">
-                                    <span class="text-xs font-extrabold text-slate-800">P1 (Principal)</span>
+                            <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-md flex flex-col gap-1.5">
+                                <label class="flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="toggle-p1" checked class="h-4 w-4">
+                                    <span class="text-sm font-normal text-slate-700">P1 (Principal)</span>
                                 </label>
                                 <input type="number" id="val-p1" step="0.01" value="3.90" 
-                                    class="p-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 outline-none">
+                                    class="p-1.5 bg-white border border-slate-300 rounded-md text-sm font-normal text-slate-900 outline-none focus:border-blue-500">
                             </div>
 
                             <!-- P2 -->
-                            <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg flex flex-col gap-1">
-                                <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" id="toggle-p2" class="rounded text-slate-800 h-3.5 w-3.5">
-                                    <span class="text-xs font-bold text-slate-700">P2 (Mayor)</span>
+                            <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-md flex flex-col gap-1.5">
+                                <label class="flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="toggle-p2" class="h-4 w-4">
+                                    <span class="text-sm font-normal text-slate-700">P2 (Mayor)</span>
                                 </label>
                                 <input type="number" id="val-p2" step="0.01" value="0.00" 
-                                    class="p-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 outline-none">
+                                    class="p-1.5 bg-white border border-slate-300 rounded-md text-sm font-normal text-slate-900 outline-none focus:border-blue-500">
                             </div>
 
                             <!-- P3 -->
-                            <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg flex flex-col gap-1">
-                                <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" id="toggle-p3" class="rounded text-slate-800 h-3.5 w-3.5">
-                                    <span class="text-xs font-bold text-slate-700">P3 (Especial)</span>
+                            <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-md flex flex-col gap-1.5">
+                                <label class="flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="toggle-p3" class="h-4 w-4">
+                                    <span class="text-sm font-normal text-slate-700">P3 (Especial)</span>
                                 </label>
                                 <input type="number" id="val-p3" step="0.01" value="0.00" 
-                                    class="p-1 bg-white border border-slate-300 rounded text-xs font-bold text-slate-900 outline-none">
+                                    class="p-1.5 bg-white border border-slate-300 rounded-md text-sm font-normal text-slate-900 outline-none focus:border-blue-500">
                             </div>
                         </div>
                     </div>
 
                     <!-- C. Separadores -->
-                    <div class="flex flex-col gap-1.5 pt-2 border-t border-slate-100">
-                        <div class="flex items-center justify-between">
-                            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-xs text-slate-700">
-                                <input type="checkbox" id="toggle-separators" checked class="rounded text-slate-800 h-4 w-4">
+                    <div class="flex flex-col gap-2 pt-3 border-t border-slate-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-700">
+                                <input type="checkbox" id="toggle-separators" checked class="h-4 w-4">
                                 <span>Líneas de Diseño</span>
                             </label>
-                            <select id="separator-style" class="text-xs p-1 bg-slate-50 border border-slate-200 rounded font-medium text-slate-700">
+                            <select id="separator-style" class="text-sm py-1.5 px-2.5 bg-white border border-slate-300 rounded-md font-normal text-slate-700 focus:border-blue-500 outline-none">
                                 <option value="sep-solid">Línea Fina Simple</option>
                                 <option value="sep-double" selected>Línea Doble</option>
                                 <option value="sep-dashed">Línea Punteada</option>
@@ -490,26 +575,26 @@
                     </div>
 
                     <!-- D. Textos Superior e Inferior -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
-                        <div class="flex flex-col gap-1">
-                            <label class="flex items-center gap-1 cursor-pointer font-bold text-xs text-slate-700">
-                                <input type="checkbox" id="toggle-top-text" checked class="rounded text-slate-800 h-3.5 w-3.5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
+                        <div class="flex flex-col gap-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-700">
+                                <input type="checkbox" id="toggle-top-text" checked class="h-4 w-4">
                                 <span>Texto Encabezado</span>
                             </label>
                             <input type="text" id="custom-top-text" value="NEXUS STORE" 
-                                class="p-1.5 bg-slate-50 border border-slate-300 rounded text-xs font-medium focus:bg-white outline-none">
+                                class="p-2 bg-white border border-slate-300 rounded-md text-sm font-normal focus:border-blue-500 outline-none">
                         </div>
 
                         <div class="flex flex-col gap-1.5">
-                            <label class="flex items-center gap-1 cursor-pointer font-bold text-xs text-slate-700">
-                                <input type="checkbox" id="toggle-bottom-text" checked class="rounded text-slate-800 h-3.5 w-3.5">
+                            <label class="flex items-center gap-2 cursor-pointer font-normal text-sm text-slate-700">
+                                <input type="checkbox" id="toggle-bottom-text" checked class="h-4 w-4">
                                 <span>Texto Pie</span>
                             </label>
                             <input type="text" id="custom-bottom-text" value="Gracias por su preferencia" 
-                                class="p-1.5 bg-slate-50 border border-slate-300 rounded text-xs font-medium focus:bg-white outline-none">
+                                class="p-2 bg-white border border-slate-300 rounded-md text-sm font-normal focus:border-blue-500 outline-none">
                         </div>
                     </div>
-                </div>
+                </section>
 
             </div>
         </div>
@@ -658,10 +743,10 @@
             sizeButtons.forEach(btn => {
                 btn.addEventListener('click', () => {
                     sizeButtons.forEach(b => {
-                        b.classList.remove('bg-white', 'shadow-xs', 'font-bold', 'text-slate-800');
+                        b.classList.remove('bg-white', 'shadow-xs', 'font-medium', 'text-slate-800');
                         b.classList.add('text-slate-600');
                     });
-                    btn.classList.add('bg-white', 'shadow-xs', 'font-bold', 'text-slate-800');
+                    btn.classList.add('bg-white', 'shadow-xs', 'font-medium', 'text-slate-800');
                     btn.classList.remove('text-slate-600');
 
                     const size = btn.dataset.size;
@@ -781,8 +866,8 @@
                 currentMode = mode;
                 if (mode === 'PRICETAG') {
                     // Botones activos
-                    btnModePriceTag.className = "py-2 px-3 rounded-md text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs";
-                    btnModeBarcode.className = "py-2 px-3 rounded-md text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900";
+                    btnModePriceTag.className = "py-2.5 px-3 rounded text-sm font-medium transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs cursor-pointer";
+                    btnModeBarcode.className = "py-2.5 px-3 rounded text-sm font-normal transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer";
 
                     priceTagOptionsPanel.classList.remove('hidden');
                     formatStatusText.textContent = "Modo Hablador de Precio";
@@ -794,8 +879,8 @@
                     pvCompactPricesContainer.classList.add('hidden');
                     barcodeDisplaySection.classList.add('hidden');
                 } else {
-                    btnModeBarcode.className = "py-2 px-3 rounded-md text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs";
-                    btnModePriceTag.className = "py-2 px-3 rounded-md text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900";
+                    btnModeBarcode.className = "py-2.5 px-3 rounded text-sm font-medium transition flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-xs cursor-pointer";
+                    btnModePriceTag.className = "py-2.5 px-3 rounded text-sm font-normal transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer";
 
                     priceTagOptionsPanel.classList.add('hidden');
                     formatStatusText.textContent = "Modo con Código de Barras";
@@ -1062,7 +1147,7 @@
                 }
 
                 clearSearchBtn.classList.remove('hidden');
-                productResultsDropdown.innerHTML = '<div class="p-3 text-xs text-slate-500 text-center">Buscando productos...</div>';
+                productResultsDropdown.innerHTML = '<div class="p-3 text-sm text-slate-500 text-center">Buscando productos...</div>';
                 productResultsDropdown.classList.remove('hidden');
 
                 try {
@@ -1084,7 +1169,7 @@
                     }
 
                     if (!products || products.length === 0) {
-                        productResultsDropdown.innerHTML = '<div class="p-3 text-xs text-slate-500 text-center">No se encontraron productos coincidentes.</div>';
+                        productResultsDropdown.innerHTML = '<div class="p-3 text-sm text-slate-500 text-center">No se encontraron productos coincidentes.</div>';
                         return;
                     }
 
@@ -1108,11 +1193,11 @@
                         item.className = 'p-2.5 hover:bg-slate-100 cursor-pointer border-b border-slate-100 last:border-b-0 flex items-center justify-between transition';
                         item.innerHTML = `
                             <div class="flex flex-col">
-                                <span class="text-xs font-bold text-slate-800">${nombre}</span>
-                                <span class="text-[11px] text-slate-500 font-mono">${hasBarcode ? `Cód: ${rawCodigo}` : '<span class="text-amber-600 font-semibold font-sans">Sin código de barras</span>'}</span>
+                                <span class="text-sm font-normal text-slate-800">${nombre}</span>
+                                <span class="text-xs text-slate-500 font-mono">${hasBarcode ? `Cód: ${rawCodigo}` : '<span class="text-amber-600 font-normal font-sans">Sin código de barras</span>'}</span>
                             </div>
                             <div class="flex items-center gap-1.5 text-right">
-                                <span class="px-2 py-0.5 bg-slate-900 text-white rounded text-[11px] font-bold">P1: $${parseFloat(p1Val || 0).toFixed(2)}</span>
+                                <span class="px-2.5 py-1 bg-blue-600 text-white rounded text-xs font-medium">P1: $${parseFloat(p1Val || 0).toFixed(2)}</span>
                             </div>
                         `;
 
@@ -1132,7 +1217,7 @@
 
                 } catch (err) {
                     console.error("Error buscando productos:", err);
-                    productResultsDropdown.innerHTML = '<div class="p-3 text-xs text-red-500 text-center">Error al consultar datos locales.</div>';
+                    productResultsDropdown.innerHTML = '<div class="p-3 text-sm text-red-600 text-center">Error al consultar datos locales.</div>';
                 }
             }
 
@@ -1168,7 +1253,7 @@
                         spName.textContent = prod.nombre;
                         spCode.textContent = `Código: ${code}`;
                         spModeBadge.textContent = 'Con Código';
-                        spModeBadge.className = 'px-2 py-0.5 bg-slate-200 text-slate-800 font-bold text-[10px] rounded uppercase';
+                        spModeBadge.className = 'px-2.5 py-1 bg-slate-200 text-slate-800 font-medium text-xs rounded uppercase';
                         btnQuickGenerateCode.classList.add('hidden');
                         selectedProductCard.classList.remove('hidden');
                     }
@@ -1181,7 +1266,7 @@
                         spName.textContent = prod.nombre;
                         spCode.textContent = 'Sin código de barras';
                         spModeBadge.textContent = 'Hablador de Precio';
-                        spModeBadge.className = 'px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded uppercase';
+                        spModeBadge.className = 'px-2.5 py-1 bg-amber-100 text-amber-800 font-medium text-xs rounded uppercase';
                         btnQuickGenerateCode.classList.remove('hidden');
                         selectedProductCard.classList.remove('hidden');
                     }

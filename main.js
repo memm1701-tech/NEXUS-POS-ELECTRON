@@ -135,6 +135,7 @@ const securityUtils = require('./services/security-utils');
 const productosCompuestos = require('./services/productos-compuestos');
 const zonaHorariaVE = require('./services/zona-horaria-ve');
 const syncResiliencia = require('./services/sync-resiliencia');
+const perfilPais = require('./services/perfil_pais');
 const { crearGestorConsolas } = require('./services/consola-nexus');
 const { crearRegistroErrores } = require('./services/registro-errores');
 
@@ -253,7 +254,7 @@ debugSwitchesBloqueados.forEach(sw => {
 
 
 
-            console.warn(`🔒 [SEGURIDAD] Parámetro no autorizado detectado (--${sw}). Cerrando proceso...`);
+            console.warn(`[SEGURIDAD] Parámetro no autorizado detectado (--${sw}). Cerrando proceso...`);
 
 
 
@@ -293,7 +294,7 @@ if (!singleInstanceLock) {
 
 
 
-    console.log("⚠️ Ya hay una instancia de Nexus POS Global en ejecución. Cerrando proceso duplicado...");
+    console.log("Ya hay una instancia de Nexus POS Global en ejecución. Cerrando proceso duplicado...");
 
 
 
@@ -340,7 +341,7 @@ let resultadoZonaHorariaInicial = null;
 try {
     resultadoZonaHorariaInicial = zonaHorariaVE.asegurarZonaHorariaCaracasSync();
 } catch (eTzInit) {
-    console.warn('⚠️ [ZONA HORARIA] Error inesperado en validación inicial:', eTzInit.message);
+    console.warn('[ZONA HORARIA] Error inesperado en validación inicial:', eTzInit.message);
 }
 
 
@@ -370,7 +371,7 @@ SERVER_PORT=4010
 respaldo_datos=false
 NEXUS_PLAN=SIN_PLAN`;
     fs.writeFileSync(envPath, contenidoInicial, 'utf8');
-    console.log("🆕 ARCHIVO .ENV CREADO AUTOMÁTICAMENTE EN:", envPath);
+    console.log("ARCHIVO .ENV CREADO AUTOMÁTICAMENTE EN:", envPath);
 }
 
 // Generar o cargar secretos por instalación sin valores fijos en el código fuente
@@ -473,7 +474,7 @@ function attachWindowSecurityGuards(targetWin, allowExternalPaymentOrStore = fal
         if (securityUtils.isTrustedLocalAppUrl(navUrl, __dirname)) return;
         if (typeof navUrl === 'string' && navUrl.startsWith('data:text/html')) return;
         navEvent.preventDefault();
-        console.warn('🔒 [SEGURIDAD] Navegación externa bloqueada en BrowserWindow:', navUrl);
+        console.warn('[SEGURIDAD] Navegación externa bloqueada en BrowserWindow:', navUrl);
     });
 }
 
@@ -1029,7 +1030,7 @@ if (fs.existsSync(configPath)) {
 
 
 
-        console.error("❌ Error al leer config.json:", e);
+        console.error("Error al leer config.json:", e);
 
 
 
@@ -1068,13 +1069,13 @@ try {
     db.pragma('busy_timeout = 15000');
     db.pragma('synchronous = NORMAL');
 } catch (ePragmaLocal) {
-    console.warn("⚠️ [NEXUS LOCAL] No se pudo aplicar WAL/busy_timeout al inicio:", ePragmaLocal.message);
+    console.warn("[NEXUS LOCAL] No se pudo aplicar WAL/busy_timeout al inicio:", ePragmaLocal.message);
 }
 
 try {
     db.exec("CREATE TABLE IF NOT EXISTS configuracion (clave TEXT PRIMARY KEY, valor TEXT, fecha_actualizacion DATETIME DEFAULT (datetime('now', '-4 hours')))");
 } catch (eCfgTbl) {
-    console.warn("⚠️ [NEXUS LOCAL] Error asegurando tabla configuracion temprana:", eCfgTbl.message);
+    console.warn("[NEXUS LOCAL] Error asegurando tabla configuracion temprana:", eCfgTbl.message);
 }
 
 
@@ -1111,7 +1112,7 @@ try {
 
 
 
-    console.error("❌ Error al sincronizar config desde SQLite en inicio:", eConfigSync.message);
+    console.error("Error al sincronizar config desde SQLite en inicio:", eConfigSync.message);
 
 
 
@@ -1153,7 +1154,7 @@ if (config.isServer) {
 
 
 
-            console.warn("⚠️ [NEXUS MASTER] No se pudo aplicar journal_mode = WAL:", ePragma.message);
+            console.warn("[NEXUS MASTER] No se pudo aplicar journal_mode = WAL:", ePragma.message);
 
 
 
@@ -1165,7 +1166,7 @@ if (config.isServer) {
 
 
 
-        console.error("❌ [NEXUS MASTER] Error abriendo base de datos maestra:", eDb.message);
+        console.error("[NEXUS MASTER] Error abriendo base de datos maestra:", eDb.message);
 
 
 
@@ -1181,11 +1182,11 @@ if (config.isServer) {
 
 
 
-    console.log(`💻 [NEXUS NODE] Base de Datos Local: ${dbPath}`);
+    console.log(`[NEXUS NODE] Base de Datos Local: ${dbPath}`);
 
 
 
-    console.log(`👑 [NEXUS MASTER] Iniciando Cerebro Maestro: ${serverDbPath}`);
+    console.log(`[NEXUS MASTER] Iniciando Cerebro Maestro: ${serverDbPath}`);
 
 
 
@@ -1293,7 +1294,7 @@ function conectarStreamsProcesoHijo(child, etiqueta, origen) {
 
 
 
-            console.log("✅ [NEXUS MASTER] Servidor Maestro ejecutándose correctamente.");
+            console.log("[NEXUS MASTER] Servidor Maestro ejecutándose correctamente.");
 
 
 
@@ -1354,7 +1355,7 @@ function conectarStreamsProcesoHijo(child, etiqueta, origen) {
 
 
 
-            console.error("❌ [NEXUS MASTER] Error al arrancar:", err.message);
+            console.error("[NEXUS MASTER] Error al arrancar:", err.message);
 
 
 
@@ -1458,7 +1459,7 @@ function detenerPuentePagos() {
         try {
             if (!puentePagosProcess.killed) puentePagosProcess.kill();
         } catch (eKill) {
-            console.warn('⚠️ [PUENTE-PAGOS] No se pudo detener proceso hijo:', eKill.message);
+            console.warn('[PUENTE-PAGOS] No se pudo detener proceso hijo:', eKill.message);
         }
         puentePagosProcess = null;
     }
@@ -1466,7 +1467,7 @@ function detenerPuentePagos() {
 
 function iniciarPuentePagos() {
     if (!debeEjecutarPuentePagosLocal()) {
-        console.log(`💳 [PUENTE-PAGOS] Modo Caja Hija: apuntará al Maestro (${config.serverIP}:${PUENTE_PAGOS_PORT}).`);
+        console.log(`[PUENTE-PAGOS] Modo Caja Hija: apuntará al Maestro (${config.serverIP}:${PUENTE_PAGOS_PORT}).`);
         return;
     }
     if (puentePagosProcess && !puentePagosProcess.killed) return;
@@ -1490,7 +1491,7 @@ function iniciarPuentePagos() {
 
         puentePagosProcess.on('spawn', () => {
             puentePagosReintentos = 0;
-            console.log(`✅ [NEXUS MASTER] Puente de Pagos ejecutándose en puerto ${PUENTE_PAGOS_PORT}.`);
+            console.log(`[NEXUS MASTER] Puente de Pagos ejecutándose en puerto ${PUENTE_PAGOS_PORT}.`);
         });
 
         puentePagosProcess.on('message', /** @param {any} msg */ (msg) => {
@@ -1509,7 +1510,7 @@ function iniciarPuentePagos() {
         });
 
         puentePagosProcess.on('error', (err) => {
-            console.error('❌ [PUENTE-PAGOS] Error en proceso hijo:', err.message);
+            console.error('[PUENTE-PAGOS] Error en proceso hijo:', err.message);
         });
 
         puentePagosProcess.on('exit', (code, signal) => {
@@ -1525,12 +1526,12 @@ function iniciarPuentePagos() {
             }
             if (!puentePagosDetenidoManualmente && puentePagosReintentos < 5) {
                 puentePagosReintentos++;
-                console.warn(`⚠️ [PUENTE-PAGOS] Proceso finalizado inesperadamente (code=${code}, signal=${signal}). Reiniciando (${puentePagosReintentos}/5)...`);
+                console.warn(`[PUENTE-PAGOS] Proceso finalizado inesperadamente (code=${code}, signal=${signal}). Reiniciando (${puentePagosReintentos}/5)...`);
                 setTimeout(() => { try { iniciarPuentePagos(); } catch (_) {} }, 3000);
             }
         });
     } catch (error) {
-        console.error('❌ Fallo crítico al iniciar puente_pagos.js:', error);
+        console.error('Fallo crítico al iniciar puente_pagos.js:', error);
     }
 }
 
@@ -2042,7 +2043,7 @@ try {
 
 
 
-    console.warn("⚠️ Aviso: La base de datos está ocupada. Iniciando sin modo WAL forzado.");
+    console.warn("Aviso: La base de datos está ocupada. Iniciando sin modo WAL forzado.");
 
 
 
@@ -2192,7 +2193,7 @@ const ESQUEMA_LOCAL = {
 
     movimientos_cuentas_pagar: { id: "TEXT PRIMARY KEY", company_id: "TEXT", proveedor_id: "TEXT", proveedor_rif: "TEXT", monto: "REAL DEFAULT 0", motivo: "TEXT", razon: "TEXT", nota: "TEXT", comprobante: "TEXT", estado: "TEXT DEFAULT 'PENDIENTE'", monto_abonado: "REAL DEFAULT 0", metodo_pago: "TEXT", referencia: "TEXT", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))", estado_sync: "INTEGER DEFAULT 0", contenido_fac: "TEXT", numero_control: "TEXT DEFAULT ''", tipo_documento: "TEXT DEFAULT 'FACTURA'", tipo_transaccion: "TEXT DEFAULT '01-REGISTRO'", nota_credito_nro: "TEXT DEFAULT ''", nota_debito_nro: "TEXT DEFAULT ''", factura_afectada: "TEXT DEFAULT ''", es_gasto_operativo: "INTEGER DEFAULT 0", categoria_gasto: "TEXT DEFAULT ''", es_importacion: "INTEGER DEFAULT 0", planilla_importacion: "TEXT DEFAULT ''", expediente_importacion: "TEXT DEFAULT ''", tasa_bcv: "REAL DEFAULT 1", monto_bs: "REAL DEFAULT 0", monto_exento: "REAL DEFAULT 0", base_imponible: "REAL DEFAULT 0", alicuota_iva: "REAL DEFAULT 16", monto_iva: "REAL DEFAULT 0", iva_retenido: "REAL DEFAULT 0", porcentaje_retencion: "REAL DEFAULT 0", comprobante_retencion: "TEXT DEFAULT ''", fecha_retencion: "TEXT DEFAULT ''" },
 
-    metodos_pago_locales: { id: "TEXT PRIMARY KEY", nombre: "TEXT NOT NULL", tecla: "TEXT", tipo_moneda: "TEXT DEFAULT 'BS'", naturaleza: "TEXT DEFAULT 'CONTADO'", activo: "INTEGER DEFAULT 1", flag_impresora: "TEXT DEFAULT '00'" },
+    metodos_pago_locales: { id: "TEXT PRIMARY KEY", nombre: "TEXT NOT NULL", tecla: "TEXT", tipo_moneda: "TEXT DEFAULT 'BS'", naturaleza: "TEXT DEFAULT 'CONTADO'", activo: "INTEGER DEFAULT 1", flag_impresora: "TEXT DEFAULT '00'", codigo_pais: "TEXT DEFAULT 'VE'", requiere_referencia: "INTEGER DEFAULT 0", aplica_impuesto_divisa: "INTEGER DEFAULT 0" },
 
 
 
@@ -2559,6 +2560,8 @@ function inicializarTablas() {
 
             CREATE INDEX IF NOT EXISTS idx_metodos_pago_locales_nat ON metodos_pago_locales(naturaleza, activo);
 
+            CREATE INDEX IF NOT EXISTS idx_metodos_pago_locales_pais ON metodos_pago_locales(codigo_pais, activo);
+
             CREATE INDEX IF NOT EXISTS idx_productos_es_compuesto ON productos_locales(company_id, es_compuesto);
             CREATE INDEX IF NOT EXISTS idx_prod_comp_padre ON producto_componentes(producto_padre_id, status);
             CREATE INDEX IF NOT EXISTS idx_prod_comp_hijo ON producto_componentes(producto_hijo_id, status);
@@ -2570,7 +2573,7 @@ function inicializarTablas() {
 
 
 
-        console.log("⚡ Índices de base de datos SQLite verificados y optimizados.");
+        console.log("Índices de base de datos SQLite verificados y optimizados.");
 
 
 
@@ -2578,7 +2581,7 @@ function inicializarTablas() {
 
 
 
-        console.error("⚠️ Error creando los índices:", error.message);
+        console.error("Error creando los índices:", error.message);
 
 
 
@@ -2652,7 +2655,7 @@ function inicializarTablas() {
 
 
 
-            metodos_pago_maestro: { id: "TEXT PRIMARY KEY", nombre: "TEXT NOT NULL", tecla: "TEXT", tipo_moneda: "TEXT DEFAULT 'BS'", naturaleza: "TEXT DEFAULT 'CONTADO'", activo: "INTEGER DEFAULT 1", flag_impresora: "TEXT DEFAULT '00'" },
+            metodos_pago_maestro: { id: "TEXT PRIMARY KEY", nombre: "TEXT NOT NULL", tecla: "TEXT", tipo_moneda: "TEXT DEFAULT 'BS'", naturaleza: "TEXT DEFAULT 'CONTADO'", activo: "INTEGER DEFAULT 1", flag_impresora: "TEXT DEFAULT '00'", codigo_pais: "TEXT DEFAULT 'VE'", requiere_referencia: "INTEGER DEFAULT 0", aplica_impuesto_divisa: "INTEGER DEFAULT 0" },
 
 
 
@@ -2725,7 +2728,7 @@ function inicializarTablas() {
                 CREATE INDEX IF NOT EXISTS idx_prod_comp_empresa ON producto_componentes(company_id);
             `);
         } catch (eIdxCompM) {
-            console.warn("⚠️ Aviso creando índices de productos compuestos en masterDbDirect:", eIdxCompM.message);
+            console.warn("Aviso creando índices de productos compuestos en masterDbDirect:", eIdxCompM.message);
         }
 
 
@@ -2774,6 +2777,45 @@ function inicializarTablas() {
 
 
     }
+
+    // Backfill único de columnas internacionales en métodos de pago locales (y maestro directo si aplica)
+    const migrarColumnasPaisMetodos = (conn, tabla, tablaConfig, claveFlag) => {
+        if (!conn) return;
+        try {
+            const flagRow = conn.prepare(`SELECT valor FROM ${tablaConfig} WHERE clave = ?`).get(claveFlag);
+            if (flagRow) return;
+            conn.transaction(() => {
+                conn.prepare(`UPDATE ${tabla} SET codigo_pais = 'VE' WHERE codigo_pais IS NULL OR TRIM(codigo_pais) = ''`).run();
+                conn.prepare(`
+                    UPDATE ${tabla}
+                    SET requiere_referencia = 1
+                    WHERE COALESCE(requiere_referencia, 0) = 0
+                      AND (
+                          UPPER(COALESCE(nombre, '')) LIKE '%PAGO MOVIL%'
+                          OR UPPER(COALESCE(nombre, '')) LIKE '%PAGO MÓVIL%'
+                          OR UPPER(COALESCE(nombre, '')) LIKE '%TRANSFERENCIA%'
+                          OR UPPER(COALESCE(nombre, '')) LIKE '%ZELLE%'
+                          OR UPPER(COALESCE(nombre, '')) LIKE '%BINANCE%'
+                      )
+                `).run();
+                conn.prepare(`
+                    UPDATE ${tabla}
+                    SET aplica_impuesto_divisa = 1
+                    WHERE COALESCE(aplica_impuesto_divisa, 0) = 0
+                      AND UPPER(COALESCE(codigo_pais, 'VE')) = 'VE'
+                      AND UPPER(COALESCE(tipo_moneda, '')) = 'USD'
+                `).run();
+                if (tablaConfig === 'configuracion') {
+                    conn.prepare(`INSERT OR REPLACE INTO configuracion (clave, valor, fecha_actualizacion) VALUES (?, '1', ?)`).run(claveFlag, getCaracasTime());
+                } else {
+                    conn.prepare(`INSERT OR REPLACE INTO ${tablaConfig} (clave, valor) VALUES (?, '1')`).run(claveFlag);
+                }
+            })();
+        } catch (_) {}
+    };
+
+    migrarColumnasPaisMetodos(db, 'metodos_pago_locales', 'configuracion', 'MIGRACION_PAIS_METODOS_LOCAL_V1');
+    migrarColumnasPaisMetodos(masterDbDirect, 'metodos_pago_maestro', 'configuraciones_maestras', 'MIGRACION_PAIS_METODOS_V1');
 
 
 
@@ -2965,6 +3007,13 @@ function inicializarTablas() {
 
         INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion)
         VALUES ('habilitar_impresion', 'true', datetime('now', '-4 hours'));
+
+        INSERT OR IGNORE INTO configuracion (clave, valor, fecha_actualizacion)
+        VALUES (
+            'perfil_pais_config',
+            '{"codigoPais":"VE","monedaBase":"VES","monedaPrincipal":"USD","configuradoPorEmpresa":false,"monedas":[{"codigo":"VES","codigoLegacy":"BS","nombre":"Bolívar","simbolo":"Bs","decimales":2,"locale":"es-VE","es_base":true,"tasa_a_base":1,"activa":true,"fuente_tasa":"BASE"},{"codigo":"USD","codigoLegacy":"USD","nombre":"Dólar","simbolo":"$","decimales":2,"locale":"en-US","es_base":false,"tasa_a_base":1,"activa":true,"fuente_tasa":"MANUAL"}]}',
+            datetime('now', '-4 hours')
+        );
 
 
 
@@ -3260,7 +3309,7 @@ ipcMain.handle('guardar-guia-despacho-maestro', async (event, datos) => {
 
 
 
-        console.log(`✅ [NEXUS MASTER] Guía de Despacho guardada localmente: ${datos.numero_guia}`);
+        console.log(`[NEXUS MASTER] Guía de Despacho guardada localmente: ${datos.numero_guia}`);
 
 
 
@@ -3280,7 +3329,7 @@ ipcMain.handle('guardar-guia-despacho-maestro', async (event, datos) => {
 
 
 
-        console.error("❌ [ERROR] Falló al guardar la Guía de Despacho en SQLite:", error);
+        console.error("[ERROR] Falló al guardar la Guía de Despacho en SQLite:", error);
 
 
 
@@ -3852,7 +3901,7 @@ ipcMain.handle('guardar-presupuesto-local', async (event, datos) => {
 
 
 
-                console.warn("⚠️ [PRESUPUESTO] Servidor maestro inaccesible. Guardado en local para sincronización posterior:", eNet.message);
+                console.warn("[PRESUPUESTO] Servidor maestro inaccesible. Guardado en local para sincronización posterior:", eNet.message);
 
 
 
@@ -3868,7 +3917,7 @@ ipcMain.handle('guardar-presupuesto-local', async (event, datos) => {
 
 
 
-        console.log(`✅ [PRESUPUESTO] Presupuesto guardado exitosamente: ${datos.numero_presupuesto}`);
+        console.log(`[PRESUPUESTO] Presupuesto guardado exitosamente: ${datos.numero_presupuesto}`);
 
 
 
@@ -3880,7 +3929,7 @@ ipcMain.handle('guardar-presupuesto-local', async (event, datos) => {
 
 
 
-        console.error("❌ Error guardando presupuesto en SQLite:", error);
+        console.error("Error guardando presupuesto en SQLite:", error);
 
 
 
@@ -4120,7 +4169,7 @@ ipcMain.handle('obtener-presupuestos-local', async (event, filtro = '', companyI
 
 
 
-                console.warn("⚠️ [PRESUPUESTO] No se pudo consultar maestro vía red. Consultando base de datos local:", eNet.message);
+                console.warn("[PRESUPUESTO] No se pudo consultar maestro vía red. Consultando base de datos local:", eNet.message);
 
 
 
@@ -4216,7 +4265,7 @@ ipcMain.handle('obtener-presupuestos-local', async (event, filtro = '', companyI
 
 
 
-        console.error("❌ Error obteniendo presupuestos:", error);
+        console.error("Error obteniendo presupuestos:", error);
 
 
 
@@ -4348,7 +4397,7 @@ ipcMain.handle('marcar-presupuesto-facturado', async (event, idOPresupuesto) => 
 
 
 
-        console.error("❌ Error actualizando estado del presupuesto:", error);
+        console.error("Error actualizando estado del presupuesto:", error);
 
 
 
@@ -4855,7 +4904,7 @@ ipcMain.handle('obtener-ventas-pendientes-caja', async (event, { companyId, bran
 
 
 
-        console.error("❌ Error en obtener-ventas-pendientes-caja:", e.message);
+        console.error("Error en obtener-ventas-pendientes-caja:", e.message);
 
 
 
@@ -5232,13 +5281,13 @@ ipcMain.handle('eliminar-sucursal-local', async (event, id) => {
             llamarMaestro('DELETE', `/api/maestro/sucursales/${encodeURIComponent(id)}`, null, { timeout: 5000 }).catch(() => {});
         }
         if (resultado.changes > 0) {
-            console.log(`✅ Sucursal marcada para eliminación local (status=-1): ${id}`);
+            console.log(`Sucursal marcada para eliminación local (status=-1): ${id}`);
             return { success: true, changes: resultado.changes };
         } else {
             return { success: false, error: "No se encontró la sucursal en la base de datos local." };
         }
     } catch (e) {
-        console.error("❌ Error al eliminar sucursal local:", e.message);
+        console.error("Error al eliminar sucursal local:", e.message);
         return { success: false, error: e.message };
     }
 });
@@ -5518,7 +5567,7 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
         };
         const validacionMontos = syncResiliencia.validarMontosCierre(reporte);
         if (!validacionMontos.valido) {
-            console.warn(`⚠️ [CIERRE CAJA] Monto anómalo detectado en cierre ${cierreId}:`, JSON.stringify(validacionMontos.anomalias));
+            console.warn(`[CIERRE CAJA] Monto anómalo detectado en cierre ${cierreId}:`, JSON.stringify(validacionMontos.anomalias));
         }
 
         const transaction = db.transaction(() => {
@@ -5642,7 +5691,7 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
 
         try { db.pragma('wal_checkpoint(PASSIVE)'); } catch (_) {}
 
-        console.log(`✅ Cierre almacenado localmente: ${cierreId} | Cerrados -> ventas: ${cerradosLocal.ventas}, movimientos: ${cerradosLocal.movimientos}, pagos_moviles: ${cerradosLocal.pagos_moviles}`);
+        console.log(`Cierre almacenado localmente: ${cierreId} | Cerrados -> ventas: ${cerradosLocal.ventas}, movimientos: ${cerradosLocal.movimientos}, pagos_moviles: ${cerradosLocal.pagos_moviles}`);
 
 
 
@@ -5690,7 +5739,7 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
 
             } catch (eM) {
 
-                console.warn("⚠️ Error guardando cierre en masterDbDirect:", eM.message);
+                console.warn("Error guardando cierre en masterDbDirect:", eM.message);
 
             }
 
@@ -5717,13 +5766,13 @@ ipcMain.handle('procesar-cierre-caja-local', async (event, reporte) => {
 
                 if (!config.isServer) db.prepare('UPDATE cierres_caja_locales SET estado_sync = 1 WHERE id = ?').run(cierreId);
 
-                console.log("📡 Cierre sincronizado con el Servidor Maestro exitosamente.");
+                console.log("Cierre sincronizado con el Servidor Maestro exitosamente.");
 
             }
 
         } catch (errSync) {
 
-            console.warn("⚠️ No se pudo sincronizar con el Maestro LAN:", errSync.message);
+            console.warn("No se pudo sincronizar con el Maestro LAN:", errSync.message);
 
         }
 
@@ -5806,7 +5855,7 @@ ipcMain.handle('obtener-historial-cierres', async (event, { companyId, branchId 
             .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))
             .slice(0, 200);
     } catch (e) {
-        console.error("❌ Error al leer historial de cierres:", e.message);
+        console.error("Error al leer historial de cierres:", e.message);
         return [];
     }
 });
@@ -6009,7 +6058,7 @@ ipcMain.handle('guardar-pago-movil', async (event, p) => {
 
 
 
-                console.warn("⚠️ Fallo replicando pago móvil en masterDbDirect:", eMaster.message);
+                console.warn("Fallo replicando pago móvil en masterDbDirect:", eMaster.message);
 
 
 
@@ -6045,7 +6094,7 @@ ipcMain.handle('guardar-pago-movil', async (event, p) => {
 
 
 
-        console.log(`✅ Pago Móvil guardado localmente: ID ${id} | Factura: ${numero_factura} | Monto: ${monto} Bs`);
+        console.log(`Pago Móvil guardado localmente: ID ${id} | Factura: ${numero_factura} | Monto: ${monto} Bs`);
 
 
 
@@ -6057,7 +6106,7 @@ ipcMain.handle('guardar-pago-movil', async (event, p) => {
 
 
 
-        console.error("❌ Error guardando pago móvil local:", e.message);
+        console.error("Error guardando pago móvil local:", e.message);
 
 
 
@@ -6481,7 +6530,7 @@ ipcMain.handle('guardar-movimiento-caja', async (event, m) => {
 
 
 
-                console.warn("⚠️ Advertencia al duplicar movimiento en masterDbDirect:", eMaster.message);
+                console.warn("Advertencia al duplicar movimiento en masterDbDirect:", eMaster.message);
 
 
 
@@ -6505,7 +6554,7 @@ ipcMain.handle('guardar-movimiento-caja', async (event, m) => {
 
 
 
-        console.error("❌ Error guardando movimiento local:", e.message);
+        console.error("Error guardando movimiento local:", e.message);
 
 
 
@@ -6613,7 +6662,7 @@ ipcMain.handle('obtener-movimientos-caja', async (event, { tipo, companyId, cash
 
 
 
-        console.error("❌ Error consultando movimientos:", e.message);
+        console.error("Error consultando movimientos:", e.message);
 
 
 
@@ -6658,23 +6707,7 @@ ipcMain.handle('obtener-metodos-pago-local', async () => {
         }
 
         if (!rows || rows.length === 0) {
-
-            rows = [
-
-                { id: '1000001', nombre: 'Efectivo', tecla: 'F5', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '01' },
-
-                { id: '1000002', nombre: 'Débito', tecla: 'F6', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '12' },
-
-                { id: '1000003', nombre: 'Pago Móvil', tecla: 'F7', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '07' },
-
-                { id: '1000004', nombre: 'Biopago', tecla: 'F8', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '08' },
-
-                { id: '1000005', nombre: 'Dólares Físicos', tecla: 'F9', tipo_moneda: 'USD', naturaleza: 'CONTADO', activo: 1, flag_impresora: '20' },
-
-                { id: '1000008', nombre: 'Crédito', tecla: 'F12', tipo_moneda: 'BS', naturaleza: 'CREDITO', activo: 1, flag_impresora: '08' }
-
-            ];
-
+            rows = perfilPais.obtenerMetodosPagoIniciales(obtenerPerfilPaisLocal());
         }
 
         return rows.map((r) => {
@@ -6687,7 +6720,7 @@ ipcMain.handle('obtener-metodos-pago-local', async () => {
 
     } catch (e) {
 
-        console.error("❌ Error al obtener métodos de pago locales:", e.message);
+        console.error("Error al obtener métodos de pago locales:", e.message);
 
         return [];
 
@@ -7453,7 +7486,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-        console.log(`⚖️ El puerto ${cleanPort} (${cleanBaud} bps) ya está abierto y activo. Redirigiendo datos a la ventana...`);
+        console.log(`El puerto ${cleanPort} (${cleanBaud} bps) ya está abierto y activo. Redirigiendo datos a la ventana...`);
 
 
 
@@ -7573,7 +7606,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-            console.log(`✅ Puerto de báscula abierto de forma segura: ${cleanPort} (${cleanBaud} baudios)`);
+            console.log(`Puerto de báscula abierto de forma segura: ${cleanPort} (${cleanBaud} baudios)`);
 
 
 
@@ -7705,7 +7738,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-            console.error(`❌ Error en puerto de báscula (${cleanPort}):`, err.message);
+            console.error(`Error en puerto de báscula (${cleanPort}):`, err.message);
 
 
 
@@ -7741,7 +7774,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-            console.warn(`🔌 Puerto de báscula (${cleanPort}) se cerró. Reintentando conexión automática...`);
+            console.warn(`Puerto de báscula (${cleanPort}) se cerró. Reintentando conexión automática...`);
 
 
 
@@ -7777,7 +7810,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-                console.warn(`⚠️ No se pudo abrir ${cleanPort} (${err.message}). Reintentando en 2.5s...`);
+                console.warn(`No se pudo abrir ${cleanPort} (${err.message}). Reintentando en 2.5s...`);
 
 
 
@@ -7801,7 +7834,7 @@ async function conectarPuertoBascula(puertoCOM, baudRate, forzarReapertura = fal
 
 
 
-        console.error("❌ Error al inicializar báscula:", error);
+        console.error("Error al inicializar báscula:", error);
 
 
 
@@ -7998,7 +8031,7 @@ ipcMain.on('abrir-ventana-principal', (event, ruta) => {
     if (!isTrustedIpcEvent(event)) return;
     const resolvedRoute = securityUtils.resolveSafePublicRoute(path.join(__dirname, 'public'), String(ruta || ''));
     if (!resolvedRoute.ok) {
-        console.warn('🔒 [SEGURIDAD] Bloqueado abrir-ventana-principal con ruta no válida:', ruta);
+        console.warn('[SEGURIDAD] Bloqueado abrir-ventana-principal con ruta no válida:', ruta);
         return;
     }
 
@@ -8145,6 +8178,166 @@ ipcMain.on('abrir-ventana-principal', (event, ruta) => {
 
 
 
+function leerConfigPerfilPaisLocalRaw() {
+    try {
+        const row = db.prepare("SELECT valor FROM configuracion WHERE clave = 'perfil_pais_config'").get();
+        if (row && row.valor) return JSON.parse(row.valor);
+    } catch (_) {}
+    if (masterDbDirect) {
+        try {
+            const rowM = masterDbDirect.prepare("SELECT valor FROM configuraciones_maestras WHERE clave = 'perfil_pais_config'").get();
+            if (rowM && rowM.valor) return JSON.parse(rowM.valor);
+        } catch (_) {}
+    }
+    return null;
+}
+
+function extraerSesionCompanyDataLocal() {
+    try {
+        let row = null;
+        if (activeSession && activeSession.uid) {
+            row = db.prepare("SELECT company_data FROM usuarios_locales WHERE uid = ? LIMIT 1").get(activeSession.uid);
+        }
+        if (!row || !row.company_data) {
+            row = db.prepare("SELECT company_data FROM usuarios_locales WHERE company_data IS NOT NULL AND company_data != '' ORDER BY last_login DESC LIMIT 1").get();
+        }
+        if (row && row.company_data) {
+            return typeof row.company_data === 'string' ? JSON.parse(row.company_data) : row.company_data;
+        }
+    } catch (_) {}
+    return null;
+}
+
+function obtenerPerfilPaisLocal() {
+    const configPerfil = leerConfigPerfilPaisLocalRaw() || {};
+    const companyData = extraerSesionCompanyDataLocal() || {};
+    let tasaBcv = 1;
+    try {
+        const rowTasa = db.prepare("SELECT valor FROM configuracion WHERE clave = 'TASA_BCV'").get();
+        const parsed = rowTasa && rowTasa.valor ? parseFloat(rowTasa.valor) : NaN;
+        if (Number.isFinite(parsed) && parsed > 0) tasaBcv = parsed;
+    } catch (_) {}
+
+    const perfil = perfilPais.resolverPerfilEmpresa({
+        sesion: {
+            codigoPais: companyData.codigoPais || companyData.countryCode || companyData.pais || 'VE',
+            etiquetaDocumentoFiscal: companyData.etiquetaDocumentoFiscal || companyData.taxIdLabel || undefined
+        },
+        configPerfil,
+        tasas: { USD: tasaBcv }
+    });
+    return {
+        ...perfil,
+        catalogoMonedas: perfilPais.listarCatalogoMonedas()
+    };
+}
+
+function guardarConfigPerfilPaisLocal(datosNuevos = {}) {
+    const actual = leerConfigPerfilPaisLocalRaw() || {};
+    const perfilPrevio = obtenerPerfilPaisLocal();
+    const codigoPais = String(datosNuevos.codigoPais || actual.codigoPais || perfilPrevio.iso || 'VE').trim().toUpperCase();
+    const paisInfo = perfilPais.obtenerPaisPorIso(codigoPais);
+    // La moneda base del sistema no se cambia desde gestión multimoneda (solo se permite fijar al inicializar una empresa nueva)
+    const permiteFijarBaseInicial = datosNuevos._fijarBaseInicial === true;
+    const monedaBaseFija = permiteFijarBaseInicial
+        ? (datosNuevos.monedaBase || paisInfo.monedaBase)
+        : (actual.monedaBase || perfilPrevio.monedaBase || paisInfo.monedaBase);
+
+    const fusionado = {
+        ...actual,
+        ...datosNuevos,
+        codigoPais: paisInfo.iso,
+        monedaBase: monedaBaseFija
+    };
+    delete fusionado._fijarBaseInicial;
+
+    if (datosNuevos.monedas !== undefined) {
+        const validacion = perfilPais.validarMonedasCambio(datosNuevos.monedas, monedaBaseFija);
+        if (!validacion.valido) {
+            return { error: validacion.error };
+        }
+        fusionado.monedas = validacion.monedasNormalizadas;
+    }
+
+    const jsonStr = JSON.stringify(fusionado);
+    const ahora = getCaracasTime();
+
+    try {
+        db.prepare("INSERT OR REPLACE INTO configuracion (clave, valor, fecha_actualizacion) VALUES ('perfil_pais_config', ?, ?)").run(jsonStr, ahora);
+    } catch (_) {}
+
+    if (masterDbDirect) {
+        try {
+            masterDbDirect.prepare("INSERT OR REPLACE INTO configuraciones_maestras (clave, valor) VALUES ('perfil_pais_config', ?)").run(jsonStr);
+        } catch (_) {}
+    }
+
+    // Notificar de forma asíncrona al servidor maestro (si está activo) para mantener sincronizado el perfil
+    try {
+        const ipRow = db.prepare("SELECT valor FROM configuracion WHERE clave = 'IP_SERVIDOR_MAESTRO'").get();
+        const ipMaestro = (ipRow && ipRow.valor && ipRow.valor !== 'null' && ipRow.valor.trim() !== '') ? ipRow.valor.trim() : '127.0.0.1';
+        axios.post(`http://${ipMaestro}:3000/api/maestro/perfil-pais`, fusionado, { timeout: 2500 }).catch(() => {});
+    } catch (_) {}
+
+    return obtenerPerfilPaisLocal();
+}
+
+function sincronizarPerfilPaisDesdeCompanyData(companyDataVal) {
+    if (!companyDataVal) return;
+    try {
+        const cd = typeof companyDataVal === 'string' ? JSON.parse(companyDataVal) : companyDataVal;
+        if (!cd || typeof cd !== 'object') return;
+        const iso = String(cd.codigoPais || cd.countryCode || cd.pais || 'VE').trim().toUpperCase() || 'VE';
+        const paisInfo = perfilPais.obtenerPaisPorIso(iso);
+        const actual = leerConfigPerfilPaisLocalRaw() || {};
+        const esPrimeraConfigEmpresa = actual.configuradoPorEmpresa !== true;
+        const sinMonedas = !Array.isArray(actual.monedas) || actual.monedas.length === 0;
+        const cambioPaisDesdeSeed = esPrimeraConfigEmpresa && String(actual.codigoPais || 'VE').toUpperCase() !== paisInfo.iso;
+        const patch = {
+            codigoPais: paisInfo.iso,
+            nombrePais: cd.nombrePais || paisInfo.name,
+            etiquetaDocumentoFiscal: cd.etiquetaDocumentoFiscal || cd.taxIdLabel || paisInfo.taxIdLabel,
+            configuradoPorEmpresa: true
+        };
+        if (sinMonedas || cambioPaisDesdeSeed) {
+            let tasaBcv = 1;
+            try {
+                const rowTasa = db.prepare("SELECT valor FROM configuracion WHERE clave = 'TASA_BCV'").get();
+                const parsed = rowTasa && rowTasa.valor ? parseFloat(rowTasa.valor) : NaN;
+                if (Number.isFinite(parsed) && parsed > 0) tasaBcv = parsed;
+            } catch (_) {}
+            const perfilInicial = perfilPais.resolverPerfilEmpresa({
+                sesion: { codigoPais: paisInfo.iso },
+                configPerfil: { codigoPais: paisInfo.iso, monedaBase: paisInfo.monedaBase },
+                tasas: { USD: tasaBcv }
+            });
+            patch.monedaBase = perfilInicial.monedaBase;
+            patch.monedaPrincipal = perfilInicial.monedaPrincipal;
+            patch.monedas = perfilInicial.monedas;
+            if (cambioPaisDesdeSeed) patch._fijarBaseInicial = true;
+        }
+        guardarConfigPerfilPaisLocal(patch);
+    } catch (_) {}
+}
+
+ipcMain.handle('obtener-perfil-pais', async (event) => {
+    if (!isTrustedIpcEvent(event)) return null;
+    try {
+        return obtenerPerfilPaisLocal();
+    } catch (e) {
+        return perfilPais.resolverPerfilEmpresa({});
+    }
+});
+
+ipcMain.handle('guardar-perfil-pais', async (event, datos) => {
+    if (!isTrustedIpcEvent(event) || !datos || typeof datos !== 'object') return null;
+    try {
+        return guardarConfigPerfilPaisLocal(datos);
+    } catch (e) {
+        return null;
+    }
+});
+
 function persistLocalUserSession(datos, options = {}) {
     const existing = db.prepare('SELECT role, companyId, branchId, company_data, password_hash FROM usuarios_locales WHERE uid = ? OR LOWER(email) = LOWER(?)').get(datos.uid || '', datos.email);
 
@@ -8186,6 +8379,7 @@ function persistLocalUserSession(datos, options = {}) {
         companyId,
         branchId
     });
+    sincronizarPerfilPaisDesdeCompanyData(companyDataVal);
     return res;
 }
 
@@ -8417,11 +8611,11 @@ ipcMain.handle('obtener-tasa-bcv', async () => {
         try {
             const ult = db.prepare("SELECT valor FROM historial_tasas ORDER BY fecha DESC LIMIT 1").get();
             if (ult && Number.isFinite(Number(ult.valor)) && Number(ult.valor) > 0) {
-                console.warn('⚠️ [TASA BCV] Microservicio/BCV no disponible (' + error.message + '). Usando última tasa local:', ult.valor);
+                console.warn('[TASA BCV] Microservicio/BCV no disponible (' + error.message + '). Usando última tasa local:', ult.valor);
                 return { success: true, rates: { USD: Number(ult.valor) }, fuente: 'SQLITE_FALLBACK' };
             }
         } catch (_) {}
-        console.warn('⚠️ Error en Scraping Nexus (BCV/VPS):', error.message);
+        console.warn('Error en Scraping Nexus (BCV/VPS):', error.message);
         return { success: false, error: error.message };
     }
 });
@@ -8536,7 +8730,7 @@ server.get('/api/maestro/stock', (req, res) => {
 
 
 
-        console.error("❌ Error en stock maestro:", e.message);
+        console.error("Error en stock maestro:", e.message);
 
 
 
@@ -9288,7 +9482,7 @@ server.get('/api/maestro/estadisticas', (req, res) => {
 
 
 
-        console.error("❌ Error en /api/maestro/estadisticas:", e.message);
+        console.error("Error en /api/maestro/estadisticas:", e.message);
 
 
 
@@ -9320,6 +9514,7 @@ ipcMain.on('cerrar-y-volver-login', (event) => {
         frame: false,
         resizable: false,
         maximizable: false,
+        backgroundColor: '#ffffff',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -9396,7 +9591,7 @@ ipcMain.handle('obtener-productos-local', async (event, empresaId) => {
 
 
 
-        console.log(`📁 Solicitando productos locales para la empresa: ${empresaId}`);
+        console.log(`Solicitando productos locales para la empresa: ${empresaId}`);
 
 
 
@@ -9485,7 +9680,7 @@ ipcMain.handle('obtener-productos-local', async (event, empresaId) => {
 
 
 
-        console.error("❌ Error en obtener-productos-local:", e);
+        console.error("Error en obtener-productos-local:", e);
 
 
 
@@ -9713,7 +9908,7 @@ ipcMain.handle('obtener-productos-paginados', async (event, { empresaId, limit =
 
 
 
-        console.error("❌ Error en obtener-productos-paginados:", e);
+        console.error("Error en obtener-productos-paginados:", e);
 
 
 
@@ -10178,7 +10373,7 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-            console.log(`✅ [LOTE] ${resultado.inserted} insertados, ${resultado.updated} actualizados.`);
+            console.log(`[LOTE] ${resultado.inserted} insertados, ${resultado.updated} actualizados.`);
 
 
 
@@ -10202,7 +10397,7 @@ ipcMain.handle('sincronizar-productos-lote', async (event, productos) => {
 
 
 
-        console.error("❌ Error en sincronizar-productos-lote:", e);
+        console.error("Error en sincronizar-productos-lote:", e);
 
 
 
@@ -10398,7 +10593,7 @@ ipcMain.handle('buscar-productos-local', async (event, { query, empresaId }) => 
 
 
 
-        console.error("❌ Error en buscar-productos-local:", e);
+        console.error("Error en buscar-productos-local:", e);
 
 
 
@@ -10490,7 +10685,7 @@ ipcMain.handle('buscar-producto-por-codigo', async (event, { codigo, empresaId }
 
 
 
-                    console.warn("⚠️ [buscar-producto-por-codigo] Error fetch al Maestro:", errFetch.message);
+                    console.warn("[buscar-producto-por-codigo] Error fetch al Maestro:", errFetch.message);
 
 
 
@@ -10678,7 +10873,7 @@ ipcMain.handle('buscar-producto-por-codigo', async (event, { codigo, empresaId }
 
 
 
-        console.error("❌ Error en buscar-producto-por-codigo:", e);
+        console.error("Error en buscar-producto-por-codigo:", e);
 
 
 
@@ -10859,7 +11054,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
                     }
                 }
             } catch (eSnap) {
-                console.warn("⚠️ [COMPUESTOS] Aviso generando snapshot en guardar-venta-local:", eSnap.message);
+                console.warn("[COMPUESTOS] Aviso generando snapshot en guardar-venta-local:", eSnap.message);
             }
 
 
@@ -11116,7 +11311,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-            console.log("✅ Ganancia calculada de forma segura en el backend:", v.ganancia_venta);
+            console.log("Ganancia calculada de forma segura en el backend:", v.ganancia_venta);
 
 
 
@@ -11124,7 +11319,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-            console.error("❌ Error calculando ganancia en backend:", e);
+            console.error("Error calculando ganancia en backend:", e);
 
 
 
@@ -11289,7 +11484,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-        console.log(`📋 [GUARDAR] Factura: ${v.numero_factura} | Control: ${v.numero_control} | Total: ${v.monto_total} | HKA: ${v.datos_hka ? JSON.stringify(v.datos_hka) : 'N/A'}`);
+        console.log(`[GUARDAR] Factura: ${v.numero_factura} | Control: ${v.numero_control} | Total: ${v.monto_total} | HKA: ${v.datos_hka ? JSON.stringify(v.datos_hka) : 'N/A'}`);
 
 
 
@@ -11531,7 +11726,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                        console.log(`📦 Venta ${v.numero_factura} (${refUnica}) encolada para sync VPS (${itemsDescuento.length} productos).`);
+                        console.log(`Venta ${v.numero_factura} (${refUnica}) encolada para sync VPS (${itemsDescuento.length} productos).`);
 
 
 
@@ -11539,7 +11734,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                        console.log(`🛡️ [IDEMPOTENCIA COLA] Venta ${v.numero_factura} ya estaba encolada en sync_queue.`);
+                        console.log(`[IDEMPOTENCIA COLA] Venta ${v.numero_factura} ya estaba encolada en sync_queue.`);
 
 
 
@@ -11555,7 +11750,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                console.warn(`⚠️ No se pudo encolar venta para VPS:`, eQueue.message);
+                console.warn(`No se pudo encolar venta para VPS:`, eQueue.message);
 
 
 
@@ -11663,7 +11858,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                console.log(`👑 Venta ${v.numero_factura} guardada directamente en masterDbDirect.`);
+                console.log(`Venta ${v.numero_factura} guardada directamente en masterDbDirect.`);
 
 
 
@@ -11671,7 +11866,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                console.warn("⚠️ Fallo escribiendo directamente a masterDbDirect:", eMaster.message);
+                console.warn("Fallo escribiendo directamente a masterDbDirect:", eMaster.message);
 
 
 
@@ -11735,7 +11930,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                    console.log(`📡 Venta ${v.numero_factura} sincronizada con Maestro (estado_sync_maestro = 1).`);
+                    console.log(`Venta ${v.numero_factura} sincronizada con Maestro (estado_sync_maestro = 1).`);
 
 
 
@@ -11747,7 +11942,10 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-                console.warn(`⚠️ Maestro no disponible en este momento. Venta ${v.numero_factura} guardada localmente (estado_sync_maestro = 0) para reconciliación en segundo plano.`);
+                console.warn(`Maestro no disponible en este momento. Venta ${v.numero_factura} guardada localmente (estado_sync_maestro = 0) para reconciliación en segundo plano.`);
+                if (!config.isServer) {
+                    reportarHeartbeatPendientesMaestro(true).catch(() => {});
+                }
 
 
 
@@ -11771,7 +11969,7 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 
 
 
-        console.error("❌ Error en guardado de venta:", e.message);
+        console.error("Error en guardado de venta:", e.message);
 
 
 
@@ -11806,6 +12004,38 @@ ipcMain.handle('guardar-venta-local', async (event, v) => {
 let isReconciliandoVentas = false;
 
 
+
+let _ultimoCountHeartbeatHija = null;
+let _ultimoEnvioHeartbeatHija = 0;
+
+async function reportarHeartbeatPendientesMaestro(forzar = false) {
+    if (config.isServer || !db) return;
+    try {
+        const row = db.prepare('SELECT COUNT(*) as total FROM ventas_locales WHERE estado_sync_maestro = 0').get();
+        const total = row ? (parseInt(row.total, 10) || 0) : 0;
+        const ahora = Date.now();
+        const cambio = (_ultimoCountHeartbeatHija === null) || (_ultimoCountHeartbeatHija !== total);
+        const debeEnviar = forzar || cambio || (total > 0 && (ahora - _ultimoEnvioHeartbeatHija) >= 15000);
+        if (!debeEnviar) return;
+
+        let nombreCaja = os.hostname();
+        let companyId = '';
+        if (activeSession) {
+            companyId = String(activeSession.companyId || activeSession.company_id || '');
+            nombreCaja = String(activeSession.caja || activeSession.nombre_caja || activeSession.username || os.hostname());
+        }
+        await llamarMaestro('POST', '/api/maestro/terminal/heartbeat', {
+            terminal_id: os.hostname(),
+            nombre_caja: nombreCaja,
+            company_id: companyId,
+            ventas_pendientes: total
+        }, { timeout: 3000, reintentos: 0 });
+        _ultimoCountHeartbeatHija = total;
+        _ultimoEnvioHeartbeatHija = ahora;
+    } catch (_) {
+        // Silencioso: si no hay enlace LAN se reintentará en el siguiente ciclo
+    }
+}
 
 async function reconciliarVentasPendientesMaestro() {
 
@@ -11852,6 +12082,9 @@ async function reconciliarVentasPendientesMaestro() {
 
 
         if (!pendientes || pendientes.length === 0) {
+            if (!config.isServer) {
+                reportarHeartbeatPendientesMaestro(false).catch(() => {});
+            }
             return { exito: true, sincronizadas: 0 };
         }
 
@@ -11861,7 +12094,7 @@ async function reconciliarVentasPendientesMaestro() {
 
 
 
-        console.log(`🔄 [RECONCILIACIÓN MAESTRO] Detectadas ${pendientes.length} ventas pendientes de sincronizar...`);
+        console.log(`[RECONCILIACIÓN MAESTRO] Detectadas ${pendientes.length} ventas pendientes de sincronizar...`);
 
 
 
@@ -11984,7 +12217,7 @@ async function reconciliarVentasPendientesMaestro() {
 
 
 
-                console.warn(`⚠️ Pausa en reconciliación (Maestro no disponible al procesar ${venta.numero_factura}):`, errItem.message);
+                console.warn(`Pausa en reconciliación (Maestro no disponible al procesar ${venta.numero_factura}):`, errItem.message);
 
 
 
@@ -12005,11 +12238,14 @@ async function reconciliarVentasPendientesMaestro() {
 
 
         if (count > 0) {
-            console.log(`✅ [RECONCILIACIÓN MAESTRO] ${count} ventas sincronizadas exitosamente con el Servidor Maestro.`);
+            console.log(`[RECONCILIACIÓN MAESTRO] ${count} ventas sincronizadas exitosamente con el Servidor Maestro.`);
+        }
+        if (!config.isServer) {
+            reportarHeartbeatPendientesMaestro(true).catch(() => {});
         }
         return { exito: true, sincronizadas: count };
     } catch(e) {
-        console.error("❌ Error en reconciliación con Maestro:", e.message);
+        console.error("Error en reconciliación con Maestro:", e.message);
         return { exito: false, error: e.message };
     } finally {
         isReconciliandoVentas = false;
@@ -12093,7 +12329,7 @@ async function reconciliarCierresPendientesMaestro() {
 
 
 
-        console.log(`🔄 [RECONCILIACIÓN CIERRES] Detectados ${pendientes.length} cierres pendientes...`);
+        console.log(`[RECONCILIACIÓN CIERRES] Detectados ${pendientes.length} cierres pendientes...`);
 
 
 
@@ -12201,7 +12437,7 @@ async function reconciliarCierresPendientesMaestro() {
 
 
 
-                console.warn(`⚠️ Maestro no disponible al procesar cierre ${cierre.id}`);
+                console.warn(`Maestro no disponible al procesar cierre ${cierre.id}`);
 
 
 
@@ -12221,7 +12457,7 @@ async function reconciliarCierresPendientesMaestro() {
 
 
 
-        if (count > 0) console.log(`✅ [RECONCILIACIÓN CIERRES] ${count} sincronizados.`);
+        if (count > 0) console.log(`[RECONCILIACIÓN CIERRES] ${count} sincronizados.`);
 
 
 
@@ -12253,23 +12489,11 @@ ipcMain.handle('reconciliar-ventas-maestro', async () => {
 
 
 
-// Daemon recurrente cada 30 segundos
-
-
-
+// Daemon recurrente agresivo cada 15 segundos mientras haya pendientes en Caja Hija
 setInterval(() => {
-
-
-
     reconciliarVentasPendientesMaestro().catch(() => {});
-
-
-
     reconciliarCierresPendientesMaestro().catch(() => {});
-
-
-
-}, 30000);
+}, 15000);
 
 
 
@@ -12577,7 +12801,7 @@ function migrarCuentasPorCobrarHuerfanasLocal(conn, fallbackDb = null) {
             }
         } catch (_) {}
     } catch (eMig) {
-        console.warn("⚠️ [MIGRACION CXC LOCAL] Aviso:", eMig.message);
+        console.warn("[MIGRACION CXC LOCAL] Aviso:", eMig.message);
     }
 }
 
@@ -12681,7 +12905,7 @@ function migrarEmpleadosHuerfanosLocal(conn, fallbackDb = null) {
             conn.prepare(`UPDATE empleados_movimientos SET tipo_movimiento = CASE WHEN LOWER(COALESCE(motivo,'')) = 'ingreso' THEN 'BONO' ELSE 'ADELANTO' END WHERE tipo_movimiento IS NULL OR tipo_movimiento = ''`).run();
         } catch (_) {}
     } catch (eMigEmp) {
-        console.warn("⚠️ [MIGRACION EMPLEADOS LOCAL] Aviso:", eMigEmp.message);
+        console.warn("[MIGRACION EMPLEADOS LOCAL] Aviso:", eMigEmp.message);
     }
 }
 
@@ -13007,7 +13231,7 @@ async function enviarLoteVentasConAislamiento(endpoint, lotePayloads, targetDb) 
         // HTTP 4xx (ej. 400 validación, 413 payload grande, 422 entidad inválida): bisección para salvar las buenas
         const errMsgServer = (respuesta.data && (respuesta.data.error || respuesta.data.message || respuesta.data.motivo)) || `HTTP ${respuesta.status}`;
         if (lotePayloads.length > 1) {
-            console.warn(`⚠️ [SYNC VPS VENTAS] Lote de ${lotePayloads.length} rechazado (${errMsgServer}). Dividiendo para aislar registro con error...`);
+            console.warn(`[SYNC VPS VENTAS] Lote de ${lotePayloads.length} rechazado (${errMsgServer}). Dividiendo para aislar registro con error...`);
             const mitad = Math.ceil(lotePayloads.length / 2);
             const r1 = await enviarLoteVentasConAislamiento(endpoint, lotePayloads.slice(0, mitad), targetDb);
             if (r1.redCaida) {
@@ -13027,12 +13251,12 @@ async function enviarLoteVentasConAislamiento(endpoint, lotePayloads, targetDb) 
         const badId = idsEnviados[0];
         registrarCooldownVenta(badId, errMsgServer);
         resultado.fallidas.push({ id: badId, motivo: errMsgServer });
-        console.warn(`🚫 [SYNC VPS VENTAS] Venta ${badId} aislada en sync_server=0: ${errMsgServer}`);
+        console.warn(`[SYNC VPS VENTAS] Venta ${badId} aislada en sync_server=0: ${errMsgServer}`);
         return resultado;
 
     } catch (err) {
         // Error de red, timeout o 5xx: NO penalizar ventas con cooldown
-        console.warn(`⚠️ [SYNC VPS VENTAS] Error de conexión/servidor en lote de ${lotePayloads.length}: ${err.message}`);
+        console.warn(`[SYNC VPS VENTAS] Error de conexión/servidor en lote de ${lotePayloads.length}: ${err.message}`);
         return { confirmados: [], fallidas: [], redCaida: true, error: err.message };
     }
 }
@@ -13102,14 +13326,14 @@ async function sincronizarVentasPendientesServidor(limite = 50, serverUrlManual 
                     totalErrores++;
                     if (validacion.id) registrarCooldownVenta(validacion.id, validacion.motivo);
                     erroresDetalle.push({ id: validacion.id || 'SIN_ID', motivo: validacion.motivo });
-                    console.warn(`⚠️ [SYNC VPS VENTAS] Venta local omitida (${validacion.id || 'SIN_ID'}): ${validacion.motivo}`);
+                    console.warn(`[SYNC VPS VENTAS] Venta local omitida (${validacion.id || 'SIN_ID'}): ${validacion.motivo}`);
                 }
             }
 
             if (loteValido.length === 0) continue;
 
             lotesProcesados++;
-            console.log(`☁️ [SYNC VPS VENTAS] Lote #${lotesProcesados}: enviando ${loteValido.length} ventas hacia ${baseUrl}...`);
+            console.log(`[SYNC VPS VENTAS] Lote #${lotesProcesados}: enviando ${loteValido.length} ventas hacia ${baseUrl}...`);
             const resLote = await enviarLoteVentasConAislamiento(endpoint, loteValido, targetDb);
 
             totalSincronizadas += resLote.confirmados.length;
@@ -13129,7 +13353,7 @@ async function sincronizarVentasPendientesServidor(limite = 50, serverUrlManual 
 
         const restantes = targetDb.prepare('SELECT COUNT(*) as total FROM ventas_locales WHERE sync_server = 0').get().total;
         if (totalSincronizadas > 0 || totalErrores > 0) {
-            console.log(`✅ [SYNC VPS VENTAS] Ciclo terminado. Subidas: ${totalSincronizadas}, Errores/Aisladas: ${totalErrores}, Restantes: ${restantes}`);
+            console.log(`[SYNC VPS VENTAS] Ciclo terminado. Subidas: ${totalSincronizadas}, Errores/Aisladas: ${totalErrores}, Restantes: ${restantes}`);
         }
 
         return {
@@ -13143,7 +13367,7 @@ async function sincronizarVentasPendientesServidor(limite = 50, serverUrlManual 
             redCaida
         };
     } catch (err) {
-        console.warn(`⚠️ [SYNC VPS VENTAS] Enlace con servidor en pausa: ${err.message}`);
+        console.warn(`[SYNC VPS VENTAS] Enlace con servidor en pausa: ${err.message}`);
         return { exito: false, error: err.message, redCaida: true };
     } finally {
         isSincronizandoVentasServidor = false;
@@ -13397,7 +13621,7 @@ async function descargarVentasDesdeServidor(args = {}) {
         if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
             if (!ventaGet404Avisado) {
                 ventaGet404Avisado = true;
-                console.log(`ℹ️ [SYNC VPS VENTAS GET] Ruta GET /api/maestro/ventas/todas/:companyId aún no disponible en VPS (${resp.status}). Bajada en espera.`);
+                console.log(`[SYNC VPS VENTAS GET] Ruta GET /api/maestro/ventas/todas/:companyId aún no disponible en VPS (${resp.status}). Bajada en espera.`);
             }
             return {
                 exito: false,
@@ -13439,7 +13663,7 @@ async function descargarVentasDesdeServidor(args = {}) {
         }
 
         if (totalInsertadas > 0 || totalActualizadas > 0 || erroresTotales.length > 0) {
-            console.log(`📥 [SYNC VPS VENTAS GET] Insertadas: ${totalInsertadas}, Actualizadas: ${totalActualizadas}, Escudo local: ${totalOmitidasEscudo}, Rechazadas: ${erroresTotales.length}`);
+            console.log(`[SYNC VPS VENTAS GET] Insertadas: ${totalInsertadas}, Actualizadas: ${totalActualizadas}, Escudo local: ${totalOmitidasEscudo}, Rechazadas: ${erroresTotales.length}`);
         }
 
         return {
@@ -13452,7 +13676,7 @@ async function descargarVentasDesdeServidor(args = {}) {
             ultimaMarca: ultimaMarcaGlobal || null
         };
     } catch (err) {
-        console.warn(`⚠️ [SYNC VPS VENTAS GET] Descarga en pausa: ${err.message}`);
+        console.warn(`[SYNC VPS VENTAS GET] Descarga en pausa: ${err.message}`);
         return {
             exito: false,
             redCaida: true,
@@ -13694,9 +13918,9 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
                                 db.prepare(`UPDATE clientes_locales SET estado_sync = 1 WHERE rif IN (${placeholders})`).run(...rifs);
                             } catch (_) {}
                         }
-                        console.log(`☁️ [SYNC CXC] ${rifs.length} clientes subidos y confirmados por el VPS.`);
+                        console.log(`[SYNC CXC] ${rifs.length} clientes subidos y confirmados por el VPS.`);
                     } else {
-                        console.warn(`⚠️ [SYNC CXC] El VPS respondió ${resp.status} pero no confirmó ningún cliente como guardado.`);
+                        console.warn(`[SYNC CXC] El VPS respondió ${resp.status} pero no confirmó ningún cliente como guardado.`);
                     }
                 }
             }
@@ -13707,7 +13931,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
 
 
 
-            console.warn(`⚠️ [SYNC CXC] Error subiendo clientes al VPS:`, eCliPush.message);
+            console.warn(`[SYNC CXC] Error subiendo clientes al VPS:`, eCliPush.message);
 
 
 
@@ -13785,16 +14009,16 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
                                 db.prepare(`UPDATE cuentas_por_cobrar SET estado_sync = 1 WHERE id IN (${placeholders}) AND (company_id = ? OR company_id IS NULL OR company_id = '')`).run(...ids, compId);
                             } catch (_) {}
                         }
-                        console.log(`☁️ [SYNC CXC] ${ids.length} deudas subidas y confirmadas por el VPS.`);
+                        console.log(`[SYNC CXC] ${ids.length} deudas subidas y confirmadas por el VPS.`);
                     } else {
-                        console.warn(`⚠️ [SYNC CXC] El VPS respondió ${resp.status} pero no confirmó deudas procesadas.`);
+                        console.warn(`[SYNC CXC] El VPS respondió ${resp.status} pero no confirmó deudas procesadas.`);
                     }
                 }
             }
 
         } catch (eCxcPush) {
 
-            console.warn(`⚠️ [SYNC CXC] Error subiendo cuentas por cobrar al VPS:`, eCxcPush.message);
+            console.warn(`[SYNC CXC] Error subiendo cuentas por cobrar al VPS:`, eCxcPush.message);
 
         }
 
@@ -13846,7 +14070,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
                             if (db !== targetDb) {
                                 try { db.prepare(`UPDATE abonos_cuentas_cobrar SET estado_sync = 1 WHERE id IN (${phAb})`).run(...idsAb); } catch (_) {}
                             }
-                            console.log(`☁️ [SYNC CXC ABONOS] ${idsAb.length} abonos subidos al VPS.`);
+                            console.log(`[SYNC CXC ABONOS] ${idsAb.length} abonos subidos al VPS.`);
                         }
                     }
                 } catch (eAbHttp) {
@@ -13866,12 +14090,12 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
                             } catch (_) {}
                         }
                     } else {
-                        console.warn(`⚠️ [SYNC CXC ABONOS] Error subiendo abonos al VPS:`, eAbHttp.message);
+                        console.warn(`[SYNC CXC ABONOS] Error subiendo abonos al VPS:`, eAbHttp.message);
                     }
                 }
             }
         } catch (eAbPush) {
-            console.warn(`⚠️ [SYNC CXC ABONOS] Error preparando abonos:`, eAbPush.message);
+            console.warn(`[SYNC CXC ABONOS] Error preparando abonos:`, eAbPush.message);
 
 
 
@@ -13952,7 +14176,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
                 if (maxCli) guardarWatermarkSync(db, wmCliKey, maxCli);
             }
         } catch (eCliPull) {
-            console.warn(`⚠️ [SYNC CXC] Error descargando clientes del VPS:`, eCliPull.message);
+            console.warn(`[SYNC CXC] Error descargando clientes del VPS:`, eCliPull.message);
         }
 
 
@@ -14107,7 +14331,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
                 }
 
                 if (faltantesEnVps.length > 0) {
-                    console.warn(`⚠️ [SYNC CXC] Detectadas ${faltantesEnVps.length} deuda(s) con estado_sync=1 ausentes en el VPS. Reenviando con ID dinámico...`);
+                    console.warn(`[SYNC CXC] Detectadas ${faltantesEnVps.length} deuda(s) con estado_sync=1 ausentes en el VPS. Reenviando con ID dinámico...`);
                     const itemsRecup = faltantesEnVps.map(({ row: d, refId }) => ({
                         id: refId,
                         referencia: refId,
@@ -14149,7 +14373,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
 
 
 
-            console.warn(`⚠️ [SYNC CXC] Error descargando cuentas por cobrar del VPS:`, eCxcPull.message);
+            console.warn(`[SYNC CXC] Error descargando cuentas por cobrar del VPS:`, eCxcPull.message);
 
 
 
@@ -14205,7 +14429,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
             }
         } catch (eAbPull) {
             if (eAbPull?.response?.status !== 404) {
-                console.warn('⚠️ [SYNC CXC ABONOS PULL] Error descargando abonos del VPS:', eAbPull.message);
+                console.warn('[SYNC CXC ABONOS PULL] Error descargando abonos del VPS:', eAbPull.message);
             }
         }
 
@@ -14223,7 +14447,7 @@ async function sincronizarCuentasCobrarConVps(companyId = null) {
 
 
 
-        console.error("❌ Error en sincronizarCuentasCobrarConVps:", err.message);
+        console.error("Error en sincronizarCuentasCobrarConVps:", err.message);
 
 
 
@@ -14323,7 +14547,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
                     if (rifs.length > 0) {
                         const placeholders = rifs.map(() => '?').join(',');
                         targetDb.prepare(`UPDATE proveedores SET estado_sync = 1 WHERE company_id = ? AND rif IN (${placeholders})`).run(compId, ...rifs);
-                        console.log(`☁️ [SYNC CXP] ${rifs.length} proveedores subidos al VPS.`);
+                        console.log(`[SYNC CXP] ${rifs.length} proveedores subidos al VPS.`);
                     }
                 }
 
@@ -14337,7 +14561,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
 
 
 
-            console.warn(`⚠️ [SYNC CXP] Error subiendo proveedores al VPS:`, eProvPush.message);
+            console.warn(`[SYNC CXP] Error subiendo proveedores al VPS:`, eProvPush.message);
 
 
 
@@ -14416,7 +14640,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
                     if (ids.length > 0) {
                         const placeholders = ids.map(() => '?').join(',');
                         targetDb.prepare(`UPDATE movimientos_cuentas_pagar SET estado_sync = 1 WHERE id IN (${placeholders})`).run(...ids);
-                        console.log(`☁️ [SYNC CXP] ${ids.length} movimientos CXP subidos al VPS.`);
+                        console.log(`[SYNC CXP] ${ids.length} movimientos CXP subidos al VPS.`);
                     }
                 }
 
@@ -14430,7 +14654,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
 
 
 
-            console.warn(`⚠️ [SYNC CXP] Error subiendo movimientos CXP al VPS:`, eMovPush.message);
+            console.warn(`[SYNC CXP] Error subiendo movimientos CXP al VPS:`, eMovPush.message);
 
 
 
@@ -14515,7 +14739,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
                 if (maxProvTs) guardarWatermarkSync(db, wmProvKey, maxProvTs);
             }
         } catch (eProvPull) {
-            console.warn(`⚠️ [SYNC CXP] Error descargando proveedores del VPS:`, eProvPull.message);
+            console.warn(`[SYNC CXP] Error descargando proveedores del VPS:`, eProvPull.message);
         }
 
 
@@ -14656,7 +14880,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
                 if (maxMovTs) guardarWatermarkSync(db, wmMovKey, maxMovTs);
             }
         } catch (eMovPull) {
-            console.warn(`⚠️ [SYNC CXP] Error descargando movimientos CXP del VPS:`, eMovPull.message);
+            console.warn(`[SYNC CXP] Error descargando movimientos CXP del VPS:`, eMovPull.message);
         }
 
 
@@ -14673,7 +14897,7 @@ async function sincronizarCuentasPagarConVps(companyId = null) {
 
 
 
-        console.error("❌ Error en sincronizarCuentasPagarConVps:", err.message);
+        console.error("Error en sincronizarCuentasPagarConVps:", err.message);
 
 
 
@@ -14784,12 +15008,12 @@ async function sincronizarEmpleadosConVps(companyId = null) {
                         const placeholders = ids.map(() => '?').join(',');
                         targetDb.prepare(`UPDATE empleados SET estado_sync = 1 WHERE company_id = ? AND ID_empleado IN (${placeholders})`).run(compId, ...ids);
                         mirrorMirror(d => d.prepare(`UPDATE empleados SET estado_sync = 1 WHERE company_id = ? AND ID_empleado IN (${placeholders})`).run(compId, ...ids));
-                        console.log(`☁️ [SYNC EMPLEADOS] ${ids.length} empleados subidos al VPS (${compId}).`);
+                        console.log(`[SYNC EMPLEADOS] ${ids.length} empleados subidos al VPS (${compId}).`);
                     }
                 }
             }
         } catch (eEmpPush) {
-            console.warn(`⚠️ [SYNC EMPLEADOS] Error subiendo empleados al VPS:`, eEmpPush.message);
+            console.warn(`[SYNC EMPLEADOS] Error subiendo empleados al VPS:`, eEmpPush.message);
         }
 
         // 2. PUSH Movimientos de Empleados pendientes filtrados por empresa
@@ -14833,12 +15057,12 @@ async function sincronizarEmpleadosConVps(companyId = null) {
                         const placeholders = ids.map(() => '?').join(',');
                         targetDb.prepare(`UPDATE empleados_movimientos SET estado_sync = 1 WHERE company_id = ? AND id IN (${placeholders})`).run(compId, ...ids);
                         mirrorMirror(d => d.prepare(`UPDATE empleados_movimientos SET estado_sync = 1 WHERE company_id = ? AND id IN (${placeholders})`).run(compId, ...ids));
-                        console.log(`☁️ [SYNC EMPLEADOS] ${ids.length} movimientos subidos al VPS (${compId}).`);
+                        console.log(`[SYNC EMPLEADOS] ${ids.length} movimientos subidos al VPS (${compId}).`);
                     }
                 }
             }
         } catch (eMovPush) {
-            console.warn(`⚠️ [SYNC EMPLEADOS] Error subiendo movimientos al VPS:`, eMovPush.message);
+            console.warn(`[SYNC EMPLEADOS] Error subiendo movimientos al VPS:`, eMovPush.message);
         }
 
         // 2B. PUSH Préstamos, Asistencias y Nóminas (tolerante si el VPS aún no expone endpoints nuevos)
@@ -14919,7 +15143,7 @@ async function sincronizarEmpleadosConVps(companyId = null) {
                 if (maxEmpTs) guardarWatermarkSync(db, wmEmpKey, maxEmpTs);
             }
         } catch (eEmpPull) {
-            console.warn(`⚠️ [SYNC EMPLEADOS] Error descargando empleados del VPS:`, eEmpPull.message);
+            console.warn(`[SYNC EMPLEADOS] Error descargando empleados del VPS:`, eEmpPull.message);
         }
 
         // 4. PULL Movimientos desde VPS con Delta Incremental, SAVEPOINT, escudo local y recálculo determinista
@@ -14963,7 +15187,7 @@ async function sincronizarEmpleadosConVps(companyId = null) {
                 if (maxMovTs) guardarWatermarkSync(db, wmEmpMovKey, maxMovTs);
             }
         } catch (eMovPull) {
-            console.warn(`⚠️ [SYNC EMPLEADOS] Error descargando movimientos del VPS:`, eMovPull.message);
+            console.warn(`[SYNC EMPLEADOS] Error descargando movimientos del VPS:`, eMovPull.message);
         }
 
         // 5. PULL opcional de Préstamos, Asistencias y Nóminas desde VPS (Delta + SAVEPOINT, silencioso en 404)
@@ -15001,7 +15225,7 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             }
         } catch (ePrestPull) {
             if (ePrestPull?.response?.status !== 404) {
-                console.warn('⚠️ [SYNC EMPLEADOS] Error descargando préstamos del VPS:', ePrestPull.message);
+                console.warn('[SYNC EMPLEADOS] Error descargando préstamos del VPS:', ePrestPull.message);
             }
         }
 
@@ -15039,7 +15263,7 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             }
         } catch (eAsistPull) {
             if (eAsistPull?.response?.status !== 404) {
-                console.warn('⚠️ [SYNC EMPLEADOS] Error descargando asistencias del VPS:', eAsistPull.message);
+                console.warn('[SYNC EMPLEADOS] Error descargando asistencias del VPS:', eAsistPull.message);
             }
         }
 
@@ -15078,13 +15302,13 @@ async function sincronizarEmpleadosConVps(companyId = null) {
             }
         } catch (eNomPull) {
             if (eNomPull?.response?.status !== 404) {
-                console.warn('⚠️ [SYNC EMPLEADOS] Error descargando nóminas del VPS:', eNomPull.message);
+                console.warn('[SYNC EMPLEADOS] Error descargando nóminas del VPS:', eNomPull.message);
             }
         }
 
         return { exito: true };
     } catch (err) {
-        console.error("❌ Error en sincronizarEmpleadosConVps:", err.message);
+        console.error("Error en sincronizarEmpleadosConVps:", err.message);
         return { exito: false, error: err.message };
     } finally {
         isSincronizandoEmpleados = false;
@@ -15193,7 +15417,7 @@ async function sincronizarCierresConVps(companyId = null) {
             }
             if (decision.cuarentena) {
                 const payloadPreview = payloadObj ? JSON.stringify(payloadObj).slice(0, 1500) : '';
-                console.error(`🛑 [SYNC CIERRES CUARENTENA] Cierre ${cierre.id} puesto en cuarentena (HTTP ${decision.status || statusCode}, intentos=${decision.intentos}): ${errRecortado} | Payload: ${payloadPreview}`);
+                console.error(`[SYNC CIERRES CUARENTENA] Cierre ${cierre.id} puesto en cuarentena (HTTP ${decision.status || statusCode}, intentos=${decision.intentos}): ${errRecortado} | Payload: ${payloadPreview}`);
             }
         };
 
@@ -15235,7 +15459,7 @@ async function sincronizarCierresConVps(companyId = null) {
             }
 
             if (reportesValidos.length > 0) {
-                console.log(`☁️ [SYNC CIERRES VPS] Procesando lote de ${reportesValidos.length} cierres pendientes hacia ${baseUrl}...`);
+                console.log(`[SYNC CIERRES VPS] Procesando lote de ${reportesValidos.length} cierres pendientes hacia ${baseUrl}...`);
                 let batchConfirmado = false;
                 let esError4xxLote = false;
 
@@ -15297,7 +15521,7 @@ async function sincronizarCierresConVps(companyId = null) {
             }
 
             if (sincronizados > 0) {
-                console.log(`✅ [SYNC CIERRES VPS] ${sincronizados} cierres subidos y confirmados por el servidor.`);
+                console.log(`[SYNC CIERRES VPS] ${sincronizados} cierres subidos y confirmados por el servidor.`);
             }
         }
 
@@ -15391,7 +15615,7 @@ async function sincronizarCierresConVps(companyId = null) {
                     if (maxCierreTs) guardarWatermarkSync(db, wmCierreKey, maxCierreTs);
                 }
             } catch (eCierrePull) {
-                console.warn(`⚠️ [SYNC CIERRES VPS] Error descargando cierres del VPS:`, eCierrePull.message);
+                console.warn(`[SYNC CIERRES VPS] Error descargando cierres del VPS:`, eCierrePull.message);
             }
         }
 
@@ -15403,7 +15627,7 @@ async function sincronizarCierresConVps(companyId = null) {
 
 
 
-        console.warn(`⚠️ [SYNC CIERRES VPS] Enlace con servidor en pausa:`, err.message);
+        console.warn(`[SYNC CIERRES VPS] Enlace con servidor en pausa:`, err.message);
 
 
 
@@ -15500,7 +15724,7 @@ async function sincronizarSucursalesConVps(companyId = null) {
                 }
             }
         } catch (ePush) {
-            console.warn(`⚠️ [SYNC SUCURSALES VPS] Error subiendo sucursales:`, ePush.message);
+            console.warn(`[SYNC SUCURSALES VPS] Error subiendo sucursales:`, ePush.message);
         }
 
         // 2. PULL Sucursales desde VPS (Delta + SAVEPOINT + Escudo local)
@@ -15566,7 +15790,7 @@ async function sincronizarSucursalesConVps(companyId = null) {
                 if (maxTs) guardarWatermarkSync(db, wmKey, maxTs);
             }
         } catch (ePull) {
-            console.warn(`⚠️ [SYNC SUCURSALES VPS] Error descargando sucursales:`, ePull.message);
+            console.warn(`[SYNC SUCURSALES VPS] Error descargando sucursales:`, ePull.message);
         }
 
         return { exito: true };
@@ -15641,7 +15865,7 @@ async function sincronizarSalidasInventarioConVps(companyId = null) {
                 }
             }
         } catch (ePush) {
-            console.warn(`⚠️ [SYNC SALIDAS VPS] Error subiendo salidas:`, ePush.message);
+            console.warn(`[SYNC SALIDAS VPS] Error subiendo salidas:`, ePush.message);
         }
 
         // 2. PULL Salidas de Inventario desde VPS (Delta + SAVEPOINT + Escudo local)
@@ -15713,7 +15937,7 @@ async function sincronizarSalidasInventarioConVps(companyId = null) {
                 if (maxTs) guardarWatermarkSync(db, wmKey, maxTs);
             }
         } catch (ePull) {
-            console.warn(`⚠️ [SYNC SALIDAS VPS] Error descargando salidas:`, ePull.message);
+            console.warn(`[SYNC SALIDAS VPS] Error descargando salidas:`, ePull.message);
         }
 
         return { exito: true };
@@ -15781,7 +16005,7 @@ async function sincronizarHistorialTasasConVps() {
                 }
             }
         } catch (ePush) {
-            console.warn(`⚠️ [SYNC TASAS VPS] Error subiendo tasa al VPS:`, ePush.message);
+            console.warn(`[SYNC TASAS VPS] Error subiendo tasa al VPS:`, ePush.message);
         }
 
         // 2. PULL Tasa vigente desde VPS (contrato real: GET /api/maestro/tasa/:companyId)
@@ -15824,7 +16048,7 @@ async function sincronizarHistorialTasasConVps() {
                 }
             }
         } catch (ePull) {
-            console.warn(`⚠️ [SYNC TASAS VPS] Error descargando tasa del VPS:`, ePull.message);
+            console.warn(`[SYNC TASAS VPS] Error descargando tasa del VPS:`, ePull.message);
         }
 
         return { exito: true };
@@ -15978,8 +16202,6 @@ ipcMain.handle('sincronizar-stock-maestro-lote', async (event, stockLote = []) =
                     productoId: String(prodId),
                     sucursalId: String(sucId),
                     companyId: compId,
-                    cantidadEnStandby: cant,
-                    datosStock: { estado_sync: 1, referencia_id: 'SYNC_LOTE_VPS' },
                     fechaStandby: Date.now()
                 });
                 standby++;
@@ -16153,7 +16375,7 @@ ipcMain.handle('obtener-deuda-cliente-maestro', async (event, rif, companyId = n
         const response = await llamarMaestro('GET', `/api/maestro/consultar-deuda/${encodeURIComponent(rif)}${qs}`, null, { timeout: 5000, reintentos: 1 });
         return response.data;
     } catch (error) {
-        console.error("❌ Error consultando deuda en Maestro desde Main:", error.message);
+        console.error("Error consultando deuda en Maestro desde Main:", error.message);
         return { existe: false, monto_bs: 0, error: "Servidor Maestro no responde" };
     }
 });
@@ -16200,7 +16422,7 @@ ipcMain.handle('obtener-proximo-correlativo', async (event, tipo) => {
 
 
 
-                    console.log(`⚠️ Correlativo [${tipo}] no encontrado. Creándolo automáticamente...`);
+                    console.log(`Correlativo [${tipo}] no encontrado. Creándolo automáticamente...`);
 
 
 
@@ -16468,7 +16690,7 @@ ipcMain.handle('obtener-factura-local', async (event, numFactura) => {
 
 
 
-        console.error("❌ Error buscando factura:", error.message);
+        console.error("Error buscando factura:", error.message);
 
 
 
@@ -16512,7 +16734,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-        console.log(`🚫 [ANULACIÓN LOCAL] Procesando anulación para ${numeroFactura || facturaId}`);
+        console.log(`[ANULACIÓN LOCAL] Procesando anulación para ${numeroFactura || facturaId}`);
 
 
 
@@ -16645,7 +16867,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-                            console.log(`🛡️ [IDEMPOTENCIA ANULACIÓN] El ticket ${refAnulacion} ya había reintegrado stock previamente.`);
+                            console.log(`[IDEMPOTENCIA ANULACIÓN] El ticket ${refAnulacion} ya había reintegrado stock previamente.`);
 
 
 
@@ -16771,7 +16993,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-                        console.warn("⚠️ Advertencia al actualizar stock local en anulación:", eStock.message);
+                        console.warn("Advertencia al actualizar stock local en anulación:", eStock.message);
 
 
 
@@ -16923,7 +17145,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-                    console.warn("⚠️ No se pudo encolar reintegro de stock en sync_queue:", eQueue.message);
+                    console.warn("No se pudo encolar reintegro de stock en sync_queue:", eQueue.message);
 
 
 
@@ -17101,7 +17323,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-            console.warn("⚠️ No se pudo sincronizar anulación con el Maestro (guardado localmente):", eSync.message);
+            console.warn("No se pudo sincronizar anulación con el Maestro (guardado localmente):", eSync.message);
 
 
 
@@ -17121,7 +17343,7 @@ ipcMain.handle('anular-venta-no-fiscal-local', async (event, datos) => {
 
 
 
-        console.error("❌ Error en anular-venta-no-fiscal-local:", err);
+        console.error("Error en anular-venta-no-fiscal-local:", err);
 
 
 
@@ -18578,6 +18800,28 @@ ipcMain.handle('login-local', async (event, payload) => {
     }
 });
 
+ipcMain.handle('es-cliente-recurrente', async (event) => {
+    if (!isTrustedIpcEvent(event)) return { recurrente: false, motivo: 'origen_no_autorizado' };
+    try {
+        const checks = [
+            { motivo: 'usuarios_locales', sql: 'SELECT 1 FROM usuarios_locales LIMIT 1' },
+            { motivo: 'plan_empresa', sql: "SELECT 1 FROM plan_empresa WHERE company_id IS NOT NULL AND company_id != '' LIMIT 1" },
+            { motivo: 'ventas_locales', sql: "SELECT 1 FROM ventas_locales WHERE company_id IS NOT NULL AND company_id != '' LIMIT 1" },
+            { motivo: 'productos_locales', sql: "SELECT 1 FROM productos_locales WHERE company_id IS NOT NULL AND company_id != '' LIMIT 1" }
+        ];
+        for (const c of checks) {
+            try {
+                if (db.prepare(c.sql).get()) {
+                    return { recurrente: true, motivo: c.motivo };
+                }
+            } catch (_) {}
+        }
+        return { recurrente: false, motivo: 'bd_nueva' };
+    } catch (e) {
+        return { recurrente: false, motivo: 'error' };
+    }
+});
+
 ipcMain.handle('obtener-sesion-local', async (event) => {
     if (!isTrustedIpcEvent(event)) return null;
     try {
@@ -18794,7 +19038,7 @@ ipcMain.handle('sincronizar-categorias-local', async (event, categoriasArray) =>
 
 
 
-        console.error("❌ Error en sincronizar-categorias-local (main.js):", error.message);
+        console.error("Error en sincronizar-categorias-local (main.js):", error.message);
 
 
 
@@ -18836,7 +19080,7 @@ ipcMain.handle('obtener-auditoria-fiscal', async () => {
         const stmt = targetDb.prepare('SELECT * FROM auditoria_fiscal ORDER BY fecha DESC LIMIT 1000');
         return { success: true, data: stmt.all() };
     } catch (error) {
-        console.error("❌ Error obteniendo auditoria fiscal:", error.message);
+        console.error("Error obteniendo auditoria fiscal:", error.message);
         return { success: false, message: error.message, data: [] };
     }
 });
@@ -18899,7 +19143,7 @@ ipcMain.handle('obtener-configuracion', async (event, clave) => {
 
 
 
-        console.error(`❌ Error obteniendo configuración:`, error.message);
+        console.error(`Error obteniendo configuración:`, error.message);
 
 
 
@@ -18944,7 +19188,7 @@ ipcMain.handle('obtener-configuracion-maestro', async (event, clave) => {
             return respuesta.data;
         }
     } catch (error) {
-        console.error(`❌ Error obteniendo configuración del maestro (${clave}):`, error.message);
+        console.error(`Error obteniendo configuración del maestro (${clave}):`, error.message);
         try {
             if (db) {
                 const rowLocal = db.prepare('SELECT valor FROM configuracion WHERE clave = ?').get(clave);
@@ -18991,7 +19235,7 @@ ipcMain.handle('obtener-configuracion-cajera', async (event, clave) => {
 
 
 
-        console.error(`❌ Error obteniendo configuracion cajera:`, error.message);
+        console.error(`Error obteniendo configuracion cajera:`, error.message);
 
 
 
@@ -19051,7 +19295,7 @@ ipcMain.handle('guardar-configuracion-cajera', async (event, clave, valor) => {
 
 
 
-        console.error("❌ Error guardando configuracion cajera:", error.message);
+        console.error("Error guardando configuracion cajera:", error.message);
 
 
 
@@ -19091,7 +19335,7 @@ ipcMain.handle('leer-impresoras', async (event) => {
 
 
 
-        console.error("❌ Error obteniendo impresoras del sistema:", error);
+        console.error("Error obteniendo impresoras del sistema:", error);
 
 
 
@@ -19144,6 +19388,67 @@ try { if (masterDbDirect) masterDbDirect.exec("ALTER TABLE ventas_locales ADD CO
 
 
 try { if (masterDbDirect) masterDbDirect.exec("ALTER TABLE movimientos_stock_maestro ADD COLUMN estado_sync INTEGER DEFAULT 0"); } catch(e) {}
+try { if (masterDbDirect) masterDbDirect.exec("DROP INDEX IF EXISTS idx_mov_stock_ref_unique"); } catch(e) {}
+try { if (masterDbDirect) masterDbDirect.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_mov_stock_ref_unique_v2 ON movimientos_stock_maestro (company_id, COALESCE(sucursal_id, ''), producto_id, tipo_movimiento, referencia_id) WHERE referencia_id IS NOT NULL AND referencia_id != '' AND referencia_id NOT LIKE 'TICK-%'"); } catch(e) {}
+
+// Migración automática única al instalar la nueva versión: sanea sync_queue legada (movimientos_stock)
+try {
+    const yaMigradoColaV2 = db.prepare("SELECT valor FROM configuracion WHERE clave = 'migracion_stock_v2_cola'").get();
+    if (!yaMigradoColaV2 || yaMigradoColaV2.valor !== '1') {
+        const filasMov = db.prepare("SELECT id, datos FROM sync_queue WHERE tabla = 'movimientos_stock' AND COALESCE(estado, 'PENDIENTE') != 'CUARENTENA'").all();
+        let saneados = 0;
+        let cuarentenados = 0;
+        for (const fila of filasMov) {
+            try {
+                const datos = typeof fila.datos === 'string' ? JSON.parse(fila.datos) : (fila.datos || {});
+                const lista = Array.isArray(datos.items) && datos.items.length > 0
+                    ? datos.items
+                    : ((datos.producto_id || datos.id || datos.productoId) ? [datos] : []);
+                let invalido = lista.length === 0;
+                const itemsNorm = lista.map((it, idx) => {
+                    const pId = it.id || it.producto_id || it.productoId || it.producto_ID;
+                    const opUpper = String(it.operacion || datos.operacion || 'SUMAR').toUpperCase();
+                    const vCant = syncResiliencia.validarCantidadStock(it.cantidad !== undefined ? it.cantidad : it.cantidadFinal, {
+                        permitirCero: opUpper === 'FIJAR',
+                        permitirNegativo: false
+                    });
+                    if (!pId || !vCant.valido) invalido = true;
+                    const ref = it.referencia_id || it.referenciaId || datos.referencia_id || `MIG-Q-${fila.id}-${pId || idx}-${idx + 1}`;
+                    return {
+                        ...it,
+                        id: pId,
+                        producto_id: pId,
+                        cantidad: vCant.valido ? vCant.valor : it.cantidad,
+                        operacion: opUpper.toLowerCase(),
+                        referencia_id: ref
+                    };
+                });
+                if (invalido) {
+                    db.prepare("UPDATE sync_queue SET estado = 'CUARENTENA', http_status = 400, ultimo_error = 'Migración v2: cantidad inválida o corrupta bloqueada' WHERE id = ?").run(fila.id);
+                    cuarentenados++;
+                } else {
+                    const actualizado = { ...datos, items: itemsNorm };
+                    if (itemsNorm.length === 1) {
+                        actualizado.operacion = itemsNorm[0].operacion;
+                        actualizado.referencia_id = itemsNorm[0].referencia_id;
+                        actualizado.cantidad = itemsNorm[0].cantidad;
+                    }
+                    db.prepare("UPDATE sync_queue SET datos = ? WHERE id = ?").run(JSON.stringify(actualizado), fila.id);
+                    saneados++;
+                }
+            } catch (_) {
+                db.prepare("UPDATE sync_queue SET estado = 'CUARENTENA', http_status = 400, ultimo_error = 'Migración v2: payload JSON corrupto' WHERE id = ?").run(fila.id);
+                cuarentenados++;
+            }
+        }
+        db.prepare("INSERT OR REPLACE INTO configuracion (clave, valor, fecha_actualizacion) VALUES ('migracion_stock_v2_cola', '1', datetime('now', '-4 hours'))").run();
+        if (saneados > 0 || cuarentenados > 0) {
+            console.log(`[MIGRACIÓN STOCK v2] sync_queue saneada automáticamente: ${saneados} normalizado(s), ${cuarentenados} aislado(s) en cuarentena.`);
+        }
+    }
+} catch (eMigCola) {
+    console.warn('[MIGRACIÓN STOCK v2] Error saneando sync_queue legada:', eMigCola.message);
+}
 
 
 
@@ -19249,11 +19554,11 @@ for (const conn of [db, masterDbDirect]) {
 
 
 
-        if (r.changes > 0) console.log(`🩹 [FECHAS] ${r.changes} ventas normalizadas de UTC/ISO a hora local.`);
+        if (r.changes > 0) console.log(`[FECHAS] ${r.changes} ventas normalizadas de UTC/ISO a hora local.`);
 
 
 
-    } catch (e) { console.warn('⚠️ No se pudo normalizar fechas de ventas:', e.message); }
+    } catch (e) { console.warn('No se pudo normalizar fechas de ventas:', e.message); }
 
 
 
@@ -19348,7 +19653,7 @@ ipcMain.handle('guardar-configuracion', async (event, clave, valor) => {
             try {
                 gestorConsolas.aplicarPreferencia(config.showConsole, win);
             } catch (eCons) {
-                console.warn("⚠️ Error aplicando preferencia de consola en tiempo real:", eCons.message);
+                console.warn("Error aplicando preferencia de consola en tiempo real:", eCons.message);
             }
         }
 
@@ -19398,7 +19703,7 @@ ipcMain.handle('guardar-configuracion', async (event, clave, valor) => {
 
 
 
-                console.warn("⚠️ Error procesando config_bascula en tiempo real:", eBasc.message);
+                console.warn("Error procesando config_bascula en tiempo real:", eBasc.message);
 
 
 
@@ -19486,7 +19791,7 @@ ipcMain.handle('guardar-configuracion', async (event, clave, valor) => {
 
 
 
-        console.error(`❌ Error crítico al guardar configuración:`, error.message);
+        console.error(`Error crítico al guardar configuración:`, error.message);
 
 
 
@@ -19679,12 +19984,12 @@ async function escanearServidorMaestroLocal(timeoutMs = 100) {
 ipcMain.handle('identificar-servidor-maestro', async (event, customTimeout) => {
     try {
         const timeoutMs = parseInt(customTimeout) || 100;
-        console.log(`[RED] 🔍 Iniciando identificación automática de servidor maestro NEXUS (timeout: ${timeoutMs} ms)...`);
+        console.log(`[RED] Iniciando identificación automática de servidor maestro NEXUS (timeout: ${timeoutMs} ms)...`);
         const resultado = await escanearServidorMaestroLocal(timeoutMs);
-        console.log('[RED] 📡 Resultado de escaneo automático:', resultado);
+        console.log('[RED] Resultado de escaneo automático:', resultado);
         return resultado;
     } catch (error) {
-        console.error('[RED] ❌ Error en identificación de servidor maestro:', error);
+        console.error('[RED] Error en identificación de servidor maestro:', error);
         return { success: false, message: error.message || 'Error inesperado durante el escaneo.' };
     }
 });
@@ -19766,7 +20071,7 @@ function esImpresionHabilitada() {
             }
         }
     } catch (e) {
-        console.warn("⚠️ Error verificando habilitar_impresion, asumiendo true:", e.message);
+        console.warn("Error verificando habilitar_impresion, asumiendo true:", e.message);
     }
     return true;
 }
@@ -19774,7 +20079,7 @@ function esImpresionHabilitada() {
 ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresora) => {
 
     if (!esImpresionHabilitada()) {
-        console.log("⏸️ [IMPRESIÓN] Impresión deshabilitada en Configuración General (habilitar_impresion = false). Se omite el envío a impresora.");
+        console.log("[IMPRESIÓN] Impresión deshabilitada en Configuración General (habilitar_impresion = false). Se omite el envío a impresora.");
         return { exito: true, omitido: true, mensaje: "Impresión deshabilitada en Configuración General." };
     }
 
@@ -19806,11 +20111,11 @@ ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresor
 
 
 
-    console.log("🧾 ============ [ VISTA DE FACTURA EN CONSOLA ] ============");
+    console.log("============ [ VISTA DE FACTURA EN CONSOLA ] ============");
 
 
 
-    console.log(`🖨️  IMPRESORA DESTINO: [ ${nombreImpresora || 'MODO CONSOLA / SIMULACIÓN'} ]`);
+    console.log(`IMPRESORA DESTINO: [ ${nombreImpresora || 'MODO CONSOLA / SIMULACIÓN'} ]`);
 
 
 
@@ -19834,7 +20139,7 @@ ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresor
 
 
 
-        console.log("ℹ️ Impresión completada en modo simulación (log en consola).");
+        console.log("Impresión completada en modo simulación (log en consola).");
 
 
 
@@ -19879,7 +20184,7 @@ ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresor
             const printers = await event.sender.getPrintersAsync();
             const matchPrinter = printers.find(p => p.name === printerClean || (p.displayName && p.displayName === printerClean));
             if (printers.length > 0 && !matchPrinter) {
-                console.warn('⚠️ Impresora no listada exactamente en getPrintersAsync, validada por formato seguro:', printerClean);
+                console.warn('Impresora no listada exactamente en getPrintersAsync, validada por formato seguro:', printerClean);
             }
         } catch (_) {}
 
@@ -19918,7 +20223,7 @@ ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresor
 
 
 
-                    console.warn(`⚠️ No se pudo enviar a la impresora física (${error.message}). Impresión simulada en consola.`);
+                    console.warn(`No se pudo enviar a la impresora física (${error.message}). Impresión simulada en consola.`);
 
 
 
@@ -19930,7 +20235,7 @@ ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresor
 
 
 
-                    console.log(`🖨️ Ticket enviado físicamente a: \\\\localhost\\${printerClean}`);
+                    console.log(`Ticket enviado físicamente a: \\\\localhost\\${printerClean}`);
 
 
 
@@ -19954,7 +20259,7 @@ ipcMain.handle('imprimir-texto-libre', async (event, textoTicket, nombreImpresor
 
 
 
-        console.error("❌ Error en impresión:", error.message);
+        console.error("Error en impresión:", error.message);
 
 
 
@@ -20046,7 +20351,7 @@ ipcMain.handle('generar-pdf-factura', async (event, { datosFactura, formatoPapel
 
 
 
-            console.warn("⚠️ No se pudo leer config_factura para PDF:", eDb.message);
+            console.warn("No se pudo leer config_factura para PDF:", eDb.message);
 
 
 
@@ -20169,7 +20474,7 @@ ipcMain.handle('generar-pdf-factura', async (event, { datosFactura, formatoPapel
 
 
 
-        console.error("❌ Error generando PDF de factura:", err);
+        console.error("Error generando PDF de factura:", err);
 
 
 
@@ -20192,7 +20497,7 @@ ipcMain.handle('generar-pdf-factura', async (event, { datosFactura, formatoPapel
 ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPapel, nombreImpresora }) => {
 
     if (!esImpresionHabilitada()) {
-        console.log("⏸️ [IMPRESIÓN PDF] Impresión deshabilitada en Configuración General (habilitar_impresion = false).");
+        console.log("[IMPRESIÓN PDF] Impresión deshabilitada en Configuración General (habilitar_impresion = false).");
         return { success: false, disabled: true, error: "La impresión está deshabilitada en Configuración General." };
     }
 
@@ -20378,7 +20683,7 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
 
-                    console.log(`🖨️ Factura impresa correctamente en modo silencioso: ${nombreImpresora || 'Default'}`);
+                    console.log(`Factura impresa correctamente en modo silencioso: ${nombreImpresora || 'Default'}`);
 
 
 
@@ -20394,7 +20699,7 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
 
-                console.warn(`⚠️ Impresión silenciosa no pudo completarse (${failureReason}). Desplegando cuadro de diálogo de Windows...`);
+                console.warn(`Impresión silenciosa no pudo completarse (${failureReason}). Desplegando cuadro de diálogo de Windows...`);
 
 
 
@@ -20451,7 +20756,7 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
 
-                        console.warn("ℹ️ Diálogo de impresión cerrado o cancelado por el usuario:", dialogFailureReason);
+                        console.warn("Diálogo de impresión cerrado o cancelado por el usuario:", dialogFailureReason);
 
 
 
@@ -20463,7 +20768,7 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
 
-                        console.log("🖨️ Factura enviada a través del cuadro de impresión de Windows exitosamente.");
+                        console.log("Factura enviada a través del cuadro de impresión de Windows exitosamente.");
 
 
 
@@ -20491,7 +20796,7 @@ ipcMain.handle('imprimir-pdf-factura', async (event, { datosFactura, formatoPape
 
 
 
-        console.error("❌ Error en imprimir-pdf-factura:", err);
+        console.error("Error en imprimir-pdf-factura:", err);
 
 
 
@@ -20607,7 +20912,7 @@ ipcMain.handle('guardar-pdf-factura', async (event, { rawBufferBase64, pdfBase64
 
 
 
-        console.log(`💾 Factura guardada exitosamente en: ${saveDialogResult.filePath}`);
+        console.log(`Factura guardada exitosamente en: ${saveDialogResult.filePath}`);
 
 
 
@@ -20623,7 +20928,7 @@ ipcMain.handle('guardar-pdf-factura', async (event, { rawBufferBase64, pdfBase64
 
 
 
-        console.error("❌ Error guardando PDF:", err);
+        console.error("Error guardando PDF:", err);
 
 
 
@@ -20649,12 +20954,12 @@ let isSavingExcelActive = false;
 
 function obtenerRutaLogoExcelNexus() {
     const logoRutas = [
-        path.join(__dirname, 'public', 'logo_reporte_excel.png'),
-        path.join(__dirname, 'public', 'image_b9add182 - copia-Photoroom.png'),
-        path.join(__dirname, 'public', 'logo_nexus_sin_fondo.png'),
-        path.join(__dirname, 'public', 'logo_nexus.png'),
-        path.join(typeof app !== 'undefined' && app.getAppPath ? app.getAppPath() : __dirname, 'public', 'logo_reporte_excel.png'),
-        path.join(typeof app !== 'undefined' && app.getAppPath ? app.getAppPath() : __dirname, 'public', 'image_b9add182 - copia-Photoroom.png')
+        path.join(__dirname, 'assets', 'logo_reporte_excel.png'),
+        path.join(__dirname, 'assets', 'image_b9add182 - copia-Photoroom.png'),
+        path.join(__dirname, 'assets', 'logo_nexus_sin_fondo.png'),
+        path.join(__dirname, 'assets', 'logo_nexus.png'),
+        path.join(typeof app !== 'undefined' && app.getAppPath ? app.getAppPath() : __dirname, 'assets', 'logo_reporte_excel.png'),
+        path.join(typeof app !== 'undefined' && app.getAppPath ? app.getAppPath() : __dirname, 'assets', 'image_b9add182 - copia-Photoroom.png')
     ];
     return logoRutas.find(p => fs.existsSync(p)) || null;
 }
@@ -20691,7 +20996,7 @@ function insertarLogoExcelNexus(wb, ws, cachedLogo) {
             ext: { width: targetW, height: targetH }
         });
     } catch (eLogo) {
-        console.warn("⚠️ No se pudo incrustar el logo en el Excel:", eLogo.message);
+        console.warn("No se pudo incrustar el logo en el Excel:", eLogo.message);
     }
 }
 
@@ -21219,7 +21524,7 @@ async function generarExcelMultiHojaNexus(datosExportacion, rutaDestino) {
 
 ipcMain.handle('guardar-archivo-excel', async (event, { datosExportacion, base64Data, nombreArchivoSugerido }) => {
     if (isSavingExcelActive) {
-        console.warn("⚠️ Diálogo de guardar Excel ya activo. Ignorando solicitud concurrente.");
+        console.warn("Diálogo de guardar Excel ya activo. Ignorando solicitud concurrente.");
         return { success: false, canceled: true };
     }
     isSavingExcelActive = true;
@@ -21241,23 +21546,23 @@ ipcMain.handle('guardar-archivo-excel', async (event, { datosExportacion, base64
 
         if (datosExportacion && Array.isArray(datosExportacion.hojas) && datosExportacion.hojas.length > 0) {
             await generarExcelMultiHojaNexus(datosExportacion, saveDialogResult.filePath);
-            console.log(`📊 Reporte Nexus multi-hoja exportado exitosamente en: ${saveDialogResult.filePath}`);
+            console.log(`Reporte Nexus multi-hoja exportado exitosamente en: ${saveDialogResult.filePath}`);
             return { success: true, filePath: saveDialogResult.filePath };
         } else if (datosExportacion && Array.isArray(datosExportacion.filas) && datosExportacion.filas.length > 0) {
             await generarExcelDisenadoNexus(datosExportacion, saveDialogResult.filePath);
-            console.log(`📊 Inventario con diseño Nexus exportado exitosamente en: ${saveDialogResult.filePath}`);
+            console.log(`Inventario con diseño Nexus exportado exitosamente en: ${saveDialogResult.filePath}`);
             return { success: true, filePath: saveDialogResult.filePath };
         } else if (base64Data) {
             const dataB64 = base64Data.replace(/^data:.*?;base64,/, '');
             const buffer = Buffer.from(dataB64, 'base64');
             fs.writeFileSync(saveDialogResult.filePath, buffer);
-            console.log(`📊 Inventario exportado exitosamente en: ${saveDialogResult.filePath}`);
+            console.log(`Inventario exportado exitosamente en: ${saveDialogResult.filePath}`);
             return { success: true, filePath: saveDialogResult.filePath };
         } else {
             return { success: false, error: "No se proporcionaron datos para exportar a Excel." };
         }
     } catch (err) {
-        console.error("❌ Error guardando archivo Excel:", err);
+        console.error("Error guardando archivo Excel:", err);
         return { success: false, error: err.message };
     } finally {
         isSavingExcelActive = false;
@@ -21281,7 +21586,7 @@ ipcMain.handle('obtener-cola-sincronizacion', async () => {
             return stmt.all();
         }
     } catch (e) {
-        console.error("❌ Error al leer la cola de sincronización:", e);
+        console.error("Error al leer la cola de sincronización:", e);
         return [];
     }
 });
@@ -21306,14 +21611,14 @@ ipcMain.handle('registrar-fallo-cola', async (event, payload) => {
 
         if (decision.cuarentena) {
             const payloadPreview = String(reg.datos || '').slice(0, 1500);
-            console.error(`🛑 [SYNC QUEUE CUARENTENA] Registro ${id} (${reg.tabla}) en cuarentena tras HTTP ${decision.status} (${decision.intentos} intentos): ${errorMsg} | Payload: ${payloadPreview}`);
+            console.error(`[SYNC QUEUE CUARENTENA] Registro ${id} (${reg.tabla}) en cuarentena tras HTTP ${decision.status} (${decision.intentos} intentos): ${errorMsg} | Payload: ${payloadPreview}`);
         } else if (decision.estado === 'FALLIDO') {
-            console.warn(`🛡️ [SYNC QUEUE] Registro ${id} (${reg.tabla}) alcanzó el límite de intentos (${decision.intentos}). Marcado como FALLIDO.`);
+            console.warn(`[SYNC QUEUE] Registro ${id} (${reg.tabla}) alcanzó el límite de intentos (${decision.intentos}). Marcado como FALLIDO.`);
         }
 
         return { exito: true, intentos: decision.intentos, estado: decision.estado, status: decision.status };
     } catch (e) {
-        console.error("❌ Error al registrar fallo en sync_queue:", e.message);
+        console.error("Error al registrar fallo en sync_queue:", e.message);
         return { exito: false, error: e.message };
     }
 });
@@ -21621,306 +21926,52 @@ function tieneMovimientosPendientesEnCola(productoId, sucursalId) {
 
 
 
-function aplicarStockStandbyEnMaestro(entry) {
-
-
-
-    if (!config.isServer || !masterDbDirect || !entry) return false;
-
-
-
+function notificarStandbyStockLiberado(liberados) {
+    if (!Array.isArray(liberados) || liberados.length === 0) return;
     try {
-
-
-
-        const { productoId, sucursalId, companyId, cantidadEnStandby, datosStock } = entry;
-
-
-
-        let stockPrevio = 0;
-
-
-
-        const rowStock = masterDbDirect.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ? AND sucursal_id = ?').get(productoId, sucursalId);
-
-
-
-        if (rowStock) stockPrevio = parseFloat(rowStock.cantidad_real || 0);
-
-
-
-
-
-
-
-        const cantFinal = parseFloat(cantidadEnStandby) || 0;
-
-
-
-        if (rowStock && Math.abs(cantFinal - stockPrevio) < 0.0001) {
-
-
-
-            masterDbDirect.prepare(`UPDATE stock_maestro SET ultima_sincronizacion = datetime('now', '-4 hours') WHERE producto_id = ? AND sucursal_id = ?`).run(productoId, sucursalId);
-
-
-
-            console.log(`▶️ [STANDBY STOCK] Pendientes subidos para ${productoId} (${sucursalId}). Stock confirmado sin diferencia (${cantFinal}).`);
-
-
-
-            return false;
-
-
-
-        }
-
-
-
-
-
-
-
-        masterDbDirect.prepare(`
-
-
-
-            INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-
-
-
-            VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
-
-
-
-            ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-
-
-
-            cantidad_real = excluded.cantidad_real,
-
-
-
-            ultima_sincronizacion = datetime('now', '-4 hours')
-
-
-
-        `).run(productoId, sucursalId, companyId, cantFinal);
-
-
-
-
-
-
-
-        const diferencia = cantFinal - stockPrevio;
-
-
-
-        if (Math.abs(diferencia) > 0.0001) {
-
-
-
-            const tipoMov = diferencia >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
-
-
-
-            const refMov = datosStock && (datosStock.referencia_id || datosStock.referenciaId) ? String(datosStock.referencia_id || datosStock.referenciaId) : 'STANDBY_SYNC_VPS';
-
-
-
+        console.log(`[STANDBY LIBERADO] ${liberados.length} producto(s) sin pendientes en sync_queue. Solicitando descarga fresca desde VPS (sin aplicar foto vieja ni crear ajuste falso).`);
+        BrowserWindow.getAllWindows().forEach((w) => {
             try {
-
-
-
-                masterDbDirect.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id, estado_sync) VALUES (?, ?, ?, ?, ?, ?, 1)`)
-
-
-
-                    .run(companyId, sucursalId, productoId, diferencia, tipoMov, refMov);
-
-
-
-            } catch (eK) {}
-
-
-
-        }
-
-
-
-
-
-
-
-        console.log(`▶️ [STANDBY STOCK APLICADO] Pendientes subidos para ${productoId} (${sucursalId}). Stock actualizado de ${stockPrevio} a ${cantFinal}.`);
-
-
-
-        notificarStockActualizado();
-
-
-
-        return true;
-
-
-
+                if (!w.isDestroyed()) {
+                    w.webContents.send('stock-standby-liberado', { items: liberados, ts: Date.now() });
+                }
+            } catch (_) {}
+        });
     } catch (e) {
-
-
-
-        console.error("⚠️ Error aplicando stock desde standby:", e.message);
-
-
-
-        return false;
-
-
-
+        console.warn("Error notificando liberación de standby:", e.message);
     }
-
-
-
 }
 
-
-
-
-
-
-
 ipcMain.handle('eliminar-de-cola', async (event, id, opciones) => {
-
-
-
     try {
-
-
-
         const regPrevio = db.prepare('SELECT * FROM sync_queue WHERE id = ?').get(id);
-
-
-
         const stmt = db.prepare('DELETE FROM sync_queue WHERE id = ?');
-
-
-
         const resultado = stmt.run(id);
 
-
-
-
-
-
-
         if (regPrevio && colaStandbyStock.size > 0) {
-
-
-
-            const fueSubidoAlVps = !(opciones && opciones.omitidoSinSubir);
-
-
-
-            if (fueSubidoAlVps) {
-
-
-
-                const deltasSubidos = extraerDeltasDeRegistroCola(regPrevio);
-
-
-
-                for (const d of deltasSubidos) {
-
-
-
-                    for (const [, entry] of colaStandbyStock.entries()) {
-
-
-
-                        if (entry.productoId === d.productoId && (!d.sucursalId || !entry.sucursalId || String(entry.sucursalId) === String(d.sucursalId))) {
-
-
-
-                            entry.cantidadEnStandby = (parseFloat(entry.cantidadEnStandby) || 0) + d.delta;
-
-
-
-                        }
-
-
-
-                    }
-
-
-
-                }
-
-
-
-            }
-
-
-
-
-
-
-
-            // Verificar cuáles productos en standby ya tienen todos sus pendientes subidos
-
-
-
+            // Nunca aplicamos una foto antigua capturada antes de subir los pendientes:
+            // descartamos la entrada en standby y forzamos una descarga fresca desde el VPS.
+            const liberados = [];
             for (const [keyStandby, entry] of Array.from(colaStandbyStock.entries())) {
-
-
-
                 if (!tieneMovimientosPendientesEnCola(entry.productoId, entry.sucursalId)) {
-
-
-
                     colaStandbyStock.delete(keyStandby);
-
-
-
-                    aplicarStockStandbyEnMaestro(entry);
-
-
-
+                    liberados.push({
+                        productoId: entry.productoId,
+                        sucursalId: entry.sucursalId,
+                        companyId: entry.companyId
+                    });
                 }
-
-
-
             }
-
-
-
+            if (liberados.length > 0) {
+                notificarStandbyStockLiberado(liberados);
+            }
         }
 
-
-
-
-
-
-
         return { success: true, changes: resultado.changes };
-
-
-
     } catch (e) {
-
-
-
-        console.error(`â Œ Error al eliminar el registro ${id} de la cola:`, e);
-
-
-
+        console.error(`Error al eliminar el registro ${id} de la cola:`, e);
         return { success: false, error: e.message };
-
-
-
     }
-
-
-
 });
 
 
@@ -22161,7 +22212,7 @@ ipcMain.handle('sincronizar-producto-servidor', async (event, p) => {
 
 
 
-        console.error("❌ Error en sincronizar-producto-servidor:", e);
+        console.error("Error en sincronizar-producto-servidor:", e);
 
 
 
@@ -22301,7 +22352,7 @@ ipcMain.handle('verificar-actualizacion-github', async (event, versionActual, fo
 
 
 
-                console.log("📡 [NEXUS UPDATES] Retornando actualización desde caché local.");
+                console.log("[NEXUS UPDATES] Retornando actualización desde caché local.");
 
 
 
@@ -22453,7 +22504,7 @@ ipcMain.handle('verificar-actualizacion-github', async (event, versionActual, fo
 
 
 
-                console.log(`✅ [NEXUS UPDATES] Microservicio respondió: Hay update = ${hayActualizacion}, Última versión = ${resultado.nuevaVersion} (${resultado.tamanioMb || 0} MB)`);
+                console.log(`[NEXUS UPDATES] Microservicio respondió: Hay update = ${hayActualizacion}, Última versión = ${resultado.nuevaVersion} (${resultado.tamanioMb || 0} MB)`);
 
 
 
@@ -22469,7 +22520,7 @@ ipcMain.handle('verificar-actualizacion-github', async (event, versionActual, fo
 
 
 
-            console.warn("⚠️ [NEXUS UPDATES] Microservicio api.nexusposgobal.com no disponible, intentando GitHub directo:", apiErr.message);
+            console.warn("[NEXUS UPDATES] Microservicio api.nexusposgobal.com no disponible, intentando GitHub directo:", apiErr.message);
 
 
 
@@ -22734,7 +22785,7 @@ ipcMain.handle('verificar-actualizacion-github', async (event, versionActual, fo
 
 
 
-        console.error("❌ Error en Verificación de Actualizaciones:", error.response?.status || error.message);
+        console.error("Error en Verificación de Actualizaciones:", error.response?.status || error.message);
 
 
 
@@ -22849,7 +22900,7 @@ ipcMain.handle('descargar-update', async (event, urlDescarga) => {
         return { success: false, error: 'Solicitud de actualización no autorizada.' };
     }
     if (!securityUtils.isAllowedUpdateUrl(urlDescarga)) {
-        console.warn('🔒 [SEGURIDAD] Bloqueada descarga de actualización desde URL no permitida:', urlDescarga);
+        console.warn('[SEGURIDAD] Bloqueada descarga de actualización desde URL no permitida:', urlDescarga);
         return { success: false, error: 'URL de actualización no permitida. Solo HTTPS desde repositorios oficiales.' };
     }
     try {
@@ -23435,7 +23486,7 @@ ipcMain.handle('marcar-como-sincronizado', async (event, tabla, idElemento) => {
 
 
 
-        console.error("❌ Error al marcar como sincronizado:", e.message);
+        console.error("Error al marcar como sincronizado:", e.message);
 
 
 
@@ -23667,7 +23718,7 @@ ipcMain.handle('guardar-empleado-local', async (event, emp = {}) => {
             try {
                 await llamarMaestro('POST', '/api/maestro/empleados/guardar', payload);
             } catch (eLan) {
-                console.warn("⚠️ [EMPLEADOS LAN] No se pudo guardar en Maestro LAN:", eLan.message);
+                console.warn("[EMPLEADOS LAN] No se pudo guardar en Maestro LAN:", eLan.message);
             }
         }
 
@@ -23802,7 +23853,7 @@ ipcMain.handle('guardar-proveedor-local', async (event, prov) => {
 
 
 
-                console.warn("⚠️ [PROVEEDOR LAN] No se pudo guardar en Maestro LAN:", eLan.message);
+                console.warn("[PROVEEDOR LAN] No se pudo guardar en Maestro LAN:", eLan.message);
 
 
 
@@ -23946,7 +23997,7 @@ ipcMain.handle('eliminar-proveedor-local', async (event, rif, companyId = null) 
 
 
 
-                console.warn("⚠️ [ELIMINAR PROV LAN]:", eLan.message);
+                console.warn("[ELIMINAR PROV LAN]:", eLan.message);
 
 
 
@@ -24152,7 +24203,7 @@ ipcMain.handle('guardar-movimiento-cxp-local', async (event, mov) => {
 
 
 
-                console.warn("⚠️ [MOV CXP LAN] No se pudo guardar en Maestro LAN:", eLan.message);
+                console.warn("[MOV CXP LAN] No se pudo guardar en Maestro LAN:", eLan.message);
 
 
 
@@ -24396,7 +24447,7 @@ ipcMain.handle('registrar-abono-cxp-local', async (event, pago) => {
 
 
 
-                console.warn("⚠️ [ABONO CXP LAN] No se pudo guardar en Maestro LAN:", eLan.message);
+                console.warn("[ABONO CXP LAN] No se pudo guardar en Maestro LAN:", eLan.message);
 
 
 
@@ -24875,7 +24926,7 @@ ipcMain.handle('obtener-libro-ventas', async (event, filtros = {}) => {
                 const resLan = await llamarMaestro('GET', `/api/maestro/libro-ventas?${qs.toString()}`, null, { timeout: 6000, reintentos: 1 });
                 if (resLan && resLan.data && resLan.data.exito) return resLan.data;
             } catch (eLan) {
-                console.warn('⚠️ [LIBRO VENTAS] Fallback local:', eLan.message);
+                console.warn('[LIBRO VENTAS] Fallback local:', eLan.message);
             }
         }
 
@@ -24888,8 +24939,207 @@ ipcMain.handle('obtener-libro-ventas', async (event, filtros = {}) => {
             tipo: filtros.tipo || 'TODOS'
         });
     } catch (err) {
-        console.error('❌ [MAIN LIBRO VENTAS] Error:', err);
+        console.error('[MAIN LIBRO VENTAS] Error:', err);
         return { exito: false, error: err.message, ventas: [] };
+    }
+});
+
+function construirKardexMovimientosLocal(conns, filtros = {}) {
+    const compId = filtros.companyId;
+    const desde = filtros.desde ? String(filtros.desde).trim() : '';
+    const hasta = filtros.hasta ? String(filtros.hasta).trim() : '';
+    const tipo = String(filtros.tipo || 'TODOS').toUpperCase();
+    const sucursalId = filtros.sucursalId && filtros.sucursalId !== 'TODAS' ? String(filtros.sucursalId).trim() : '';
+    const busqueda = filtros.busqueda ? String(filtros.busqueda).trim().toLowerCase() : '';
+
+    const mapa = new Map();
+    const sucursalesMapa = new Map();
+
+    for (const conn of conns) {
+        if (!conn) continue;
+        try {
+            const existeTabla = conn.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='movimientos_stock_maestro'`).get();
+            if (!existeTabla) continue;
+
+            const tieneProductos = !!conn.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='productos_locales'`).get();
+            const tieneSucursales = !!conn.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='sucursales'`).get();
+
+            if (tieneSucursales) {
+                try {
+                    const sucs = conn.prepare(`SELECT id, nombre FROM sucursales WHERE company_id = ? OR company_id IS NULL OR company_id = ''`).all(compId);
+                    for (const s of sucs) {
+                        if (s && s.id && s.nombre && !sucursalesMapa.has(String(s.id).trim())) {
+                            sucursalesMapa.set(String(s.id).trim(), String(s.nombre).trim());
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            const condiciones = ['m.company_id = ?'];
+            const params = [compId];
+
+            if (desde) {
+                condiciones.push('substr(m.fecha_movimiento, 1, 10) >= ?');
+                params.push(desde);
+            }
+            if (hasta) {
+                condiciones.push('substr(m.fecha_movimiento, 1, 10) <= ?');
+                params.push(hasta);
+            }
+            if (tipo === 'ENTRADAS') {
+                condiciones.push('m.cantidad > 0');
+            } else if (tipo === 'SALIDAS') {
+                condiciones.push('m.cantidad < 0');
+            }
+            if (sucursalId) {
+                condiciones.push('m.sucursal_id = ?');
+                params.push(sucursalId);
+            }
+
+            const selectProdNombre = tieneProductos
+                ? `COALESCE(
+                    (SELECT p.nombre FROM productos_locales p WHERE (p.id = m.producto_id OR p.codigo = m.producto_id) AND p.company_id = m.company_id LIMIT 1),
+                    (SELECT p2.nombre FROM productos_locales p2 WHERE (p2.id = m.producto_id OR p2.codigo = m.producto_id) LIMIT 1),
+                    ''
+                )`
+                : `''`;
+
+            const selectProdCodigo = tieneProductos
+                ? `COALESCE(
+                    (SELECT p.codigo FROM productos_locales p WHERE (p.id = m.producto_id OR p.codigo = m.producto_id) AND p.company_id = m.company_id LIMIT 1),
+                    (SELECT p2.codigo FROM productos_locales p2 WHERE (p2.id = m.producto_id OR p2.codigo = m.producto_id) LIMIT 1),
+                    ''
+                )`
+                : `''`;
+
+            const selectSucursalNombre = tieneSucursales
+                ? `COALESCE(
+                    (SELECT s.nombre FROM sucursales s WHERE s.id = m.sucursal_id AND s.company_id = m.company_id LIMIT 1),
+                    (SELECT s2.nombre FROM sucursales s2 WHERE s2.id = m.sucursal_id LIMIT 1),
+                    ''
+                )`
+                : `''`;
+
+            const sql = `
+                SELECT
+                    m.id,
+                    m.company_id,
+                    m.sucursal_id,
+                    m.producto_id,
+                    m.cantidad,
+                    m.tipo_movimiento,
+                    m.fecha_movimiento,
+                    m.referencia_id,
+                    m.estado_sync,
+                    ${selectProdNombre} AS producto_nombre,
+                    ${selectProdCodigo} AS producto_codigo,
+                    ${selectSucursalNombre} AS sucursal_nombre
+                FROM movimientos_stock_maestro m
+                WHERE ${condiciones.join(' AND ')}
+                ORDER BY m.fecha_movimiento DESC, m.id DESC
+                LIMIT 2000
+            `;
+
+            const rows = conn.prepare(sql).all(...params);
+            for (const row of rows) {
+                const sId = String(row.sucursal_id || '').trim();
+                if (!row.sucursal_nombre && (sId === '' || sId.toUpperCase() === 'GLOBAL' || sId.toLowerCase() === 'principal')) {
+                    row.sucursal_nombre = 'Principal (Global)';
+                } else if (!row.sucursal_nombre && sId && sucursalesMapa.has(sId)) {
+                    row.sucursal_nombre = sucursalesMapa.get(sId);
+                }
+                if (sId && !sucursalesMapa.has(sId)) {
+                    sucursalesMapa.set(sId, row.sucursal_nombre || (sId.toUpperCase() === 'GLOBAL' ? 'Principal (Global)' : sId));
+                }
+
+                const key = `${row.id}|${row.fecha_movimiento || ''}|${row.producto_id}|${row.cantidad}`;
+                if (!mapa.has(key)) {
+                    mapa.set(key, row);
+                }
+            }
+        } catch (errConn) {
+            console.warn('[KARDEX LOCAL] Error leyendo conexión:', errConn.message);
+        }
+    }
+
+    let movimientos = Array.from(mapa.values());
+    if (busqueda) {
+        movimientos = movimientos.filter(m =>
+            String(m.producto_nombre || '').toLowerCase().includes(busqueda) ||
+            String(m.producto_codigo || '').toLowerCase().includes(busqueda) ||
+            String(m.producto_id || '').toLowerCase().includes(busqueda) ||
+            String(m.sucursal_nombre || '').toLowerCase().includes(busqueda) ||
+            String(m.referencia_id || '').toLowerCase().includes(busqueda) ||
+            String(m.tipo_movimiento || '').toLowerCase().includes(busqueda)
+        );
+    }
+
+    movimientos.sort((a, b) => {
+        const fa = String(a.fecha_movimiento || '');
+        const fb = String(b.fecha_movimiento || '');
+        if (fb !== fa) return fb.localeCompare(fa);
+        return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+
+    let totalEntradas = 0;
+    let totalSalidas = 0;
+    for (const m of movimientos) {
+        const c = Number(m.cantidad) || 0;
+        if (c > 0) totalEntradas += c;
+        else if (c < 0) totalSalidas += Math.abs(c);
+    }
+
+    const sucursales = Array.from(sucursalesMapa.entries())
+        .map(([id, nombre]) => ({ id, nombre }))
+        .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+
+    return {
+        exito: true,
+        movimientos,
+        sucursales,
+        resumen: {
+            totalRegistros: movimientos.length,
+            totalEntradas,
+            totalSalidas,
+            balanceNeto: totalEntradas - totalSalidas
+        }
+    };
+}
+
+ipcMain.handle('obtener-kardex-movimientos', async (event, filtros = {}) => {
+    try {
+        const compId = filtros.companyId || filtros.company_id || getActiveCompanyId();
+        if (!compId) return { exito: false, error: 'Sin companyId activo', movimientos: [] };
+
+        if (!config.isServer) {
+            try {
+                const qs = new URLSearchParams({
+                    companyId: compId,
+                    desde: filtros.desde || '',
+                    hasta: filtros.hasta || '',
+                    tipo: filtros.tipo || 'TODOS',
+                    sucursalId: filtros.sucursalId || 'TODAS',
+                    busqueda: filtros.busqueda || ''
+                });
+                const resLan = await llamarMaestro('GET', `/api/maestro/kardex-movimientos?${qs.toString()}`, null, { timeout: 6000, reintentos: 1 });
+                if (resLan && resLan.data && resLan.data.exito) return resLan.data;
+            } catch (eLan) {
+                console.warn('[KARDEX] Fallback local:', eLan.message);
+            }
+        }
+
+        const conns = (config.isServer && masterDbDirect) ? [masterDbDirect, db] : [db];
+        return construirKardexMovimientosLocal(conns, {
+            companyId: compId,
+            desde: filtros.desde || null,
+            hasta: filtros.hasta || null,
+            tipo: filtros.tipo || 'TODOS',
+            sucursalId: filtros.sucursalId || 'TODAS',
+            busqueda: filtros.busqueda || ''
+        });
+    } catch (err) {
+        console.error('[MAIN KARDEX] Error:', err);
+        return { exito: false, error: err.message, movimientos: [] };
     }
 });
 
@@ -24940,13 +25190,13 @@ ipcMain.handle('registrar-retencion-venta-local', async (event, d = {}) => {
             try {
                 await llamarMaestro('POST', '/api/maestro/libro-ventas/retencion', { ...d, company_id: compId });
             } catch (eLan) {
-                console.warn('⚠️ [RETENCION VENTA LAN] Error en Maestro:', eLan.message);
+                console.warn('[RETENCION VENTA LAN] Error en Maestro:', eLan.message);
             }
         }
 
         return { exito: true };
     } catch (err) {
-        console.error('❌ [MAIN RETENCION VENTA] Error:', err);
+        console.error('[MAIN RETENCION VENTA] Error:', err);
         return { exito: false, error: err.message };
     }
 });
@@ -24967,7 +25217,7 @@ ipcMain.handle('obtener-libro-compras', async (event, filtros = {}) => {
                 const resLan = await llamarMaestro('GET', `/api/maestro/libro-compras?${qs.toString()}`, null, { timeout: 6000, reintentos: 1 });
                 if (resLan && resLan.data && resLan.data.exito) return resLan.data;
             } catch (eLan) {
-                console.warn('⚠️ [LIBRO COMPRAS] Fallback local:', eLan.message);
+                console.warn('[LIBRO COMPRAS] Fallback local:', eLan.message);
             }
         }
 
@@ -24979,7 +25229,7 @@ ipcMain.handle('obtener-libro-compras', async (event, filtros = {}) => {
             tipo: filtros.tipo || 'TODOS'
         });
     } catch (err) {
-        console.error('❌ [MAIN LIBRO COMPRAS] Error:', err);
+        console.error('[MAIN LIBRO COMPRAS] Error:', err);
         return { exito: false, error: err.message, compras: [] };
     }
 });
@@ -25095,14 +25345,14 @@ ipcMain.handle('guardar-compra-fiscal-local', async (event, d = {}) => {
             try {
                 await llamarMaestro('POST', '/api/maestro/libro-compras/guardar-fiscal', { ...d, id: idDoc, company_id: compId });
             } catch (eLan) {
-                console.warn('⚠️ [COMPRA FISCAL LAN] Error en Maestro:', eLan.message);
+                console.warn('[COMPRA FISCAL LAN] Error en Maestro:', eLan.message);
             }
         }
 
         sincronizarCuentasPagarConVps(compId).catch(() => {});
         return { exito: true, id: idDoc };
     } catch (err) {
-        console.error('❌ [MAIN GUARDAR COMPRA FISCAL] Error:', err);
+        console.error('[MAIN GUARDAR COMPRA FISCAL] Error:', err);
         return { exito: false, error: err.message };
     }
 });
@@ -25253,7 +25503,7 @@ ipcMain.handle('eliminar-empleado-local', async (event, arg) => {
             try {
                 await llamarMaestro('DELETE', `/api/maestro/empleados/${encodeURIComponent(id)}?company_id=${encodeURIComponent(compId || '')}`);
             } catch (eLan) {
-                console.warn("⚠️ [ELIMINAR EMPLEADO LAN]:", eLan.message);
+                console.warn("[ELIMINAR EMPLEADO LAN]:", eLan.message);
             }
         }
 
@@ -25335,7 +25585,7 @@ ipcMain.handle('guardar-movimiento-empleado-local', async (event, mov = {}) => {
             try {
                 await llamarMaestro('POST', '/api/maestro/empleados/movimiento', payload);
             } catch (eLan) {
-                console.warn("⚠️ [MOV EMPLEADO LAN] No se pudo guardar en Maestro LAN:", eLan.message);
+                console.warn("[MOV EMPLEADO LAN] No se pudo guardar en Maestro LAN:", eLan.message);
             }
         }
 
@@ -25974,7 +26224,7 @@ ipcMain.handle('liquidar-nomina-local', async (event, payload = {}) => {
             try {
                 await llamarMaestro('POST', '/api/maestro/empleados/nomina/guardar', { periodo, detalles: detallesNorm });
             } catch (eLan) {
-                console.warn('⚠️ [NOMINA LAN] No se pudo enviar al Maestro LAN:', eLan.message);
+                console.warn('[NOMINA LAN] No se pudo enviar al Maestro LAN:', eLan.message);
             }
         }
 
@@ -26370,7 +26620,7 @@ ipcMain.handle('obtener-sucursales-local', async (event, companyId) => {
 
 
 
-        console.error("❌ Error al obtener sucursales local:", e.message);
+        console.error("Error al obtener sucursales local:", e.message);
 
 
 
@@ -26602,7 +26852,7 @@ ipcMain.handle('obtener-inventario-sucursal', async (event, { companyId, sucursa
 
 
 
-        console.warn("⚠️ Fallback: Leyendo stock desde inventario_sucursales SQLite...");
+        console.warn("Fallback: Leyendo stock desde inventario_sucursales SQLite...");
 
 
 
@@ -26682,7 +26932,7 @@ ipcMain.handle('obtener-inventario-sucursal', async (event, { companyId, sucursa
 
 
 
-            console.error("❌ Error profundo leyendo inventario local:", errorLocal.message);
+            console.error("Error profundo leyendo inventario local:", errorLocal.message);
 
 
 
@@ -26774,7 +27024,7 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 
-            console.log("⚡ Venta de puro servicio/abono. Stock verificado automáticamente.");
+            console.log("Venta de puro servicio/abono. Stock verificado automáticamente.");
 
 
 
@@ -26886,7 +27136,7 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 
-                    console.log(`🛡️ [IDEMPOTENCIA MASTER] Venta ${ventaId} ya tiene stock descontado previamente. Omitiendo segundo descuento.`);
+                    console.log(`[IDEMPOTENCIA MASTER] Venta ${ventaId} ya tiene stock descontado previamente. Omitiendo segundo descuento.`);
 
 
 
@@ -27056,7 +27306,7 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 
-            console.log("⚡ Stock descontado directamente en la DB Maestra");
+            console.log("Stock descontado directamente en la DB Maestra");
 
 
 
@@ -27149,537 +27399,159 @@ ipcMain.handle('verificar-y-descontar-stock-maestro', async (event, datos) => {
 
 
 ipcMain.handle('guardar-stock-sucursal', async (event, { productoId, sucursalId, companyId, cantidad, operacion, datosStock }) => {
-
-
-
     try {
-
-
+        const opUpper = (operacion || '').toUpperCase();
+        const esAjusteFijar = opUpper === 'FIJAR';
+        const validacion = syncResiliencia.validarCantidadStock(cantidad, {
+            permitirCero: esAjusteFijar,
+            permitirNegativo: false
+        });
+        if (!validacion.valido) {
+            return { success: false, error: validacion.error };
+        }
+        const cantValida = validacion.valor;
+        const refMov = datosStock && (datosStock.referencia_id || datosStock.referenciaId) ? String(datosStock.referencia_id || datosStock.referenciaId).trim() : null;
+        const tipoMovCustom = datosStock && (datosStock.tipo_movimiento || datosStock.tipoMovimiento) ? String(datosStock.tipo_movimiento || datosStock.tipoMovimiento).trim().toUpperCase() : null;
 
         if (config.isServer && masterDbDirect) {
-
-
-
-            let stockPrevio = 0;
-
-
-
-            const rowStock = masterDbDirect.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ? AND sucursal_id = ?').get(productoId, sucursalId);
-
-
-
-            if (rowStock) stockPrevio = parseFloat(rowStock.cantidad_real || 0);
-
-
-
-
-
-
-
-            let sql = '';
-
-
-
-            let valDb = cantidad;
-
-
-
-            const opUpper = (operacion || '').toUpperCase();
-
-
-
-
-
-
-
             // ⏸️ CONTROL DE STANDBY EN DESCARGA DE FONDO DESDE VPS:
-
-
-
             // Si es un FIJAR automático (no manual) y el producto tiene movimientos pendientes por subir en sync_queue,
-
-
-
-            // se bloquea la escritura inmediata y queda en STANDBY. En cuanto se suban los pendientes, se aplica automáticamente.
-
-
-
-            if (opUpper === 'FIJAR' && !(datosStock && datosStock.manual)) {
-
-
-
+            // se bloquea la escritura inmediata y se marca en standby para re-descargar fresco al vaciar la cola.
+            if (esAjusteFijar && !(datosStock && datosStock.manual)) {
                 const keyStandby = `${productoId}__${sucursalId || 'GLOBAL'}`;
-
-
-
                 if (tieneMovimientosPendientesEnCola(productoId, sucursalId)) {
-
-
-
                     colaStandbyStock.set(keyStandby, {
-
-
-
-                        productoId,
-
-
-
-                        sucursalId,
-
-
-
-                        companyId,
-
-
-
-                        cantidadEnStandby: parseFloat(cantidad) || 0,
-
-
-
-                        datosStock: datosStock || { estado_sync: 1 },
-
-
-
+                        productoId: String(productoId),
+                        sucursalId: String(sucursalId || 'GLOBAL'),
+                        companyId: String(companyId || ''),
                         fechaStandby: Date.now()
-
-
-
                     });
-
-
-
-                    console.log(`⏸️ [STANDBY STOCK] Escritura bloqueada en standby para ${productoId} (${sucursalId}): esperando subida de pendientes en sync_queue.`);
-
-
-
+                    console.log(`[STANDBY STOCK] Descarga bloqueada para ${productoId} (${sucursalId}): se re-descargará del VPS al vaciar pendientes en sync_queue.`);
                     return { success: true, changed: false, standby: true, msg: "En standby: esperando subida de pendientes." };
-
-
-
                 } else {
-
-
-
                     colaStandbyStock.delete(keyStandby);
+                }
+            } else if (esAjusteFijar && datosStock && datosStock.manual) {
+                console.warn(`[DEPRECADO guardar-stock-sucursal] Se recibió FIJAR manual para ${productoId} (${sucursalId}). Prefiere enviar SUMAR/RESTAR con delta.`);
+            }
 
+            const resultadoTx = masterDbDirect.transaction(() => {
+                let stockPrevio = 0;
+                const rowStock = masterDbDirect.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ? AND sucursal_id = ?').get(productoId, sucursalId);
+                if (rowStock) stockPrevio = parseFloat(rowStock.cantidad_real || 0);
 
-
+                if (esAjusteFijar && rowStock && Math.abs(cantValida - stockPrevio) < 0.0001) {
+                    return { success: true, changed: false, msg: "Stock sin cambios." };
                 }
 
+                const tipoMovEsperado = esAjusteFijar
+                    ? (tipoMovCustom || (cantValida - stockPrevio >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO'))
+                    : (opUpper === 'RESTAR' ? (tipoMovCustom || 'SALIDA') : (tipoMovCustom || 'ENTRADA'));
 
-
-            }
-
-
-
-
-
-
-
-            if (opUpper === 'FIJAR' && rowStock && Math.abs((parseFloat(cantidad) || 0) - stockPrevio) < 0.0001) {
-
-
-
-                return { success: true, changed: false, msg: "Stock sin cambios." };
-
-
-
-            }
-
-
-
-
-
-
-
-            // 🛡️ CANDADO DE IDEMPOTENCIA POR REFERENCIA (ej. NOTA_CREDITO)
-
-
-
-            const refMov = datosStock && (datosStock.referencia_id || datosStock.referenciaId) ? String(datosStock.referencia_id || datosStock.referenciaId) : null;
-
-
-
-            if (refMov && opUpper !== 'FIJAR') {
-
-
-
-                try {
-
-
-
+                // 🛡️ CANDADO DE IDEMPOTENCIA POR (company_id, COALESCE(sucursal_id,''), producto_id, tipo_movimiento, referencia_id)
+                if (refMov && !esAjusteFijar) {
                     const yaRegistrado = masterDbDirect.prepare(`
-
-
-
-                        SELECT id FROM movimientos_stock_maestro 
-
-
-
-                        WHERE referencia_id = ? AND producto_id = ? LIMIT 1
-
-
-
-                    `).get(refMov, productoId);
-
-
-
+                        SELECT id FROM movimientos_stock_maestro
+                        WHERE company_id = ? AND COALESCE(sucursal_id, '') = ? AND producto_id = ? AND tipo_movimiento = ? AND referencia_id = ? LIMIT 1
+                    `).get(companyId, sucursalId || '', productoId, tipoMovEsperado, refMov);
                     if (yaRegistrado) {
-
-
-
-                        console.log(`🛡️ [IDEMPOTENCIA STOCK] Movimiento con ref ${refMov} para producto ${productoId} ya fue aplicado. Omitiendo duplicado.`);
-
-
-
+                        console.log(`[IDEMPOTENCIA STOCK] Movimiento con ref ${refMov} (${tipoMovEsperado}) para producto ${productoId} ya fue aplicado. Omitiendo duplicado.`);
                         return { success: true, changed: false, idempotente: true, msg: "Movimiento ya aplicado previamente." };
-
-
-
                     }
-
-
-
-                } catch (eRefCheck) {}
-
-
-
-            }
-
-
-
-            
-
-
-
-            if (opUpper === 'FIJAR') {
-
-
-
-                sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-
-
-
-                   VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
-
-
-
-                   ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-
-
-
-                   cantidad_real = excluded.cantidad_real,
-
-
-
-                   ultima_sincronizacion = datetime('now', '-4 hours')`;
-
-
-
-            } else if (opUpper === 'RESTAR') {
-
-
-
-                valDb = -Math.abs(cantidad);
-
-
-
-                sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-
-
-
-                   VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
-
-
-
-                   ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-
-
-
-                   cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
-
-
-
-                   ultima_sincronizacion = datetime('now', '-4 hours')`;
-
-
-
-            } else { // SUMAR
-
-
-
-                valDb = Math.abs(cantidad);
-
-
-
-                sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-
-
-
-                   VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
-
-
-
-                   ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-
-
-
-                   cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
-
-
-
-                   ultima_sincronizacion = datetime('now', '-4 hours')`;
-
-
-
-            }
-
-
-
-
-
-
-
-            masterDbDirect.prepare(sql).run(productoId, sucursalId, companyId, valDb);
-
-
-
-
-
-
-
-            // REGISTRAR MOVIMIENTO KARDEX
-
-
-
-            let diferencia = 0;
-
-
-
-            let tipoMov = '';
-
-
-
-            if (opUpper === 'FIJAR') {
-
-
-
-                diferencia = parseFloat(cantidad) - stockPrevio;
-
-
-
-                tipoMov = diferencia >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
-
-
-
-            } else if (opUpper === 'RESTAR') {
-
-
-
-                diferencia = -Math.abs(cantidad);
-
-
-
-                tipoMov = (datosStock && datosStock.tipo_movimiento) ? datosStock.tipo_movimiento : 'SALIDA';
-
-
-
-            } else {
-
-
-
-                diferencia = Math.abs(cantidad);
-
-
-
-                tipoMov = (datosStock && datosStock.tipo_movimiento) ? datosStock.tipo_movimiento : 'ENTRADA';
-
-
-
-            }
-
-
-
-
-
-
-
-            if (Math.abs(diferencia) > 0.0001) {
-
-
-
-                try {
-
-
-
+                }
+
+                let sql = '';
+                let valDb = cantValida;
+                if (esAjusteFijar) {
+                    sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                       VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
+                       ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                       cantidad_real = excluded.cantidad_real,
+                       ultima_sincronizacion = datetime('now', '-4 hours')`;
+                } else if (opUpper === 'RESTAR') {
+                    valDb = -Math.abs(cantValida);
+                    sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                       VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
+                       ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                       cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
+                       ultima_sincronizacion = datetime('now', '-4 hours')`;
+                } else { // SUMAR
+                    valDb = Math.abs(cantValida);
+                    sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                       VALUES (?, ?, ?, ?, datetime('now', '-4 hours'))
+                       ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                       cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
+                       ultima_sincronizacion = datetime('now', '-4 hours')`;
+                }
+
+                masterDbDirect.prepare(sql).run(productoId, sucursalId, companyId, valDb);
+
+                let diferencia = 0;
+                let tipoMov = '';
+                if (esAjusteFijar) {
+                    diferencia = Number((cantValida - stockPrevio).toFixed(4));
+                    tipoMov = tipoMovCustom || (diferencia >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO');
+                } else if (opUpper === 'RESTAR') {
+                    diferencia = -Math.abs(cantValida);
+                    tipoMov = tipoMovCustom || 'SALIDA';
+                } else {
+                    diferencia = Math.abs(cantValida);
+                    tipoMov = tipoMovCustom || 'ENTRADA';
+                }
+
+                if (Math.abs(diferencia) > 0.0001) {
                     masterDbDirect.prepare(`CREATE TABLE IF NOT EXISTS movimientos_stock_maestro (
-
-
-
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-
-
                         company_id TEXT NOT NULL,
-
-
-
                         sucursal_id TEXT,
-
-
-
                         producto_id TEXT NOT NULL,
-
-
-
                         cantidad REAL NOT NULL,
-
-
-
                         tipo_movimiento TEXT NOT NULL,
-
-
-
                         fecha_movimiento DATETIME DEFAULT (datetime('now', '-4 hours')),
-
-
-
                         referencia_id TEXT,
-
-
-
                         estado_sync INTEGER DEFAULT 0
-
-
-
                     )`).run();
 
-
-
-
-
-
-
-                    const estadoSyncParam = opUpper === 'FIJAR' ? 1 : (datosStock && datosStock.estado_sync !== undefined ? datosStock.estado_sync : 0);
-
-
-
+                    const estadoSyncParam = esAjusteFijar ? 1 : (datosStock && datosStock.estado_sync !== undefined ? datosStock.estado_sync : 0);
                     masterDbDirect.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id, estado_sync) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+                        .run(companyId, sucursalId, productoId, diferencia, tipoMov, refMov, estadoSyncParam);
+                }
 
+                return { success: true, changed: true, msg: "Stock de sucursal actualizado correctamente." };
+            }).immediate();
 
-
-                            .run(companyId, sucursalId, productoId, diferencia, tipoMov, refMov, estadoSyncParam);
-
-
-
-                } catch(e) { console.error("Error guardando movimiento Kardex IPC local:", e.message); }
-
-
-
+            if (resultadoTx && resultadoTx.changed) {
+                notificarStockActualizado();
             }
-
-
-
-
-
-
-
-            notificarStockActualizado();
-
-
-
-            return { success: true, changed: true, msg: "Stock de sucursal actualizado correctamente." };
-
-
-
+            return resultadoTx;
         } else {
-
-
-
             // 🌐 MODO CAJA HIJA / CLIENTE: Enviar actualización al Servidor Maestro por LAN (SUMAR/RESTAR, ej. Notas de Crédito)
-
-
-
-            const opUpper = (operacion || '').toUpperCase();
-
-
-
             if (opUpper === 'SUMAR' || opUpper === 'RESTAR') {
-
-
-
                 const ipDestino = config.isServer ? '127.0.0.1' : config.serverIP;
-
-
-
-                const respuesta = await axios.post(`http://${ipDestino}:${PORT}/api/maestro/inventario/registrar-entrada`, {
-
-
-
+                const refHija = refMov || syncResiliencia.generarReferenciaMovimiento('HIJA');
+                const respuesta = await axios.post(`http://${ipDestino}:${PORT}/api/maestro/stock/actualizar`, {
                     companyId: companyId,
-
-
-
+                    company_id: companyId,
                     sucursalId: sucursalId,
-
-
-
+                    sucursal_id: sucursalId,
                     items: [{
-
-
-
                         id: productoId,
-
-
-
-                        cantidad: parseFloat(cantidad) || 0,
-
-
-
-                        operacion: opUpper
-
-
-
+                        producto_id: productoId,
+                        cantidad: cantValida,
+                        operacion: opUpper.toLowerCase(),
+                        tipo_movimiento: tipoMovCustom || (opUpper === 'RESTAR' ? 'SALIDA' : 'ENTRADA'),
+                        referencia_id: refHija
                     }]
-
-
-
                 }, { timeout: 6000 });
 
-
-
                 return { success: !!(respuesta.data && respuesta.data.exito), changed: true, msg: "Stock actualizado en Maestro vía LAN." };
-
-
-
             }
-
-
-
             return { success: true, changed: false, msg: "Modo cliente: lectura directa del Maestro." };
-
-
-
         }
-
-
-
     } catch (error) {
-
-
-
         console.error("Error actualizando stock de sucursal en BD:", error.message);
-
-
-
         return { success: false, error: error.message };
-
-
-
     }
-
-
-
 });
 
 
@@ -28723,11 +28595,11 @@ ipcMain.handle('emitir-tramas-hka', async (event, tramas, puerto) => {
                         && tramas.some(cmd => String(cmd).trim() === '810');
 
                     if (esDocumentoNoFiscal) {
-                        console.log("[FISCAL] 📄 Documento No Fiscal (800/810) completado. Omitiendo lectura S1.");
+                        console.log("[FISCAL] Documento No Fiscal (800/810) completado. Omitiendo lectura S1.");
                         return closeAndResolve({ success: true, noFiscal: true, numeroFactura: null, serialImpresora: null });
                     }
 
-                    console.log("[FISCAL] 🎉 Todas las tramas enviadas con éxito. Ticket Cerrado.");
+                    console.log("[FISCAL] Todas las tramas enviadas con éxito. Ticket Cerrado.");
 
 
 
@@ -29335,7 +29207,7 @@ ipcMain.handle('emitir-tramas-hka', async (event, tramas, puerto) => {
 
 
 
-                            console.log('[FISCAL] ✅ Número Oficial Procesado: ' + nroFac + ' | Serial: ' + serial);
+                            console.log('[FISCAL] Número Oficial Procesado: ' + nroFac + ' | Serial: ' + serial);
 
 
 
@@ -29367,7 +29239,7 @@ ipcMain.handle('emitir-tramas-hka', async (event, tramas, puerto) => {
 
 
 
-                            console.error("[FISCAL] ⚠️ Error crítico parseando S1:", e);
+                            console.error("[FISCAL] Error crítico parseando S1:", e);
 
 
 
@@ -29576,7 +29448,7 @@ ipcMain.handle('guardar-reporte-fiscal-local', async (event, reporte) => {
 
 
 
-                console.log("📡 Reporte fiscal sincronizado con el Servidor Maestro exitosamente.");
+                console.log("Reporte fiscal sincronizado con el Servidor Maestro exitosamente.");
 
 
 
@@ -29588,7 +29460,7 @@ ipcMain.handle('guardar-reporte-fiscal-local', async (event, reporte) => {
 
 
 
-                console.warn('⚠️ [RED] Reporte fiscal no sincronizado: IP del maestro no configurada.');
+                console.warn('[RED] Reporte fiscal no sincronizado: IP del maestro no configurada.');
 
 
 
@@ -29600,7 +29472,7 @@ ipcMain.handle('guardar-reporte-fiscal-local', async (event, reporte) => {
 
 
 
-            console.warn("⚠️ No se pudo sincronizar el reporte fiscal con el Maestro:", errSync.message);
+            console.warn("No se pudo sincronizar el reporte fiscal con el Maestro:", errSync.message);
 
 
 
@@ -29620,7 +29492,7 @@ ipcMain.handle('guardar-reporte-fiscal-local', async (event, reporte) => {
 
 
 
-        console.error("❌ Error al guardar reporte fiscal local:", error.message);
+        console.error("Error al guardar reporte fiscal local:", error.message);
 
 
 
@@ -29764,7 +29636,7 @@ ipcMain.handle('emitir-reporte-fiscal', async (event, comandosFallbacks, puerto)
 
 
 
-            console.log(`\n[FISCAL-REPORTE] 🚀 Iniciando reporte con ${comandos.length} comando(s) en ${portName}.`);
+            console.log(`\n[FISCAL-REPORTE] Iniciando reporte con ${comandos.length} comando(s) en ${portName}.`);
 
 
 
@@ -29812,7 +29684,7 @@ ipcMain.handle('emitir-reporte-fiscal', async (event, comandosFallbacks, puerto)
 
 
 
-                console.log(`[FISCAL-REPORTE] 🔄 Intentando comando: ${cmd} (Intento ${retries + 1}/${MAX_RETRIES})`);
+                console.log(`[FISCAL-REPORTE] Intentando comando: ${cmd} (Intento ${retries + 1}/${MAX_RETRIES})`);
 
 
 
@@ -29856,7 +29728,7 @@ ipcMain.handle('emitir-reporte-fiscal', async (event, comandosFallbacks, puerto)
 
 
 
-                    console.log(`[FISCAL-REPORTE] 📤 Enviado -> ${cmd}`);
+                    console.log(`[FISCAL-REPORTE] Enviado -> ${cmd}`);
 
 
 
@@ -29872,7 +29744,7 @@ ipcMain.handle('emitir-reporte-fiscal', async (event, comandosFallbacks, puerto)
 
 
 
-                    console.error(`[FISCAL-REPORTE] ⚠️ Timeout con comando ${cmd}`);
+                    console.error(`[FISCAL-REPORTE] Timeout con comando ${cmd}`);
 
 
 
@@ -30076,7 +29948,7 @@ ipcMain.handle('emitir-reporte-fiscal', async (event, comandosFallbacks, puerto)
 
 
 
-                    console.log(`[FISCAL-REPORTE] ✅ ACK recibido para: ${cmd}`);
+                    console.log(`[FISCAL-REPORTE] ACK recibido para: ${cmd}`);
 
 
 
@@ -30096,7 +29968,7 @@ ipcMain.handle('emitir-reporte-fiscal', async (event, comandosFallbacks, puerto)
 
 
 
-                    console.error(`[FISCAL-REPORTE] ❌ NAK recibido para: ${cmd}. Solicitando código de error...`);
+                    console.error(`[FISCAL-REPORTE] NAK recibido para: ${cmd}. Solicitando código de error...`);
 
 
 
@@ -31670,7 +31542,7 @@ function getIpMaestro() {
         if (!ip || ip === 'localhost' || ip.trim() === '') {
             if (!yaReportoSinIpMaestro) {
                 yaReportoSinIpMaestro = true;
-                console.error('[RED] ❌ ERROR CRÍTICO: Esta PC está configurada como CLIENTE pero no tiene una IP de servidor válida.');
+                console.error('[RED] ERROR CRÍTICO: Esta PC está configurada como CLIENTE pero no tiene una IP de servidor válida.');
             }
             return null;
         }
@@ -31685,7 +31557,7 @@ function getIpMaestro() {
 
 
 
-        console.error('[RED] ❌ Error en getIpMaestro:', e.message);
+        console.error('[RED] Error en getIpMaestro:', e.message);
 
 
 
@@ -31825,7 +31697,7 @@ async function llamarMaestro(metodo, ruta, datos = null, opciones = {}) {
 
 
 
-                console.warn(`[RED] ⚠️ Intento ${i + 1} fallido para ${url}. Reintentando en ${espera}ms...`);
+                console.warn(`[RED] Intento ${i + 1} fallido para ${url}. Reintentando en ${espera}ms...`);
 
 
 
@@ -32212,11 +32084,11 @@ function enviarConsulta(resolve) {
 
 
 
-    console.log(`[FISCAL] ⚠️ El puerto abrió bien. Saltando el saludo 0x05 porque el emulador exige tramas completas.`);
+    console.log(`[FISCAL] El puerto abrió bien. Saltando el saludo 0x05 porque el emulador exige tramas completas.`);
 
 
 
-    console.log(`[FISCAL] ✅ Dando LUZ VERDE para probar la facturación real.`);
+    console.log(`[FISCAL] Dando LUZ VERDE para probar la facturación real.`);
 
 
 
@@ -34090,7 +33962,7 @@ async function createWindow() {
 
 
 
-        backgroundColor: '#2e2c29',
+        backgroundColor: '#ffffff',
 
 
 
@@ -34162,7 +34034,7 @@ async function createWindow() {
         gestorConsolas.aplicarPreferencia(showConsoleEnabled, win);
         if (showConsoleEnabled) {
             gestorConsolas.acoplarVentana(win);
-            console.log("🛠️ Consola del sistema (CMD) desplegada automáticamente al iniciar.");
+            console.log("Consola del sistema (CMD) desplegada automáticamente al iniciar.");
         }
     } catch (eConsInit) {}
 
@@ -35185,12 +35057,12 @@ ipcMain.handle('solicitar-desbloqueo-consola', (event, password) => {
             if (!gestorConsolas.enfocarDevTools()) {
                 targetWin.webContents.toggleDevTools();
             }
-            console.log('🔓 [SEGURIDAD] Consola de desarrollador autorizada.');
+            console.log('[SEGURIDAD] Consola de desarrollador autorizada.');
             return { success: true };
         }
     }
 
-    console.warn("🔒 [SEGURIDAD] Intento bloqueado de acceso a la consola (código incorrecto).");
+    console.warn("[SEGURIDAD] Intento bloqueado de acceso a la consola (código incorrecto).");
     return { success: false, msg: "Código no autorizado" };
 
 
@@ -35219,7 +35091,7 @@ app.whenReady().then(async () => {
 
 
 
-            console.log("ðŸ§¹ CachÃ© de la aplicaciÃ³n limpiada automÃ¡ticamente en el arranque.");
+            console.log("ðŸ§¹ CachÃ de la aplicaciÃ³n limpiada automÃ¡ticamente en el arranque.");
 
 
 
@@ -35231,7 +35103,7 @@ app.whenReady().then(async () => {
 
 
 
-        console.error("âš ï¸ Error al limpiar el cachÃ© en el arranque:", errCache.message);
+        console.error("âš ï¸ Error al limpiar el cachÃ en el arranque:", errCache.message);
 
 
 
@@ -36097,7 +35969,7 @@ ipcMain.handle('verificar-uso-componente-compuesto', async (event, { productoId,
         if (!productoId) return [];
         return productosCompuestos.obtenerPadresQueUsanComponenteDb(db, productoId, companyId || null);
     } catch (e) {
-        console.warn("⚠️ Error verificando uso en compuestos:", e.message);
+        console.warn("Error verificando uso en compuestos:", e.message);
         return [];
     }
 });
@@ -36166,7 +36038,7 @@ ipcMain.handle('obtener-empaque-por-producto', async (event, productId) => {
 
 
 
-        console.error("❌ Error obtener empaque:", e);
+        console.error("Error obtener empaque:", e);
 
 
 
@@ -36254,7 +36126,7 @@ ipcMain.handle('obtener-unidades-empaque-local', async (event, companyId) => {
 
 
 
-        console.error("❌ Error obtener unidades empaque:", e);
+        console.error("Error obtener unidades empaque:", e);
 
 
 
@@ -36598,7 +36470,7 @@ ipcMain.handle('guardar-salida-local', async (event, salida) => {
 
 
 
-        console.error("❌ Error guardar salida local:", e);
+        console.error("Error guardar salida local:", e);
 
 
 
@@ -36714,7 +36586,7 @@ ipcMain.handle('obtener-salidas-local', async (event, filtro) => {
 
 
 
-        console.error("❌ Error obtener salidas:", e);
+        console.error("Error obtener salidas:", e);
 
 
 
@@ -37157,7 +37029,7 @@ async function crearArchivoRespaldoZip(tipo = 'MANUAL') {
 
 
 
-        console.log(`✅ [${tipo}] Respaldo ZIP creado con éxito: ${fileName} (${sizeMB} MB)`);
+        console.log(`[${tipo}] Respaldo ZIP creado con éxito: ${fileName} (${sizeMB} MB)`);
 
 
 
@@ -37193,7 +37065,7 @@ async function crearArchivoRespaldoZip(tipo = 'MANUAL') {
 
 
 
-        console.error(`❌ Error creando respaldo ZIP [${tipo}]:`, e.message);
+        console.error(`Error creando respaldo ZIP [${tipo}]:`, e.message);
 
 
 
@@ -37398,7 +37270,7 @@ ipcMain.handle('obtener-respaldos-locales', async () => {
 
 
 
-        console.error("❌ Error al obtener respaldos locales:", e.message);
+        console.error("Error al obtener respaldos locales:", e.message);
 
 
 
@@ -37474,7 +37346,7 @@ ipcMain.handle('eliminar-respaldo-local', async (event, fileName) => {
 
 
 
-        console.error("❌ Error al eliminar respaldo local:", e.message);
+        console.error("Error al eliminar respaldo local:", e.message);
 
 
 
@@ -37527,7 +37399,7 @@ ipcMain.handle('restaurar-respaldo-local', async (event, fileName) => {
 
 
 
-        console.log(`🔄 [RESTAURACIÓN] Iniciando proceso de restauración desde: ${safeName}`);
+        console.log(`[RESTAURACIÓN] Iniciando proceso de restauración desde: ${safeName}`);
 
 
 
@@ -37547,7 +37419,7 @@ ipcMain.handle('restaurar-respaldo-local', async (event, fileName) => {
 
 
 
-                console.log("🛑 [RESTAURACIÓN] Apagando Servidor Maestro (puerto 3000)...");
+                console.log("[RESTAURACIÓN] Apagando Servidor Maestro (puerto 3000)...");
 
 
 
@@ -37756,7 +37628,7 @@ ipcMain.handle('restaurar-respaldo-local', async (event, fileName) => {
 
 
 
-        console.log(`🛡️ [RESTAURACIÓN] Copia previa de seguridad guardada con éxito en respaldos_previos: ${preRestoreFileName}`);
+        console.log(`[RESTAURACIÓN] Copia previa de seguridad guardada con éxito en respaldos_previos: ${preRestoreFileName}`);
 
 
 
@@ -37959,7 +37831,7 @@ ipcMain.handle('restaurar-respaldo-local', async (event, fileName) => {
 
 
 
-        console.log("✅ [RESTAURACIÓN] Bases de datos reemplazadas exitosamente. Reiniciando aplicación...");
+        console.log("[RESTAURACIÓN] Bases de datos reemplazadas exitosamente. Reiniciando aplicación...");
 
 
 
@@ -38015,7 +37887,7 @@ ipcMain.handle('restaurar-respaldo-local', async (event, fileName) => {
 
 
 
-        console.error("❌ Error crítico al restaurar respaldo local:", e.message);
+        console.error("Error crítico al restaurar respaldo local:", e.message);
 
 
 
@@ -38222,7 +38094,7 @@ ipcMain.handle('guardar-config-auto-backup', async (event, configData) => {
 
 
 
-        console.log(`✅ [CONFIG BACKUP] Configuración guardada en SQLite: backups_auto=${valAuto}, hora_backups=${formattedTime}`);
+        console.log(`[CONFIG BACKUP] Configuración guardada en SQLite: backups_auto=${valAuto}, hora_backups=${formattedTime}`);
 
 
 
@@ -38698,7 +38570,7 @@ function reprogramarBackupDaemon() {
 
 
 
-            console.log("[BACKUP DAEMON MAIN] ⏸️ Respaldos automáticos actualmente desactivados (backups_auto = false). Verificando nuevamente en 1 hora.");
+            console.log("[BACKUP DAEMON MAIN] Respaldos automáticos actualmente desactivados (backups_auto = false). Verificando nuevamente en 1 hora.");
 
 
 
@@ -38798,7 +38670,7 @@ function reprogramarBackupDaemon() {
 
 
 
-                    console.log("[BACKUP DAEMON MAIN] ⚠️ La hora llegó, pero backups_auto está desactivado. Omitiendo respaldo.");
+                    console.log("[BACKUP DAEMON MAIN] La hora llegó, pero backups_auto está desactivado. Omitiendo respaldo.");
 
 
 
@@ -38882,7 +38754,7 @@ function reprogramarBackupDaemon() {
 
 
 
-                        console.log("[BACKUP DAEMON MAIN] ℹ️ Respaldo automático reciente ya detectado. Omitiendo duplicado.");
+                        console.log("[BACKUP DAEMON MAIN] Respaldo automático reciente ya detectado. Omitiendo duplicado.");
 
 
 
@@ -38890,7 +38762,7 @@ function reprogramarBackupDaemon() {
 
 
 
-                        console.log(`[BACKUP DAEMON MAIN] ⏰ Hora programada alcanzada (${parsed.formatted}). Ejecutando respaldo automático...`);
+                        console.log(`[BACKUP DAEMON MAIN] Hora programada alcanzada (${parsed.formatted}). Ejecutando respaldo automático...`);
 
 
 
@@ -38928,7 +38800,7 @@ function reprogramarBackupDaemon() {
 
 
 
-        console.log(`🛡️ [BACKUP DAEMON MAIN] Programado para las ${parsed.formatted} (en ${horasRestantes} horas).`);
+        console.log(`[BACKUP DAEMON MAIN] Programado para las ${parsed.formatted} (en ${horasRestantes} horas).`);
 
 
 
@@ -39483,6 +39355,12 @@ function iniciarGestorConexionMaestro() {
         },
         emitir: (payload) => {
             ultimoEstadoMaestro = payload;
+            if (payload && payload.estado === 'conectado' && !config.isServer) {
+                setTimeout(() => {
+                    reconciliarVentasPendientesMaestro().catch(() => {});
+                    reportarHeartbeatPendientesMaestro(true).catch(() => {});
+                }, 500);
+            }
             BrowserWindow.getAllWindows().forEach(w => {
                 try { if (!w.isDestroyed()) w.webContents.send('estado-servidor-maestro', payload); } catch (_) {}
             });
@@ -39497,6 +39375,16 @@ function iniciarGestorConexionMaestro() {
 }
 
 ipcMain.handle('obtener-estado-servidor-maestro', () => gestorConexionMaestro ? { ...gestorConexionMaestro.obtenerEstado(), ...ultimoEstadoMaestro } : ultimoEstadoMaestro);
+ipcMain.handle('obtener-pendientes-cajas-hijas', async (_event, companyId = '') => {
+    if (!config.isServer) return { exito: true, hay_pendientes: false, total_pendientes: 0, terminales: [] };
+    try {
+        const qs = companyId ? `?company_id=${encodeURIComponent(companyId)}` : '';
+        const resp = await axios.get(`http://127.0.0.1:${PORT}/api/maestro/terminales/pendientes${qs}`, { timeout: 2500 });
+        return resp.data || { exito: true, hay_pendientes: false, total_pendientes: 0, terminales: [] };
+    } catch (_) {
+        return { exito: false, hay_pendientes: false, total_pendientes: 0, terminales: [] };
+    }
+});
 ipcMain.handle('reconectar-servidor-maestro', () => { if (gestorConexionMaestro) gestorConexionMaestro.reconectarAhora('renderer'); return true; });
 // Tras guardar IP/modo en Configuración: reinicia el gestor con la nueva configuración
 ipcMain.handle('reiniciar-gestor-conexion-maestro', () => { if (gestorConexionMaestro) gestorConexionMaestro.reiniciar(); else iniciarGestorConexionMaestro(); return true; });
@@ -39505,6 +39393,12 @@ let monitorZonaHoraria = null;
 
 app.whenReady().then(() => {
     setTimeout(() => { try { iniciarGestorConexionMaestro(); } catch (e) { console.error('[CONEXION-MAESTRO] No se pudo iniciar:', e.message); } }, 4000);
+    if (!config.isServer) {
+        setTimeout(() => {
+            reconciliarVentasPendientesMaestro().catch(() => {});
+            reportarHeartbeatPendientesMaestro(true).catch(() => {});
+        }, 5000);
+    }
     if (resultadoZonaHorariaInicial && !resultadoZonaHorariaInicial.ok && resultadoZonaHorariaInicial.necesitaElevacion) {
         zonaHorariaVE.asegurarZonaHorariaCaracasAsync({ permitirElevacion: true }).catch(() => {});
     }
@@ -39512,7 +39406,7 @@ app.whenReady().then(() => {
         const { powerMonitor } = require('electron');
         monitorZonaHoraria = zonaHorariaVE.iniciarMonitorZonaHorariaCaracas({ powerMonitor });
     } catch (eMonitorTz) {
-        console.warn('⚠️ [ZONA HORARIA] No se pudo iniciar monitor en segundo plano:', eMonitorTz.message);
+        console.warn('[ZONA HORARIA] No se pudo iniciar monitor en segundo plano:', eMonitorTz.message);
     }
 });
 

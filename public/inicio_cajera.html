@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://www.gstatic.com https://api.github.com https://*.firebaseio.com https://*.googleapis.com; frame-src 'self' data: blob:; child-src 'self' data: blob:; connect-src 'self' http://*:* https://*:* ws://*:* wss://*:* http://localhost:* http://127.0.0.1:* https://*.nexusposgobal.com https://api.github.com https://ve.dolarapi.com https://www.bcv.org.ve https://demoemision.thefactoryhka.com.ve https://www.google.com; img-src 'self' data: https:;">
     <title>NEXUS POS</title>
-    <link rel="icon" type="image/png" href="logo_nexus.png">
+    <link rel="icon" type="image/png" href="../assets/logo_nexus.png">
     <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
     <link href="../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
+    <link href="../node_modules/@flaticon/flaticon-uicons/css/regular/rounded.css" rel="stylesheet">
     <script src="tailwindcss.js"></script>
     <style>
         /* === TUS ESTILOS ORIGINALES INTACTOS === */
@@ -120,11 +121,18 @@
         .sidebar-meta-status.stacked .meta-sep {
             display: none;
         }
-        .sidebar-dollar-rate-input { margin: 1.5rem 0; padding: 0 0.5rem; }
-        .sidebar-dollar-rate-input label { color: #fff; font-size: 0.875rem; font-weight: bold; margin-bottom: 0.25rem; display: block; }
+        .sidebar-dollar-rate-input { margin: 1.25rem 0; padding: 0 0.5rem; }
+        .sidebar-dollar-rate-input .sidebar-rate-list { display: flex; flex-direction: column; gap: 0.65rem; }
+        .sidebar-dollar-rate-input .sidebar-rate-item { display: flex; flex-direction: column; gap: 0.22rem; }
+        .sidebar-dollar-rate-input label { color: #e2e8f0; font-size: 0.78rem; font-weight: 600; margin-bottom: 0; display: block; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sidebar-dollar-rate-input input {
-            width: 100%; padding: 0.5rem; border-radius: 0.375rem; border: 1px solid #4a5568;
+            width: 100%; padding: 0.45rem 0.55rem; border-radius: 0.25rem; border: 1px solid #4a5568;
             background-color: #4a5568; color: #fff; font-size: 0.875rem; outline: none;
+            font-variant-numeric: tabular-nums;
+        }
+        .sidebar-dollar-rate-input .sidebar-rate-empty {
+            color: #cbd5e1; font-size: 0.78rem; padding: 0.45rem 0.55rem;
+            border-radius: 0.25rem; border: 1px dashed #4a5568; background-color: rgba(74, 85, 104, 0.35);
         }
         .sidebar-nav ul { list-style: none; padding: 0; }
         .sidebar-nav li { margin-bottom: 0.25rem; }
@@ -139,30 +147,47 @@
         }
         
         .sidebar-nav li.active > a { 
-            background-color: rgba(99, 179, 237, 0.4); 
-            border-left: 4px solid #63B3ED; 
-            padding-left: calc(1rem - 4px); 
-            border-top-left-radius: 0; 
-            border-bottom-left-radius: 0; 
+            background-color: rgba(99, 179, 237, 0.4);
         }
         
-        .sidebar-nav a i {
-            margin-right: 0.75rem;
-            font-size: 1.15rem;
-            width: 20px;
-            text-align: center;
-            display: inline-flex;
+        /* Iconos de menú Flaticon: ocultos cuando el menú está desplegado, visibles únicamente al retraer */
+        .sidebar-nav > ul > li > a > i.fi {
+            display: none;
             align-items: center;
             justify-content: center;
+            font-size: 1.2rem;
+            line-height: 1;
+            width: 24px;
+            height: 24px;
             color: #fff;
             flex-shrink: 0;
         }
-        .sidebar-nav .dropdown > a { position: relative; padding-right: 2.5rem; }
-        .sidebar-nav .dropdown > a::after {
-            content: 'expand_more'; font-family: 'Material Icons'; position: absolute; right: 1rem; top: 50%;
-            transform: translateY(-50%); transition: transform 0.2s ease; font-size: 1.25rem; color: #fff;
+        .sidebar-nav .dropdown > a { position: relative; }
+        .sidebar-nav > ul > li.dropdown > a::after {
+            content: '';
+            width: 7px;
+            height: 7px;
+            margin-left: auto;
+            margin-right: 2px;
+            margin-top: -3px;
+            flex-shrink: 0;
+            border-right: 1.5px solid rgba(255, 255, 255, 0.38);
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.38);
+            transform: rotate(45deg);
+            transition: transform 0.22s ease, border-color 0.2s ease, margin-top 0.22s ease;
         }
-        .sidebar-nav .dropdown.open > a::after { content: 'expand_less'; transform: translateY(-50%) rotate(0deg); }
+        .sidebar-nav > ul > li.dropdown:not(.open) > a:hover::after {
+            border-color: rgba(255, 255, 255, 0.78);
+        }
+        .sidebar-nav > ul > li.dropdown.open > a {
+            background-color: rgba(99, 179, 237, 0.25);
+            color: #90CDF4;
+        }
+        .sidebar-nav > ul > li.dropdown.open > a::after {
+            border-color: currentColor;
+            transform: rotate(-135deg);
+            margin-top: 4px;
+        }
         .sidebar-nav .dropdown ul {
             max-height: 0; overflow: hidden; transition: max-height 0.3s ease-in-out;
             background-color: transparent; 
@@ -171,7 +196,7 @@
         .sidebar-nav .dropdown.open ul { max-height: 500px; }
         
         .sidebar-nav .dropdown ul li a { 
-            padding: 0.5rem 1rem; padding-left: 2.5rem; font-size: 0.95rem; color: #fff; 
+            padding: 0.5rem 1rem; padding-left: 2rem; font-size: 0.95rem; color: #fff; 
             background-color: transparent; border-left: none;
         }
         .sidebar-nav .dropdown ul li a:hover { background-color: #4a5568; color: #fff; }
@@ -210,8 +235,15 @@
         
         /* Botón de PC (3 rayas) */
         .sidebar-toggle-btn {
-            position: absolute; top: 15px; left: 15px;
+            position: absolute; top: 12px; left: 15px;
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 34px; height: 34px; padding: 0; border-radius: 0.5rem;
             background: none; border: none; cursor: pointer; color: #fff; z-index: 100;
+            font-size: 1.15rem; line-height: 1;
+        }
+        .sidebar-toggle-btn i.fi {
+            display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+            transition: opacity 0.15s ease, transform 0.2s ease;
         }
         .sidebar-header { position: relative; } /* Para que el botón se ubique bien */
 
@@ -234,10 +266,9 @@
         
         /* Ajustar Logo e Iconos */
         .sidebar.collapsed .sidebar-header img { width: 45px !important; height: 45px !important; margin-top: 35px; }
-        .sidebar.collapsed .sidebar-nav ul li a { font-size: 0; justify-content: center; padding-left: 0; }
-        .sidebar.collapsed .sidebar-nav ul li a i { margin-right: 0; font-size: 22px; transition: margin 0.3s ease;}
-        .sidebar.collapsed .sidebar-nav .dropdown > a::after { display: none; }
-        .sidebar.collapsed .sidebar-nav .dropdown > a { padding-right: 0; }
+        .sidebar.collapsed .sidebar-nav > ul > li > a { font-size: 0; justify-content: center; padding: 0.75rem 0; }
+        .sidebar.collapsed .sidebar-nav > ul > li > a > i.fi { display: inline-flex; }
+        .sidebar.collapsed .sidebar-nav > ul > li.dropdown > a::after { display: none !important; }
         .sidebar.collapsed .sidebar-nav li.active > a { padding-left: 0; }
     </style>
 </head>
@@ -247,16 +278,16 @@
         <p class="text-gray-600">Cargando...</p>
     </div>
 
-    <button id="menu-toggle-btn" class="text-white">
-        <i class="material-icons">menu</i>
+    <button id="menu-toggle-btn" class="text-white" title="Menú" aria-label="Menú">
+        <i class="fi fi-rr-menu-burger"></i>
     </button>
     <div id="mobile-menu-backdrop"></div>
 
     <div id="app-container" class="app-container">
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
-                <button id="desktop-menu-toggle" class="sidebar-toggle-btn focus:outline-none hidden md:block">
-                    <i id="menu-icon-dynamic" class="material-icons">menu</i>
+                <button id="desktop-menu-toggle" class="sidebar-toggle-btn focus:outline-none hidden md:block" title="Retraer menú" aria-label="Retraer menú">
+                    <i id="menu-icon-dynamic" class="fi fi-rr-menu-burger"></i>
                 </button>
 
                 <img src="../assets/image_57357170-Photoroom-diciembre.png" alt="Logo NEXUS POS" class="rounded-full mx-auto mb-2" style="display: block; width: 120px; height: 120px; object-fit: cover; transition: all 0.3s ease;">
@@ -271,52 +302,57 @@
                     </div>
                 </div>
 
-                <div id="sidebar-company-card" class="sidebar-company-card flex items-center bg-white/90 border border-gray-200/90 rounded-xl px-3 py-2 shadow-sm text-left transition-all duration-300">
+                <div id="sidebar-company-card" class="sidebar-company-card flex items-center bg-white/90 border border-gray-200/90 rounded px-3 py-2 shadow-sm text-left transition-all duration-300">
                     <i class="fa-solid fa-store text-gray-400 text-lg mr-2.5 flex-shrink-0"></i>
                     <div class="overflow-hidden min-w-0 flex-1">
                         <p class="text-xs text-gray-800 truncate m-0 leading-tight">
-                            <span id="sidebar-company-name" class="font-bold text-gray-800">Cargando...</span>
+                            <span id="sidebar-company-name" class="font-normal text-gray-800">Cargando...</span>
                         </p>
                     </div>
                 </div>
             </div>
 
             <div class="sidebar-dollar-rate-input">
-                <label for="dollar-exchange-rate">Precio del Dólar (Bs)</label>
-                <input type="number" id="dollar-exchange-rate" value="0.00" min="0.01" step="0.01" readonly>
+                <div id="sidebar-exchange-rates-list" class="sidebar-rate-list">
+                    <div class="sidebar-rate-item">
+                        <label for="dollar-exchange-rate">Moneda cambio USD</label>
+                        <input type="number" id="dollar-exchange-rate" value="0.00" min="0.01" step="0.01" readonly>
+                    </div>
+                </div>
                 <p id="last-updated-timestamp" class="text-xs text-gray-400 mt-1"></p>
             </div>
 
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="#" id="home-link" data-page="index_cajera/inicio/home_cashier_content.html"><i class="fa-solid fa-house"></i> Inicio</a></li>
+                    <li><a href="#" id="home-link" data-page="index_cajera/inicio/home_cashier_content.html" title="Inicio"><i class="fi fi-rr-home"></i>Inicio</a></li>
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-cash-register"></i> Punto de venta</a>
+                        <a href="#" title="Punto de venta"><i class="fi fi-rr-point-of-sale-bill"></i>Punto de venta</a>
                         <ul>
-                            <li><a href="#" data-page="index_cajera/punto-de-venta/facturacion.html"><i class="fa-solid fa-receipt"></i> Facturación</a></li>
-                            <li><a href="#" data-page="index_cajera/punto-de-venta/login.html"><i class="fa-solid fa-vault"></i> Cierre de Caja</a></li>
+                            <li><a href="#" data-page="index_cajera/punto-de-venta/facturacion.html">Facturación</a></li>
+                            <li><a href="#" data-page="index_cajera/punto-de-venta/login.html">Cierre de Caja</a></li>
                         </ul>
                     </li>
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-arrows-rotate"></i> Movimientos de caja</a>
+                        <a href="#" title="Movimientos de caja"><i class="fi fi-rr-exchange"></i>Movimientos de caja</a>
                         <ul>
-                            <li><a href="#" data-page="index_cajera/movimientos_de_caja/gestion_de_ingresos.html"><i class="fa-solid fa-circle-plus"></i> Gestion de Ingresos</a></li>
-                            <li><a href="#" data-page="index_cajera/movimientos_de_caja/gestion_de_gastos.html"><i class="fa-solid fa-circle-minus"></i> Gestión de Gastos</a></li>
+                            <li><a href="#" data-page="index_cajera/movimientos_de_caja/gestion_de_ingresos.html">Gestion de Ingresos</a></li>
+                            <li><a href="#" data-page="index_cajera/movimientos_de_caja/gestion_de_gastos.html">Gestión de Gastos</a></li>
 
-                            <li><a href="#" data-page="index_cajera/movimientos_de_caja/login_auditoria.html"><i class="fa-solid fa-shield-halved"></i> Auditoría</a></li>
+                            <li><a href="#" data-page="index_cajera/movimientos_de_caja/login_auditoria.html">Auditoría</a></li>
                         </ul>
                     </li>
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-gear"></i> Configuración</a>
+                        <a href="#" title="Configuración"><i class="fi fi-rr-settings"></i>Configuración</a>
                         <ul>
-                            <li><a href="#" onclick="sessionStorage.setItem('pendingConfigTarget', 'index_cajera/configuracion/configuracion.html')" data-page="index_cajera/login.html"><i class="fa-solid fa-sliders"></i> General</a></li>
-                            <li><a href="#" onclick="sessionStorage.setItem('pendingConfigTarget', 'index_cajera/configuracion/configuracion_fiscal.html')" data-page="index_cajera/login.html"><i class="fa-solid fa-file-invoice"></i> Fiscal</a></li>
+                            <li><a href="#" data-page="index_cajera/configuracion/configuracion.html">General</a></li>
+                            <li><a href="#" onclick="sessionStorage.setItem('pendingConfigTarget', 'index_cajera/configuracion/configuracion_fiscal.html')" data-page="index_cajera/login.html">Fiscal</a></li>
+                            <li><a href="#" data-page="index_cajera/configuracion/estilos.html">Aspectos</a></li>
                         </ul>
                     </li>
-                    <li><a href="#" onclick="document.getElementById('zoom-modal').classList.remove('hidden'); return false;"><i class="fa-solid fa-display"></i> Apariencia</a></li>
-                    <li><a href="#" data-page="index_inicio_admin/ayuda/ayuda.html"><i class="fa-solid fa-circle-question"></i> Ayuda</a></li>
-                    <li><a href="#" data-page="index_cajera/acerca_de.html"><i class="fa-solid fa-circle-info"></i> Acerca de</a></li>
-                    <li><a id="logout-btn" href="javascript:void(0)" role="button"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a></li>
+                    <li><a href="#" title="Apariencia" onclick="document.getElementById('zoom-modal').classList.remove('hidden'); return false;"><i class="fi fi-rr-screen"></i>Apariencia</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/ayuda/ayuda.html" title="Ayuda"><i class="fi fi-rr-interrogation"></i>Ayuda</a></li>
+                    <li><a href="#" data-page="index_cajera/acerca_de.html" title="Acerca de"><i class="fi fi-rr-info"></i>Acerca de</a></li>
+                    <li><a id="logout-btn" href="javascript:void(0)" role="button" title="Cerrar sesión"><i class="fi fi-rr-sign-out-alt"></i>Cerrar sesión</a></li>
                 </ul>
             </nav>
         </aside>
@@ -325,7 +361,7 @@
     </div>
 
 <script type="module">
-    console.log("🚀 Iniciando script de Cajera...");
+    console.log("Iniciando script de Cajera...");
 
 let SERVER_URL = null;
 let respaldoActivo = false;
@@ -568,7 +604,7 @@ window.descargandoFondo = false;
     async function activarVigilanteFirebase(companyId) {
         if (!navigator.onLine) return;
 
-        console.log("👁️ Intentando conectar con Firebase en segundo plano...");
+        console.log("Intentando conectar con Firebase en segundo plano...");
         try {
             await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store' });
             
@@ -621,12 +657,12 @@ window.descargandoFondo = false;
                         planLocalFresco.fecha_corte_fija !== planNube.fecha_corte_fija;
 
                     if (esPlanDistinto) {
-                        console.log("♻️ [NEXUS UPDATE] El plan cambió en la nube. Actualizando...");
+                        console.log("[NEXUS UPDATE] El plan cambió en la nube. Actualizando...");
                         await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                         aplicarRestriccionesSaaS(planNube);
                         mostrarModalReinicioPlan(planNube.nombre_plan);
                     } else if (cambioVigenciaOEstado) {
-                        console.log("🗓️ [NEXUS UPDATE] Vigencia o estado del plan actualizado localmente.");
+                        console.log("[NEXUS UPDATE] Vigencia o estado del plan actualizado localmente.");
                         await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                     }
                 }
@@ -692,7 +728,7 @@ window.descargandoFondo = false;
                 }
             }
         } catch (error) {
-            console.warn("⚠️ Vigilante Firebase omitido (Sin conexión a internet real).");
+            console.warn("Vigilante Firebase omitido (Sin conexión a internet real).");
         }
     }
 
@@ -703,9 +739,11 @@ window.descargandoFondo = false;
             enlace.removeAttribute('onclick');
             enlace.removeAttribute('data-page');
             
+            const icono = enlace.querySelector('i.fi');
+            const iconoHtml = icono ? icono.outerHTML : '';
             enlace.style.color = "#9ca3af"; 
             enlace.style.backgroundColor = "transparent";
-            enlace.innerHTML = `<i class="material-icons" style="color:#9ca3af;">lock</i> <span style="text-decoration: line-through;">${nombreVisual}</span>`;
+            enlace.innerHTML = `${iconoHtml}<span style="text-decoration: line-through;">${nombreVisual}</span>`;
             
             const submenu = enlace.nextElementSibling;
             if (submenu && (submenu.tagName === 'UL' || (submenu.id && submenu.id.includes('submenu')))) {
@@ -795,7 +833,7 @@ window.descargandoFondo = false;
         if (loader) {
             loader.style.display = 'none';
             loader.classList.add('hidden');
-            console.log("✅ Pantalla de carga oculta.");
+            console.log("Pantalla de carga oculta.");
         }
     }
 
@@ -881,7 +919,7 @@ window.descargandoFondo = false;
             .catch(err => {
                 if (err && err.name === 'AbortError') return;
                 if (navToken !== window.__cajeraNavToken) return;
-                console.error("❌ Error al cargar contenido:", err);
+                console.error("Error al cargar contenido:", err);
                 dynamicContentArea.innerHTML = `<div class="p-8 text-red-500 font-bold">Error al cargar la vista: ${url}</div>`;
             });
     }
@@ -895,7 +933,7 @@ window.descargandoFondo = false;
         'categorias': '/api/maestro/categorias/sincronizar',
         'sucursales': '/api/maestro/sucursales/sincronizar',
         'configuracion_tienda': '/api/maestro/configuracion_tienda/sincronizar',
-        'movimientos_stock': '/api/maestro/inventario/registrar-entrada',
+        'movimientos_stock': '/api/maestro/stock/actualizar',
         'ventas_descuento_vps': '/api/maestro/inventario/descontar-stock-venta',
         'unidades_empaque': '/api/maestro/empaque/sincronizar',
         'empaques': '/api/maestro/empaque/sincronizar',
@@ -951,7 +989,7 @@ async function iniciarSincronizacionSilenciosa() {
                                     const rutaDelete = RUTAS_DELETE_VPS_CAJERA[registro.tabla];
                                     if (!rutaDelete || !idReal) {
                                         if (rutaDelete && !idReal) {
-                                            console.warn(`⚠️ [CAJERA SYNC] DELETE sin id_registro en cola (${registro.id}, ${registro.tabla}).`);
+                                            console.warn(`[CAJERA SYNC] DELETE sin id_registro en cola (${registro.id}, ${registro.tabla}).`);
                                         }
                                         continue;
                                     }
@@ -971,14 +1009,14 @@ async function iniciarSincronizacionSilenciosa() {
                                             await api.marcarComoSincronizado(registro.tabla, idReal);
                                         }
                                         procesadosConExito++;
-                                        console.log(`✅ [CAJERA SYNC] DELETE ${registro.id} (${registro.tabla}) aplicado en VPS.`);
+                                        console.log(`[CAJERA SYNC] DELETE ${registro.id} (${registro.tabla}) aplicado en VPS.`);
                                     } else {
                                         let errorTexto = 'HTTP ' + responseDel.status;
                                         try {
                                             const errJson = await responseDel.json();
                                             if (errJson && errJson.error) errorTexto = responseDel.status + ': ' + errJson.error;
                                         } catch (_) {}
-                                        console.warn('⚠️ [CAJERA SYNC] DELETE ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
+                                        console.warn('[CAJERA SYNC] DELETE ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
                                         if (api && typeof api.registrarFalloCola === 'function') {
                                             await api.registrarFalloCola(registro.id, errorTexto, responseDel.status);
                                         }
@@ -991,7 +1029,7 @@ async function iniciarSincronizacionSilenciosa() {
 
                                 // 🛡️ PROTECCIÓN ANTI-BUCLE LOCAL: Si SERVER_URL apunta al servidor local o si es la máquina maestra sin VPS remoto
                                 if ((registro.tabla === 'ventas_descuento_vps' || registro.tabla === 'movimientos_stock') && isLocalServerUrl) {
-                                    console.log(`🛡️ [CAJERA SYNC] Registro ${registro.id} (${registro.tabla}) omitido: SERVER_URL es local y el movimiento ya fue aplicado directamente.`);
+                                    console.log(`[CAJERA SYNC] Registro ${registro.id} (${registro.tabla}) omitido: SERVER_URL es local y el movimiento ya fue aplicado directamente.`);
                                     await api.eliminarDeCola(registro.id, { omitidoSinSubir: true });
                                     continue;
                                 }
@@ -1015,36 +1053,78 @@ async function iniciarSincronizacionSilenciosa() {
                                         if (registro.tabla === 'movimientos_stock') {
                                             const cId = datosJSON.companyId || datosJSON.company_id || currentCompanyId || window.companyId;
                                             const sId = datosJSON.sucursalId || datosJSON.sucursal_id || window.branchId || 'principal';
+                                            const refRoot = datosJSON.referencia_id || datosJSON.referenciaId || null;
+                                            const tipoRoot = datosJSON.tipo_movimiento || datosJSON.tipoMovimiento || null;
 
                                             if (!datosJSON.items && (datosJSON.producto_id || datosJSON.id || datosJSON.productoId)) {
                                                 const pId = datosJSON.id || datosJSON.producto_id || datosJSON.productoId;
+                                                const opLower = String(datosJSON.operacion || 'sumar').toLowerCase();
+                                                const cantNum = parseFloat(datosJSON.cantidad) || 0;
+                                                const refItem = refRoot || `QUEUE-${registro.id}-${pId}`;
+                                                const itemNorm = {
+                                                    id: pId,
+                                                    producto_id: pId,
+                                                    company_id: cId,
+                                                    sucursal_id: sId,
+                                                    cantidad: cantNum,
+                                                    operacion: opLower,
+                                                    referencia_id: refItem,
+                                                    ...(tipoRoot ? { tipo_movimiento: tipoRoot } : {}),
+                                                    ...(datosJSON.stock_base !== undefined ? { stock_base: datosJSON.stock_base } : {}),
+                                                    ...(datosJSON.stock_objetivo !== undefined ? { stock_objetivo: datosJSON.stock_objetivo } : {})
+                                                };
                                                 return {
+                                                    ...datosJSON,
+                                                    company_id: cId,
                                                     companyId: cId,
+                                                    sucursal_id: sId,
                                                     sucursalId: sId,
-                                                    items: [{
-                                                        id: pId,
-                                                        producto_id: pId,
-                                                        cantidad: parseFloat(datosJSON.cantidad) || 0,
-                                                        operacion: (datosJSON.operacion || 'SUMAR').toUpperCase()
-                                                    }]
+                                                    producto_id: pId,
+                                                    id: pId,
+                                                    cantidad: cantNum,
+                                                    operacion: opLower,
+                                                    referencia_id: refItem,
+                                                    ...(tipoRoot ? { tipo_movimiento: tipoRoot } : {}),
+                                                    items: [itemNorm]
                                                 };
                                             }
 
                                             if (Array.isArray(datosJSON.items)) {
+                                                const itemsNorm = datosJSON.items.map((it, idx) => {
+                                                    const pId = it.id || it.producto_id || it.productoId || it.producto_ID;
+                                                    const opLower = String(it.operacion || datosJSON.operacion || 'sumar').toLowerCase();
+                                                    const cantNum = parseFloat(it.cantidad !== undefined ? it.cantidad : (it.cantidadFinal || 0)) || 0;
+                                                    const refItem = it.referencia_id || it.referenciaId || (refRoot ? (datosJSON.items.length === 1 ? refRoot : `${refRoot}-${idx + 1}`) : `QUEUE-${registro.id}-${pId}-${idx + 1}`);
+                                                    const tipoItem = it.tipo_movimiento || it.tipoMovimiento || tipoRoot || null;
+                                                    return {
+                                                        ...it,
+                                                        id: pId,
+                                                        producto_id: pId,
+                                                        company_id: it.company_id || it.companyId || cId,
+                                                        sucursal_id: it.sucursal_id || it.sucursalId || sId,
+                                                        cantidad: cantNum,
+                                                        operacion: opLower,
+                                                        referencia_id: refItem,
+                                                        ...(tipoItem ? { tipo_movimiento: tipoItem } : {})
+                                                    };
+                                                }).filter(it => Boolean(it.id));
+
+                                                const single = itemsNorm.length === 1 ? itemsNorm[0] : null;
                                                 return {
                                                     ...datosJSON,
+                                                    company_id: cId,
                                                     companyId: cId,
+                                                    sucursal_id: sId,
                                                     sucursalId: sId,
-                                                    items: datosJSON.items.map(it => {
-                                                        const pId = it.id || it.producto_id || it.productoId || it.producto_ID;
-                                                        return {
-                                                            ...it,
-                                                            id: pId,
-                                                            producto_id: pId,
-                                                            cantidad: parseFloat(it.cantidad || it.cantidadFinal || 0),
-                                                            operacion: (it.operacion || 'SUMAR').toUpperCase()
-                                                        };
-                                                    }).filter(it => Boolean(it.id))
+                                                    ...(single ? {
+                                                        producto_id: single.producto_id,
+                                                        id: single.id,
+                                                        cantidad: single.cantidad,
+                                                        operacion: single.operacion,
+                                                        referencia_id: single.referencia_id,
+                                                        ...(single.tipo_movimiento ? { tipo_movimiento: single.tipo_movimiento } : {})
+                                                    } : {}),
+                                                    items: itemsNorm
                                                 };
                                             }
                                         }
@@ -1070,26 +1150,26 @@ async function iniciarSincronizacionSilenciosa() {
                                         await api.marcarComoSincronizado(registro.tabla, idReal);
                                     }
                                     procesadosConExito++;
-                                    console.log(`✅ [CAJERA SYNC] Registro ${registro.id} (${registro.tabla}) sincronizado con VPS.`);
+                                    console.log(`[CAJERA SYNC] Registro ${registro.id} (${registro.tabla}) sincronizado con VPS.`);
                                 } else {
                                     let errorTexto = 'HTTP ' + response.status;
                                     try {
                                         const errJson = await response.json();
                                         if (errJson && errJson.error) errorTexto = response.status + ': ' + errJson.error;
                                     } catch (_) {}
-                                    console.warn('⚠️ [CAJERA SYNC] Registro ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
+                                    console.warn('[CAJERA SYNC] Registro ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
                                     if (api && typeof api.registrarFalloCola === 'function') {
                                         await api.registrarFalloCola(registro.id, errorTexto, response.status);
                                     }
                                 }
                             } catch (uploadErr) {
-                                console.error(`❌ [CAJERA SYNC] Falló subida al VPS. Pausando:`, uploadErr && uploadErr.message ? uploadErr.message : '');
+                                console.error(`[CAJERA SYNC] Falló subida al VPS. Pausando:`, uploadErr && uploadErr.message ? uploadErr.message : '');
                                 break;
                             }
                         }
 
                         if (procesadosConExito > 0) {
-                            console.log(`📡 [CAJERA SYNC] ${procesadosConExito} registros subidos al VPS exitosamente.`);
+                            console.log(`[CAJERA SYNC] ${procesadosConExito} registros subidos al VPS exitosamente.`);
                         }
                     }
                 }
@@ -1102,7 +1182,7 @@ async function iniciarSincronizacionSilenciosa() {
                 if (resVentas && resVentas.redCaida) {
                     redVentasCaida = true;
                 } else if (resVentas && (resVentas.sincronizadas > 0 || resVentas.erroresCount > 0)) {
-                    console.log(`☁️ [CAJERA SYNC VENTAS] Subidas: ${resVentas.sincronizadas || 0}, Errores/Aisladas: ${resVentas.erroresCount || 0}, Restantes: ${resVentas.restantes || 0}`);
+                    console.log(`[CAJERA SYNC VENTAS] Subidas: ${resVentas.sincronizadas || 0}, Errores/Aisladas: ${resVentas.erroresCount || 0}, Restantes: ${resVentas.restantes || 0}`);
                 }
             }
             if (redVentasCaida) {
@@ -1113,7 +1193,10 @@ async function iniciarSincronizacionSilenciosa() {
         } finally {
             sincronizando = false;
             if (window.esServidorLocal && !window.esCajaHija && currentCompanyId) {
-                if (window.stockDescargaEnStandby) {
+                const flagRehidCaj = `nexus_stock_rehidratacion_v2_${currentCompanyId}`;
+                if (localStorage.getItem(flagRehidCaj) !== 'done') {
+                    verificarRehidratacionStockPostUpgradeCajera(currentCompanyId).catch(() => {});
+                } else if (window.stockDescargaEnStandby) {
                     window.stockDescargaEnStandby = false;
                     descargarYValidarStockGlobal(currentCompanyId);
                 }
@@ -1172,11 +1255,87 @@ async function iniciarSincronizacionSilenciosa() {
         requestAnimationFrame(ajustarDistribucionMetaSidebar);
     }
 
+    async function renderizarMonedasCambioSidebar(tasaUsdFallback = 0) {
+        const listEl = document.getElementById('sidebar-exchange-rates-list');
+        if (!listEl) return;
+
+        let perfil = null;
+        try {
+            if (window.nexusAPI && typeof window.nexusAPI.obtenerPerfilPais === 'function') {
+                perfil = await window.nexusAPI.obtenerPerfilPais();
+            }
+        } catch (_) {}
+
+        const monedaBase = String(perfil?.monedaBase || 'VES').toUpperCase();
+        const monedaPrincipal = String(perfil?.monedaPrincipal || 'USD').toUpperCase();
+        const monedasGuardadas = Array.isArray(perfil?.monedas) ? perfil.monedas : [];
+        const monedasCambio = monedasGuardadas.filter(m => m && !m.es_base && m.activa !== false);
+
+        const escapeTxt = (val) => String(val ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+
+        listEl.innerHTML = '';
+
+        if (monedasCambio.length === 0) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'sidebar-rate-empty';
+            emptyDiv.textContent = `Moneda base: ${monedaBase}`;
+            const hiddenFallback = document.createElement('input');
+            hiddenFallback.type = 'hidden';
+            hiddenFallback.id = 'dollar-exchange-rate';
+            hiddenFallback.value = tasaUsdFallback > 0 ? tasaUsdFallback.toFixed(2) : '0.00';
+            listEl.appendChild(emptyDiv);
+            listEl.appendChild(hiddenFallback);
+            return;
+        }
+
+        const primaryMatch = monedasCambio.find(m => String(m.codigo || '').toUpperCase() === monedaPrincipal)
+            || monedasCambio.find(m => String(m.codigo || '').toUpperCase() === 'USD')
+            || monedasCambio[0];
+        let assignedLegacyId = false;
+
+        monedasCambio.forEach((m) => {
+            const codigo = String(m.codigo || '').trim().toUpperCase();
+            if (!codigo) return;
+            let tasaVal = Number(m.tasa_a_base);
+            if (codigo === 'USD' && tasaUsdFallback > 0) {
+                tasaVal = tasaUsdFallback;
+            }
+            if (!Number.isFinite(tasaVal) || tasaVal <= 0) tasaVal = 0;
+
+            const isPrimaryInput = !assignedLegacyId && m === primaryMatch;
+            const inputId = isPrimaryInput ? 'dollar-exchange-rate' : `exchange-rate-${codigo.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
+            if (isPrimaryInput) assignedLegacyId = true;
+
+            const item = document.createElement('div');
+            item.className = 'sidebar-rate-item';
+            item.title = `1 ${codigo} = ${tasaVal.toFixed(2)} ${monedaBase}`;
+
+            const label = document.createElement('label');
+            label.setAttribute('for', inputId);
+            label.textContent = `Moneda cambio ${escapeTxt(codigo)}`;
+
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.id = inputId;
+            input.value = tasaVal.toFixed(2);
+            input.min = '0.01';
+            input.step = '0.01';
+            input.readOnly = true;
+            input.dataset.moneda = codigo;
+
+            item.appendChild(label);
+            item.appendChild(input);
+            listEl.appendChild(item);
+        });
+
+        window.__monedasCambioPerfil = monedasCambio;
+    }
+
     async function fetchDollarRate() {
-        const dollarRateInput = document.getElementById('dollar-exchange-rate');
         const lastUpdatedTimestamp = document.getElementById('last-updated-timestamp');
-        
-        if (!dollarRateInput || !lastUpdatedTimestamp) return;
+        if (!lastUpdatedTimestamp) return;
 
         let tasaParaMostrar = 0;
         let esDeNube = false;
@@ -1219,7 +1378,7 @@ async function iniciarSincronizacionSilenciosa() {
                         }
                     }
                 } catch (e) {
-                    console.log("⏸️ Sincronización de tasa en pausa (Red inestable), usando respaldo local.");
+                    console.log("Sincronización de tasa en pausa (Red inestable), usando respaldo local.");
                 } finally {
                     window.descargandoTasa = false;
                 }
@@ -1230,13 +1389,14 @@ async function iniciarSincronizacionSilenciosa() {
                 const tasaSistema = await window.nexusAPI.obtenerConfiguracion('TASA_BCV');
                 if (tasaSistema) {
                     tasaParaMostrar = parseFloat(tasaSistema);
-                    console.log("💾 [SYNC TASA] Cargada desde SQLite local:", tasaParaMostrar);
+                    console.log("[SYNC TASA] Cargada desde SQLite local:", tasaParaMostrar);
                 }
             }
 
-            // 3. Renderizar en el Sidebar y propagar la tasa a las vistas hijas
+            // 3. Renderizar TODAS las monedas de cambio activas en el Sidebar y propagar la tasa principal
+            await renderizarMonedasCambioSidebar(tasaParaMostrar);
+
             if (tasaParaMostrar > 0) {
-                dollarRateInput.value = tasaParaMostrar.toFixed(2);
                 const fechaHoy = new Date().toLocaleDateString('es-VE');
                 if (esDeMaestro) {
                     lastUpdatedTimestamp.textContent = `Sincronizada (Servidor Maestro): ${fechaHoy}`;
@@ -1259,16 +1419,17 @@ async function iniciarSincronizacionSilenciosa() {
                     }));
                 }
             } else {
-                dollarRateInput.value = "0.00";
                 lastUpdatedTimestamp.textContent = "Tasa no establecida";
             }
         } catch (error) {
-            console.error("❌ Error crítico al procesar la tasa de cambio:", error);
-            dollarRateInput.value = "0.00";
+            console.error("Error crítico al procesar la tasa de cambio:", error);
             lastUpdatedTimestamp.textContent = "Error de lectura";
         }
     }
     window.__cajeraFetchDollarRate = fetchDollarRate;
+    window.addEventListener('perfilPaisActualizado', () => {
+        renderizarMonedasCambioSidebar(parseFloat(window.dolarExchangeRate || 0));
+    });
 
     async function descargarActualizacionesDeInventario() {
         if ((!window.esCajaHija && (!window.esServidorLocal || !respaldoActivo)) || !SERVER_URL || !currentCompanyId || window.descargandoFondo) return;
@@ -1361,7 +1522,7 @@ async function iniciarSincronizacionSilenciosa() {
                 }
 
                 if (actualizados > 0 || omitidos > 0) {
-                    console.log(`📦 [SYNC CAJERA] ${actualizados} actualizados, ${omitidos} omitidos.`);
+                    console.log(`[SYNC CAJERA] ${actualizados} actualizados, ${omitidos} omitidos.`);
                     
                     if (actualizados > 0) {
                         if (api && api.notificarCambioProductos) {
@@ -1375,7 +1536,7 @@ async function iniciarSincronizacionSilenciosa() {
                 localStorage.setItem(claveStorage, ahoraCaracas);
             }
         } catch (error) {
-            console.log("⏸️ Sincronización de inventario en pausa.");
+            console.log("Sincronización de inventario en pausa.");
         } finally {
             window.descargandoFondo = false;
         }
@@ -1423,7 +1584,7 @@ async function iniciarSincronizacionSilenciosa() {
                 }
             }
         } catch (error) {
-            console.log("⏸️ Sincronización de categorías en pausa.");
+            console.log("Sincronización de categorías en pausa.");
         } finally {
             window.descargandoCategorias = false;
         }
@@ -1442,7 +1603,7 @@ async function iniciarSincronizacionSilenciosa() {
                 const tieneMovsPendientes = Array.isArray(colaActual) && colaActual.some(r => r.tabla === 'ventas_descuento_vps' || r.tabla === 'movimientos_stock');
                 if (tieneMovsPendientes) {
                     window.stockDescargaEnStandby = true;
-                    console.log("⏸️ [STANDBY CAJERA MAESTRA] Descarga de stock en standby mientras se suben los pendientes al VPS...");
+                    console.log("[STANDBY CAJERA MAESTRA] Descarga de stock en standby mientras se suben los pendientes al VPS...");
                     window.descargandoStockFondo = false;
                     await iniciarSincronizacionSilenciosa();
                     return;
@@ -1517,7 +1678,7 @@ async function iniciarSincronizacionSilenciosa() {
                 }
 
                 if (todasOk && !huboEnStandby) {
-                    localStorage.setItem(claveStorage, ahoraCaracas);
+                    localStorage.setItem(claveStorage, new Date().toISOString());
                 } else if (huboEnStandby) {
                     window.stockDescargaEnStandby = true;
                 }
@@ -1527,15 +1688,18 @@ async function iniciarSincronizacionSilenciosa() {
                 return;
             }
 
-            const response = await fetch(`${SERVER_URL}/api/maestro/stock/sincronizar?company_id=${encodeURIComponent(cId)}&desde=${encodeURIComponent(ultimaRevision)}`, {
+            const response = await fetch(`${SERVER_URL}/api/maestro/stock/sincronizar?company_id=${encodeURIComponent(cId)}&desde=${encodeURIComponent(ultimaRevision)}&formato=envelope`, {
                 signal: AbortSignal.timeout(15000)
             });
             if (!response.ok) return;
 
             const rawDelta = await response.json();
+            const cursorServidor = (rawDelta && !Array.isArray(rawDelta) && rawDelta.server_time)
+                || response.headers.get('X-Server-Time')
+                || new Date().toISOString();
             const stockServidor = Array.isArray(rawDelta) ? rawDelta : (rawDelta && (rawDelta.items || rawDelta.data) || []);
             if (!Array.isArray(stockServidor) || stockServidor.length === 0) {
-                localStorage.setItem(claveStorage, ahoraCaracas);
+                localStorage.setItem(claveStorage, cursorServidor);
                 return;
             }
 
@@ -1578,15 +1742,68 @@ async function iniciarSincronizacionSilenciosa() {
                 window.dispatchEvent(new CustomEvent('stock-actualizado-vps', { detail: { cantidad: cambiosReales } }));
             }
             if (!huboEnStandby) {
-                localStorage.setItem(claveStorage, ahoraCaracas);
+                localStorage.setItem(claveStorage, cursorServidor);
             } else {
                 window.stockDescargaEnStandby = true;
             }
         } catch (error) {
-            console.log("⏸️ Descarga de stock en pausa:", error.message);
+            console.log("Descarga de stock en pausa:", error.message);
         } finally {
             window.descargandoStockFondo = false;
         }
+    }
+
+    let __rehidratandoPostUpgradeCajera = false;
+    async function verificarRehidratacionStockPostUpgradeCajera(companyId) {
+        if (!window.esServidorLocal || window.esCajaHija || !respaldoActivo || !SERVER_URL || !navigator.onLine || !companyId || __rehidratandoPostUpgradeCajera) return false;
+        const flagKey = `nexus_stock_rehidratacion_v2_${companyId}`;
+        if (localStorage.getItem(flagKey) === 'done') return false;
+        __rehidratandoPostUpgradeCajera = true;
+        try {
+            const api = window.nexusAPI;
+            if (api && typeof api.obtenerColaSincronizacion === 'function') {
+                const cola = await api.obtenerColaSincronizacion();
+                const hayStockPendiente = Array.isArray(cola) && cola.some(r => r.tabla === 'ventas_descuento_vps' || r.tabla === 'movimientos_stock');
+                if (hayStockPendiente) return false;
+            }
+            if (api && typeof api.obtenerPendientesCajasHijas === 'function') {
+                const hijas = await api.obtenerPendientesCajasHijas(companyId);
+                if (hijas && hijas.hay_pendientes) return false;
+            }
+            const claveCursor = `last_sync_stock_${companyId}`;
+            localStorage.removeItem(claveCursor);
+            await descargarYValidarStockGlobal(companyId);
+            if (localStorage.getItem(claveCursor)) {
+                localStorage.setItem(flagKey, 'done');
+                console.log('[UPGRADE STOCK v2 CAJERA] Colas vacías y re-hidratación limpia desde VPS completada (cursor UTC activo).');
+                return true;
+            }
+            return false;
+        } catch (_) {
+            return false;
+        } finally {
+            __rehidratandoPostUpgradeCajera = false;
+        }
+    }
+
+    let __timerStandbyLiberadoCajera = null;
+    if (window.nexusAPI && typeof window.nexusAPI.onStockStandbyLiberado === 'function') {
+        window.nexusAPI.onStockStandbyLiberado(() => {
+            if (!window.esServidorLocal || window.esCajaHija || !currentCompanyId) return;
+            if (sincronizando) {
+                window.stockDescargaEnStandby = true;
+                return;
+            }
+            if (__timerStandbyLiberadoCajera) clearTimeout(__timerStandbyLiberadoCajera);
+            __timerStandbyLiberadoCajera = setTimeout(() => {
+                __timerStandbyLiberadoCajera = null;
+                if (sincronizando) {
+                    window.stockDescargaEnStandby = true;
+                    return;
+                }
+                descargarYValidarStockGlobal(currentCompanyId);
+            }, 400);
+        });
     }
 
     window.hidratacionVpsOk = false;
@@ -1798,7 +2015,7 @@ async function iniciarSincronizacionSilenciosa() {
             window.reconciliacionVentasHecha = true;
             const totalCambios = (res.insertadas || 0) + (res.actualizadas || 0);
             if (totalCambios > 0) {
-                console.log(`🔍 [CAJERA RECONCILIACION VENTAS] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Errores: ${res.erroresCount || 0}`);
+                console.log(`[CAJERA RECONCILIACION VENTAS] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Errores: ${res.erroresCount || 0}`);
                 window.dispatchEvent(new CustomEvent('ventas-actualizadas-vps', { detail: res }));
             }
 
@@ -1809,7 +2026,7 @@ async function iniciarSincronizacionSilenciosa() {
                 localStorage.setItem(claveStorage, new Date().toISOString());
             }
         } catch (error) {
-            console.log("⏸️ Reconciliación previa de ventas en pausa.");
+            console.log("Reconciliación previa de ventas en pausa.");
         } finally {
             window.descargandoVentasFondo = false;
         }
@@ -1850,7 +2067,7 @@ async function iniciarSincronizacionSilenciosa() {
 
             const totalCambios = (res.insertadas || 0) + (res.actualizadas || 0);
             if (totalCambios > 0) {
-                console.log(`📥 [CAJERA DOWNLOAD VENTAS] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Rechazadas: ${res.erroresCount || 0}`);
+                console.log(`[CAJERA DOWNLOAD VENTAS] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Rechazadas: ${res.erroresCount || 0}`);
                 window.dispatchEvent(new CustomEvent('ventas-actualizadas-vps', { detail: res }));
             }
 
@@ -1860,14 +2077,14 @@ async function iniciarSincronizacionSilenciosa() {
                 localStorage.setItem(claveStorage, new Date().toISOString());
             }
         } catch (error) {
-            console.log("⏸️ Sincronización de descarga de ventas en pausa.");
+            console.log("Sincronización de descarga de ventas en pausa.");
         } finally {
             window.descargandoVentasFondo = false;
         }
     }
 
 async function inicializarDashboard() {
-        console.log("⚙️ Ejecutando inicialización del Dashboard...");
+        console.log("Ejecutando inicialización del Dashboard...");
         try {
             // --- Extraer configuración blindada del Servidor Maestro ---
             if (window.nexusAPI && window.nexusAPI.obtenerConfigServer) {
@@ -1893,7 +2110,7 @@ async function inicializarDashboard() {
                     if (ipSegura && ipSegura !== 'localhost') {
                         SERVER_URL = `http://${ipSegura}:3000`;
                         window.SERVER_URL = SERVER_URL;
-                        console.log("📡 Servidor Maestro detectado en cajera hija (Respaldo VPS desactivado):", SERVER_URL);
+                        console.log("Servidor Maestro detectado en cajera hija (Respaldo VPS desactivado):", SERVER_URL);
                     }
                 } 
                 // 🔥 CAJA MAESTRA (isServer === true) CON RESPALDO VPS
@@ -1904,16 +2121,16 @@ async function inicializarDashboard() {
                     if (respaldoActivo && vpsHost) {
                         SERVER_URL = `http://${vpsHost}:${vpsPort}`;
                         window.SERVER_URL = SERVER_URL;
-                        console.log("📡 VPS configurado en caja maestra (cajera principal):", SERVER_URL);
+                        console.log("VPS configurado en caja maestra (cajera principal):", SERVER_URL);
                     } else {
                         SERVER_URL = null;
-                        console.log("🔌 Operando en Modo Local estricto en caja maestra.");
+                        console.log("Operando en Modo Local estricto en caja maestra.");
                     }
                 }
             }
 
             const sesion = await window.nexusAPI.obtenerSesionLocal();
-            console.log("👤 Sesión SQLite:", sesion);
+            console.log("Sesión SQLite:", sesion);
 
             if (sesion && sesion.role.toLowerCase() === 'cajera') {
                 currentCompanyId = sesion.companyId;
@@ -1993,7 +2210,7 @@ async function inicializarDashboard() {
                 iniciarVigilanteHorarioPlan(currentCompanyId);
 
             } else {
-                console.warn("🚫 Sesión inválida o rol incorrecto. Volviendo al login.");
+                console.warn("Sesión inválida o rol incorrecto. Volviendo al login.");
                 localStorage.setItem('explicit_logout', 'true');
                 if (window.nexusAPI && typeof window.nexusAPI.cerrarYVolverAlLogin === 'function') {
                     window.nexusAPI.cerrarYVolverAlLogin();
@@ -2002,7 +2219,7 @@ async function inicializarDashboard() {
                 }
             }
         } catch (error) {
-            console.error("❌ Error FATAL inicializando:", error);
+            console.error("Error FATAL inicializando:", error);
             localStorage.setItem('explicit_logout', 'true');
             if (window.nexusAPI && typeof window.nexusAPI.cerrarYVolverAlLogin === 'function') {
                 window.nexusAPI.cerrarYVolverAlLogin();
@@ -2031,17 +2248,27 @@ async function inicializarDashboard() {
             });
         }
 
-        // === NUEVO EVENTO: COLAPSO DE PC ===
+        // === EVENTO: COLAPSO DE PC (Flaticon UIcons) ===
+        const setToggleIcon = (colapsada) => {
+            if (menuIconDynamic) {
+                menuIconDynamic.className = colapsada ? 'fi fi-rr-angle-right' : 'fi fi-rr-menu-burger';
+            }
+            if (desktopMenuToggle) {
+                const label = colapsada ? 'Desplegar menú' : 'Retraer menú';
+                desktopMenuToggle.setAttribute('title', label);
+                desktopMenuToggle.setAttribute('aria-label', label);
+            }
+        };
+
         if (desktopMenuToggle && sidebar) {
             desktopMenuToggle.addEventListener('click', (e) => {
                 e.preventDefault();
                 sidebar.classList.toggle('collapsed');
+                const colapsada = sidebar.classList.contains('collapsed');
                 
-                if (sidebar.classList.contains('collapsed')) {
-                    if(menuIconDynamic) menuIconDynamic.textContent = 'chevron_right';
+                setToggleIcon(colapsada);
+                if (colapsada) {
                     document.querySelectorAll(".sidebar-nav .dropdown.open").forEach(el => el.classList.remove('open'));
-                } else {
-                    if(menuIconDynamic) menuIconDynamic.textContent = 'menu';
                 }
             });
         }
@@ -2053,7 +2280,7 @@ async function inicializarDashboard() {
                 // Expandir automáticamente si tocan un submenú
                 if (sidebar.classList.contains('collapsed')) {
                     sidebar.classList.remove('collapsed');
-                    if(menuIconDynamic) menuIconDynamic.textContent = 'menu';
+                    setToggleIcon(false);
                 }
 
                 const parentLi = dropdownToggle.closest(".dropdown");
@@ -2089,8 +2316,8 @@ async function inicializarDashboard() {
                     modalWarning.id = 'modal-seguridad-carrito-warning';
                     modalWarning.className = 'fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-[1000005] animate-in fade-in duration-200';
                     modalWarning.innerHTML = `
-                        <div class="bg-white/90 p-8 rounded-[2rem] shadow-2xl w-full max-w-sm transform transition-all scale-100 border border-white/20 text-center animate-in zoom-in duration-200">
-                            <div class="w-16 h-16 bg-red-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg shadow-red-500/30">
+                        <div class="bg-white/90 p-8 rounded-none shadow-2xl w-full max-w-sm transform transition-all scale-100 border border-white/20 text-center animate-in zoom-in duration-200">
+                            <div class="w-16 h-16 bg-red-600 text-white rounded-none flex items-center justify-center mx-auto mb-4 shadow-lg shadow-red-500/30">
                                 <i class="material-icons text-3xl">gpp_bad</i>
                             </div>
                             <h2 class="text-2xl font-black text-gray-800 mb-1">Acción Bloqueada</h2>
@@ -2098,7 +2325,7 @@ async function inicializarDashboard() {
                             <p class="text-gray-600 text-sm font-medium leading-relaxed mb-6">
                                 POR SEGURIDAD: No puedes cambiar de sección ni recargar la interfaz mientras tengas productos pendientes en el carrito.
                             </p>
-                            <button id="btn-cerrar-warning-carrito" class="w-full py-3.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-all shadow-md shadow-red-500/20 active:scale-95 uppercase text-sm tracking-wide">
+                            <button id="btn-cerrar-warning-carrito" class="w-full py-3.5 bg-red-600 text-white font-bold rounded-none hover:bg-red-700 transition-all shadow-md shadow-red-500/20 active:scale-95 uppercase text-sm tracking-wide">
                                 Entendido
                             </button>
                         </div>
@@ -2118,7 +2345,7 @@ async function inicializarDashboard() {
             // Expandir automáticamente si tocan un enlace
             if (sidebar.classList.contains('collapsed')) {
                 sidebar.classList.remove('collapsed');
-                if(menuIconDynamic) menuIconDynamic.textContent = 'menu';
+                setToggleIcon(false);
             }
 
             const pageToLoad = anchor.dataset.page;
@@ -2203,7 +2430,7 @@ async function inicializarDashboard() {
     let contadorRate = 0; 
 
     setInterval(async () => {
-        // console.log("💓 [Radar Cajera] Bucle activo...");
+        // console.log("[Radar Cajera] Bucle activo...");
         const redFisica = navigator.onLine;
 
         if (!redFisica && estadoConexion) {
@@ -2228,7 +2455,7 @@ async function inicializarDashboard() {
                     await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
                     clearTimeout(id);
                 } catch (e) {
-                    console.warn("⚠️ [Ojeador Cajera] Falso positivo de red detectado. Pasando a Modo Local.");
+                    console.warn("[Ojeador Cajera] Falso positivo de red detectado. Pasando a Modo Local.");
                     actualizarUIConexion(false); 
                 }
             }
@@ -2394,7 +2621,7 @@ async function inicializarDashboard() {
         </p>
         
         <!-- Recuadro de Advertencia de Cierre de Caja -->
-        <div style="background: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid #f59e0b; border-radius: 10px; padding: 12px 14px; text-align: left; margin-bottom: 18px;">
+        <div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 10px; padding: 12px 14px; text-align: left; margin-bottom: 18px;">
             <div style="display: flex; align-items: flex-start; gap: 10px;">
                 <i class="material-icons" style="font-size: 24px; color: #d97706; flex-shrink: 0; margin-top: 1px;">warning</i>
                 <div style="font-size: 13px; color: #92400e; line-height: 1.45;">
@@ -2429,6 +2656,7 @@ async function inicializarDashboard() {
     });
 </script>
 
+<script src="validacion_stock.js"></script>
 <script src="estado_maestro.js"></script>
 <script src="seguridad_consola.js"></script>
 </body>

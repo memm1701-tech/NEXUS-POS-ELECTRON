@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS POS - Login / Registro</title>
+    <link rel="icon" type="image/png" href="../assets/logo_nexus.png">
+    <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
+    <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
+    <script src="tailwindcss.js"></script>
+    <style>
+        .message-box {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #2563eb;
+            animation: spin 1s linear infinite;
+        }
+        
+        /* Spinner visible sobre el botón blanco cristalino */
+        .btn-spinner {
+            border: 3px solid rgba(37, 99, 235, 0.22);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border-left-color: #2563eb;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .app-bg {
+            background: linear-gradient(-45deg, #e0f2fe, #bfdbfe, #93c5fd, #60a5fa);
+            background-size: 400% 400%;
+            animation: gradientShift 10s ease infinite;
+        }
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        html, body {
+            background-color: #ffffff;
+        }
+
+        body {
+            transition: opacity 130ms ease-out;
+        }
+        body.page-leaving {
+            opacity: 0;
+        }
+
+        /* Panel izquierdo BLANCO con sombra y halos azules suaves en el fondo */
+        .side-panel {
+            background-color: #ffffff;
+            background-image:
+                radial-gradient(360px 300px at 14% 12%, rgba(59, 130, 246, 0.16), transparent 72%),
+                radial-gradient(380px 320px at 88% 88%, rgba(37, 99, 235, 0.18), transparent 74%),
+                radial-gradient(280px 240px at 82% 24%, rgba(96, 165, 250, 0.12), transparent 70%),
+                linear-gradient(155deg, #ffffff 0%, #f5f9ff 58%, #eef4ff 100%);
+            color: #0f172a;
+            border-right: 1px solid rgba(37, 99, 235, 0.10);
+            box-shadow: 12px 0 38px -12px rgba(37, 99, 235, 0.20);
+            position: relative;
+            z-index: 10;
+        }
+
+        #side-panel h2 {
+            color: #0f172a;
+            border-color: rgba(37, 99, 235, 0.16);
+        }
+        #side-panel p,
+        #side-panel .text-gray-200,
+        #side-panel span.font-medium {
+            color: #475569;
+        }
+        #side-panel .border-blue-400\/50 {
+            border-color: rgba(37, 99, 235, 0.14);
+        }
+        #side-panel > div:last-child .opacity-60 {
+            color: #64748b;
+            opacity: 0.9;
+        }
+
+        /* Ítems del tour: cristal blanco neutro (la sombra azul queda solo en el fondo) */
+        #side-panel ul li {
+            color: #1e293b;
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.90) 0%,
+                rgba(248, 250, 254, 0.72) 100%
+            );
+            border: 1px solid color-mix(in oklch, #0f172a 10%, transparent);
+            backdrop-filter: blur(18px) saturate(165%);
+            -webkit-backdrop-filter: blur(18px) saturate(165%);
+            box-shadow:
+                inset 0 2px 1.5px rgba(255, 255, 255, 1),
+                inset 0 -2px 4px rgba(15, 23, 42, 0.05),
+                0 10px 22px -12px rgba(15, 23, 42, 0.16);
+        }
+        #side-panel ul li i.material-icons {
+            color: #2563eb;
+        }
+
+        /* Efecto Hover Glow para la lista */
+        .hover-glow:hover {
+            transform: translateX(4px);
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.98) 0%,
+                rgba(244, 247, 253, 0.86) 100%
+            );
+            border-color: color-mix(in oklch, #0f172a 18%, transparent);
+            box-shadow:
+                inset 0 2px 2px rgba(255, 255, 255, 1),
+                inset 0 -2px 4px rgba(15, 23, 42, 0.06),
+                0 14px 26px -12px rgba(15, 23, 42, 0.22);
+        }
+
+        /* Botones blancos con liquid-glass limpio (mismo cristal neutro de index.html, sin sombra azul en el botón) */
+        #show-register-company,
+        #show-cashier-login {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            border-radius: 9999px;
+            color: #000000;
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.96) 0%,
+                rgba(249, 251, 255, 0.86) 52%,
+                rgba(240, 244, 252, 0.92) 100%
+            );
+            border: 1px solid color-mix(in oklch, #0f172a 12%, transparent);
+            backdrop-filter: blur(14px) saturate(165%);
+            -webkit-backdrop-filter: blur(14px) saturate(165%);
+            box-shadow:
+                inset 0 2.5px 2px rgba(255, 255, 255, 1),
+                inset 0 -3px 5px rgba(15, 23, 42, 0.065),
+                inset 3px 0 6px rgba(255, 255, 255, 0.88),
+                inset -3px 0 6px rgba(15, 23, 42, 0.04),
+                0 0 0 1px rgba(255, 255, 255, 0.65),
+                0 14px 30px -12px rgba(15, 23, 42, 0.22),
+                0 4px 10px -3px rgba(15, 23, 42, 0.09);
+            transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 260ms ease, background 260ms ease;
+        }
+        #show-register-company::before,
+        #show-cashier-login::before {
+            content: "";
+            position: absolute;
+            inset: 1.5px;
+            border-radius: inherit;
+            background: linear-gradient(
+                132deg,
+                rgba(255, 255, 255, 0.98) 0%,
+                rgba(255, 255, 255, 0.36) 30%,
+                transparent 54%,
+                rgba(15, 23, 42, 0.045) 100%
+            );
+            pointer-events: none;
+            z-index: -1;
+        }
+        #show-register-company::after,
+        #show-cashier-login::after {
+            content: "";
+            position: absolute;
+            inset-block: -35%;
+            inset-inline-start: -50%;
+            width: 46%;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+            transform: skewX(-24deg) translateX(0);
+            opacity: 0;
+            pointer-events: none;
+            z-index: -1;
+            transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+        }
+        #show-register-company:hover,
+        #show-cashier-login:hover {
+            transform: translateY(-2px);
+            border-color: color-mix(in oklch, #0f172a 22%, transparent);
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 1) 0%,
+                rgba(249, 251, 255, 0.90) 58%,
+                rgba(237, 243, 252, 0.96) 100%
+            );
+            box-shadow:
+                inset 0 3px 2.5px rgba(255, 255, 255, 1),
+                inset 0 -3px 6px rgba(15, 23, 42, 0.085),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+                0 20px 38px -14px rgba(15, 23, 42, 0.26),
+                0 6px 14px -4px rgba(15, 23, 42, 0.10);
+        }
+        #show-register-company:hover::after,
+        #show-cashier-login:hover::after {
+            opacity: 0.95;
+            transform: skewX(-24deg) translateX(460%);
+        }
+        #show-register-company:active,
+        #show-cashier-login:active {
+            transform: translateY(0) scale(0.98);
+            box-shadow:
+                inset 0 2px 5px rgba(15, 23, 42, 0.10),
+                inset 0 -1px 2px rgba(255, 255, 255, 0.9),
+                0 6px 14px -6px rgba(15, 23, 42, 0.20);
+        }
+
+        /* Fondo derecho blanco con halos/sombras azules suaves */
+        #auth-forms-container {
+            background:
+                radial-gradient(520px 360px at 88% 10%, rgba(59, 130, 246, 0.16), transparent 68%),
+                radial-gradient(500px 380px at 12% 88%, rgba(37, 99, 235, 0.14), transparent 72%),
+                radial-gradient(360px 260px at 54% 94%, rgba(96, 165, 250, 0.12), transparent 70%),
+                linear-gradient(180deg, #ffffff 0%, #f5f8ff 100%);
+        }
+
+        /* Campos de entrada traslúcidos (manteniendo iconos por encima del blur) */
+        #login-form .relative > span.absolute,
+        #login-form .relative > button.absolute,
+        #cashier-login-form .relative > span.absolute,
+        #cashier-login-form .relative > button.absolute {
+            z-index: 3;
+        }
+        #login-form input,
+        #cashier-login-form input {
+            position: relative;
+            z-index: 1;
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(14px) saturate(165%);
+            -webkit-backdrop-filter: blur(14px) saturate(165%);
+            box-shadow:
+                inset 0 2px 3px rgba(15, 23, 42, 0.04),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.95),
+                0 0 0 1px rgba(15, 23, 42, 0.10),
+                0 10px 22px -12px rgba(15, 23, 42, 0.16);
+            transition: background-color 180ms ease, border-color 180ms ease, box-shadow 200ms ease;
+        }
+        #login-form input:focus,
+        #cashier-login-form input:focus {
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow:
+                inset 0 1.5px 2px rgba(255, 255, 255, 1),
+                0 0 0 2px rgba(37, 99, 235, 0.34),
+                0 14px 28px -12px rgba(15, 23, 42, 0.18);
+        }
+
+        /* Botones principales Entrar (Admin / Cajera) — Cristal líquido neutro idéntico a Registrar mi Empresa */
+        #login-btn,
+        #cashier-login-btn {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            border-radius: 9999px;
+            height: 46px;
+            color: #0f172a;
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.96) 0%,
+                rgba(249, 251, 255, 0.86) 52%,
+                rgba(240, 244, 252, 0.92) 100%
+            );
+            border: 1px solid color-mix(in oklch, #0f172a 12%, transparent);
+            backdrop-filter: blur(14px) saturate(165%);
+            -webkit-backdrop-filter: blur(14px) saturate(165%);
+            box-shadow:
+                inset 0 2.5px 2px rgba(255, 255, 255, 1),
+                inset 0 -3px 5px rgba(15, 23, 42, 0.065),
+                inset 3px 0 6px rgba(255, 255, 255, 0.88),
+                inset -3px 0 6px rgba(15, 23, 42, 0.04),
+                0 0 0 1px rgba(255, 255, 255, 0.65),
+                0 14px 30px -12px rgba(15, 23, 42, 0.22),
+                0 4px 10px -3px rgba(15, 23, 42, 0.09);
+            transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 260ms ease, background 260ms ease;
+        }
+        #login-btn::before,
+        #cashier-login-btn::before {
+            content: "";
+            position: absolute;
+            inset: 1.5px;
+            border-radius: inherit;
+            background: linear-gradient(
+                132deg,
+                rgba(255, 255, 255, 0.98) 0%,
+                rgba(255, 255, 255, 0.36) 30%,
+                transparent 54%,
+                rgba(15, 23, 42, 0.045) 100%
+            );
+            pointer-events: none;
+            z-index: -1;
+        }
+        #login-btn::after,
+        #cashier-login-btn::after {
+            content: "";
+            position: absolute;
+            inset-block: -35%;
+            inset-inline-start: -48%;
+            width: 46%;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+            transform: skewX(-24deg) translateX(0);
+            opacity: 0;
+            pointer-events: none;
+            z-index: -1;
+            transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+        }
+        #login-btn:hover:not(:disabled),
+        #cashier-login-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            border-color: color-mix(in oklch, #0f172a 22%, transparent);
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 1) 0%,
+                rgba(249, 251, 255, 0.90) 58%,
+                rgba(237, 243, 252, 0.96) 100%
+            );
+            box-shadow:
+                inset 0 3px 2.5px rgba(255, 255, 255, 1),
+                inset 0 -3px 6px rgba(15, 23, 42, 0.085),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+                0 20px 38px -14px rgba(15, 23, 42, 0.26),
+                0 6px 14px -4px rgba(15, 23, 42, 0.10);
+        }
+        #login-btn:hover:not(:disabled)::after,
+        #cashier-login-btn:hover:not(:disabled)::after {
+            opacity: 0.95;
+            transform: skewX(-24deg) translateX(460%);
+        }
+        #login-btn:active:not(:disabled),
+        #cashier-login-btn:active:not(:disabled) {
+            transform: translateY(0) scale(0.98);
+            box-shadow:
+                inset 0 2px 5px rgba(15, 23, 42, 0.10),
+                inset 0 -1px 2px rgba(255, 255, 255, 0.9),
+                0 6px 14px -6px rgba(15, 23, 42, 0.20);
+        }
+
+        /* Tarjetas informativas del tour con efecto cristal blanco y sombra azul */
+        [id^="tour-"] > div.bg-white {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(18px) saturate(165%);
+            -webkit-backdrop-filter: blur(18px) saturate(165%);
+            box-shadow:
+                inset 0 2px 1.5px rgba(255, 255, 255, 1),
+                inset 0 -2px 4px rgba(37, 99, 235, 0.05),
+                0 16px 34px -14px rgba(37, 99, 235, 0.26);
+        }
+
+        /* Cápsula Liquid-Glass para Servidores Nexus Online y Tasa BCV (estática, sin hover) */
+        .status-glass-pill {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            max-width: 440px;
+            padding: 0.62rem 1.35rem;
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.92) 0%,
+                rgba(249, 251, 255, 0.72) 54%,
+                rgba(241, 245, 252, 0.84) 100%
+            );
+            border: 1px solid color-mix(in oklch, #0f172a 11%, transparent);
+            backdrop-filter: blur(14px) saturate(170%);
+            -webkit-backdrop-filter: blur(14px) saturate(170%);
+            box-shadow:
+                inset 0 2.5px 2px rgba(255, 255, 255, 1),
+                inset 0 -3px 5px rgba(15, 23, 42, 0.06),
+                inset 2px 0 5px rgba(255, 255, 255, 0.85),
+                inset -2px 0 5px rgba(15, 23, 42, 0.04),
+                0 0 0 1px rgba(255, 255, 255, 0.65),
+                0 14px 28px -12px rgba(15, 23, 42, 0.20),
+                0 4px 10px -3px rgba(15, 23, 42, 0.08);
+        }
+        .status-glass-pill::before {
+            content: "";
+            position: absolute;
+            inset: 1px;
+            border-radius: inherit;
+            background: linear-gradient(
+                128deg,
+                rgba(255, 255, 255, 0.98) 0%,
+                rgba(255, 255, 255, 0.28) 36%,
+                transparent 60%,
+                rgba(15, 23, 42, 0.04) 100%
+            );
+            pointer-events: none;
+            z-index: -1;
+        }
+        .status-glass-pill .h-3 {
+            height: 16px;
+            background: linear-gradient(180deg, transparent, rgba(15, 23, 42, 0.16), transparent);
+        }
+
+        /* Tarjeta de descripción del tour: sólida abajo y se desvanece suavemente hacia arriba cerca de la mitad */
+        .tour-fade-card {
+            position: relative;
+            isolation: isolate;
+            padding: 1rem 1.4rem 1.35rem;
+            border-radius: 1rem;
+            background: transparent;
+            &::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                border-radius: inherit;
+                background: linear-gradient(
+                    0deg,
+                    rgba(255, 255, 255, 0.94) 0%,
+                    rgba(255, 255, 255, 0.62) 38%,
+                    rgba(255, 255, 255, 0) 76%
+                );
+                border: 1px solid color-mix(in oklch, #0f172a 8%, transparent);
+                border-top-color: transparent;
+                box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.22);
+                -webkit-mask-image: linear-gradient(to top, #000 0%, #000 28%, rgba(0, 0, 0, 0.45) 52%, transparent 78%);
+                mask-image: linear-gradient(to top, #000 0%, #000 28%, rgba(0, 0, 0, 0.45) 52%, transparent 78%);
+                pointer-events: none;
+                z-index: -1;
+            }
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(15, 23, 42, 0.42);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50; 
+        }
+        .modal-content {
+            background-color: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px) saturate(150%);
+            -webkit-backdrop-filter: blur(16px) saturate(150%);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.25);
+            transform: translateY(-50px);
+            transition: transform 0.3s ease-out;
+        }
+        .modal-overlay.open .modal-content {
+            transform: translateY(0);
+        }
+
+        /* Transición suave para la ilustración/logo superior */
+        @keyframes headerSwapIn {
+            from { opacity: 0.15; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        #auth-header-img.header-swap-in {
+            animation: headerSwapIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Scrollbar elegante para el contenedor de formularios */
+        #auth-forms-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        #auth-forms-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #auth-forms-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        #auth-forms-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Adaptación responsiva para pantallas pequeñas / móviles */
+        @media (max-width: 860px) {
+            html, body {
+                height: auto;
+                min-height: 100dvh;
+                overflow-x: hidden;
+                overflow-y: auto;
+            }
+            #app-content > div.flex-row {
+                flex-direction: column;
+                min-height: 100dvh;
+            }
+            #side-panel,
+            #auth-forms-container {
+                width: 100%;
+                height: auto;
+                max-height: none;
+                overflow-y: visible;
+            }
+            #auth-forms-container {
+                order: -1;
+                padding: 3rem 1.25rem 2rem;
+            }
+            #auth-header-img {
+                width: 136px;
+                height: 136px;
+                margin-top: 0.5rem;
+            }
+            #side-panel {
+                border-right: none;
+                border-top: 1px solid rgba(37, 99, 235, 0.12);
+                box-shadow: 0 -10px 30px -12px rgba(37, 99, 235, 0.16);
+                padding: 2rem 1.25rem;
+            }
+            .status-glass-pill {
+                flex-wrap: wrap;
+                gap: 0.5rem 0.9rem;
+                justify-content: center;
+                padding: 0.6rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="app-bg flex min-h-screen font-sans m-0 p-0 overflow-hidden">
+
+    <div style="-webkit-app-region: drag; position: fixed; top: 0; left: 0; width: 100%; height: 40px; z-index: 9999; display: flex; justify-content: flex-end; align-items: flex-start; padding: 12px 15px 0 0;">
+        <div style="-webkit-app-region: no-drag; display: flex; gap: 8px;">
+            <button id="btn-minimize-custom" style="background: transparent; border: none; color: #2563eb; cursor: pointer; padding: 4px 10px; border-radius: 6px; transition: background 0.2s;" onmouseover="this.style.background='rgba(37,99,235,0.1)'" onmouseout="this.style.background='transparent'">
+                <span class="material-icons" style="font-size: 20px;">remove</span>
+            </button>
+            <button id="btn-close-custom" style="background: transparent; border: none; color: #2563eb; cursor: pointer; padding: 4px 10px; border-radius: 6px; transition: all 0.2s;" onmouseover="this.style.background='#ef4444'; this.style.color='white'" onmouseout="this.style.background='transparent'; this.style.color='#2563eb'">
+                <span class="material-icons" style="font-size: 20px;">close</span>
+            </button>
+        </div>
+    </div>
+    
+    <div id="app-loading" class="flex flex-col items-center justify-center min-h-screen w-full bg-white z-50">
+        <div class="spinner mb-4"></div>
+        <p class="text-gray-600 text-sm font-medium">Cargando ecosistema...</p>
+    </div>
+
+    <div id="app-content" class="hidden w-full min-h-screen">
+        
+        <div class="flex flex-row w-full min-h-screen bg-white">
+            
+            <div id="side-panel" class="side-panel flex w-5/12 px-8 py-10 flex-col justify-between items-center text-white shadow-[10px_0_30px_rgba(0,0,0,0.1)] relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-48 h-48 bg-white opacity-5 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none"></div>
+                <div class="absolute bottom-0 left-0 w-56 h-56 bg-blue-300 opacity-20 rounded-full blur-3xl -ml-12 -mb-12 pointer-events-none"></div>
+
+                <div class="w-full relative z-10 mt-2">
+                    <h2 class="text-3xl font-extrabold mb-3 text-left w-full border-b border-blue-400/50 pb-2 tracking-tight">NEXUS POS</h2>
+                    <p class="text-sm text-left opacity-90 mb-4 font-light">
+                        La gestión ágil que tu negocio merece.
+                    </p>
+                    
+                    <ul class="space-y-2.5 text-left mb-4">
+                        <li id="btn-tour-inventario" class="flex items-center bg-white/5 p-2.5 rounded-xl border border-white/10 backdrop-blur-sm transition-all duration-300 hover-glow cursor-pointer select-none">
+                            <i class="material-icons mr-3 text-yellow-300 text-lg">check_circle</i>
+                            <span class="font-semibold text-[13px]">Inventario y Precios Inteligentes</span>
+                        </li>
+                        <li id="btn-tour-modulos" class="flex items-center bg-white/5 p-2.5 rounded-xl border border-white/10 backdrop-blur-sm transition-all duration-300 hover-glow cursor-pointer select-none">
+                            <i class="material-icons mr-3 text-yellow-300 text-lg">check_circle</i>
+                            <span class="font-semibold text-[13px]">Aplicación Móvil Remota</span>
+                        </li>
+                        <li id="btn-tour-reportes" class="flex items-center bg-white/5 p-2.5 rounded-xl border border-white/10 backdrop-blur-sm transition-all duration-300 hover-glow cursor-pointer select-none">
+                            <i class="material-icons mr-3 text-yellow-300 text-lg">check_circle</i>
+                            <span class="font-semibold text-[13px]">Estadísticas Específicas (BI)</span>
+                        </li>
+                        <li id="btn-tour-soporte" class="flex items-center bg-white/5 p-2.5 rounded-xl border border-white/10 backdrop-blur-sm transition-all duration-300 hover-glow cursor-pointer select-none">
+                            <i class="material-icons mr-3 text-yellow-300 text-lg">check_circle</i>
+                            <span class="font-semibold text-[13px]">Multi-Sucursal e Híbrido Offline</span>
+                        </li>
+                    </ul>
+
+                    <div class="flex items-center justify-start opacity-80 mt-2">
+                        <div class="flex -space-x-2 mr-3">
+                            <div class="w-6 h-6 rounded-full bg-blue-200 border border-white flex justify-center items-center"><i class="material-icons text-[12px] text-blue-600">store</i></div>
+                            <div class="w-6 h-6 rounded-full bg-yellow-200 border border-white flex justify-center items-center"><i class="material-icons text-[12px] text-yellow-600">restaurant</i></div>
+                            <div class="w-6 h-6 rounded-full bg-green-200 border border-white flex justify-center items-center"><i class="material-icons text-[12px] text-green-600">local_mall</i></div>
+                        </div>
+                        <span class="text-[11px] font-medium">+500 empresas operando</span>
+                    </div>
+                </div>
+
+                <div class="w-full mt-5 pt-4 border-t border-blue-400/50 space-y-2 relative z-10">
+                    <p class="text-xs font-semibold text-gray-200">¿Eres nuevo? ¡Comienza ahora!</p>
+                    <a href="#" id="show-register-company" class="w-full block text-center bg-white text-black py-2.5 px-4 rounded-xl hover:bg-gray-50 transition-all font-normal border border-white shadow-lg hover:shadow-xl hover:-translate-y-0.5 text-sm">
+                        <i class="material-icons align-middle mr-2 text-[18px]">storefront</i>Registrar mi Empresa
+                    </a>
+                    <p class="text-xs font-semibold text-gray-200 pt-1">¿Ya tienes tu cuenta de cajera?</p>
+                    <a href="#" id="show-cashier-login" class="w-full block text-center bg-white text-black py-2.5 px-4 rounded-xl hover:bg-gray-50 transition-all font-normal border border-white shadow-lg hover:shadow-xl hover:-translate-y-0.5 text-sm">
+                        <i class="material-icons align-middle mr-2 text-[18px]">person_pin</i>Inicia Sesión Como Cajera
+                    </a>
+                    
+                    <div class="text-center pt-3 opacity-60 text-[11px]">
+                        Parte del ecosistema <span class="font-bold">Nexus Business</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="auth-forms-container" class="w-7/12 relative flex flex-col justify-start items-center px-6 sm:px-12 pt-6 pb-8 bg-gray-50 h-screen max-h-screen overflow-y-auto">
+                
+                <img id="auth-header-img" src="../assets/image_57357170-Photoroom-diciembre.png" alt="NEXUS POS Logo" class="w-44 h-44 object-contain mt-6 -mb-2 drop-shadow-sm flex-shrink-0">
+                
+                <div id="login-container" class="w-full max-w-md flex-grow flex flex-col justify-center">
+                    <div class="text-center mb-5">
+                        <span class="text-blue-600 text-xs font-bold uppercase tracking-wider">¡Bienvenido de vuelta!</span>
+                        <h1 class="text-2xl font-bold text-gray-800 mt-1">Inicia Sesión Administrador</h1>
+                    </div>
+                    <form id="login-form" class="w-full">
+                        <div class="mb-4">
+                            <label for="login-email" class="block text-gray-700 text-sm font-normal mb-1.5 ml-1 text-left">Correo Electrónico</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                    <i class="material-icons text-gray-400 text-lg">email</i>
+                                </span>
+                                <input type="email" id="login-email" name="email" class="w-full pl-10 pr-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" required>
+                            </div>
+                        </div>
+                        <div class="mb-5">
+                            <label for="login-password" class="block text-gray-700 text-sm font-normal mb-1.5 ml-1 text-left">Contraseña</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                    <i class="material-icons text-gray-400 text-lg">lock</i>
+                                </span>
+                                <input type="password" id="login-password" name="password" class="w-full pl-10 pr-10 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" required>
+                                <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none" onclick="togglePasswordVisibility('login-password', this)">
+                                    <i class="material-icons text-gray-400 text-lg hover:text-gray-600 transition">visibility_off</i>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="submit" id="login-btn" class="w-full bg-blue-600 text-white py-2.5 px-4 rounded-xl hover:bg-blue-700 transition-all font-normal shadow-lg shadow-blue-200 active:scale-[0.98] text-sm flex justify-center items-center h-10">
+                            <span id="login-btn-text">Entrar</span>
+                            <span id="login-btn-spinner" class="btn-spinner hidden"></span>
+                        </button>
+                    </form>
+                    
+                    <div class="mt-4 text-center w-full">
+                        <a href="#" id="show-forgot-password-modal" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition">¿Olvidaste tu correo o tu contraseña?</a>
+                    </div>
+                </div>
+
+                <div id="register-container" class="hidden w-full max-w-md flex-grow flex flex-col justify-center">
+                    <h1 class="text-2xl font-bold text-center text-gray-800 mb-4">Crear Cuenta Personal</h1>
+                    <p class="text-red-500 text-xs mb-4 bg-red-50 p-3 rounded-xl border border-red-100">Opción no disponible: Solo se permite el registro de Administradores de Empresa.</p>
+                    <div class="mt-3 text-center w-full">
+                        <a href="#" id="show-login" class="text-blue-600 text-sm font-semibold hover:underline">Volver al Inicio de Sesión</a>
+                    </div>
+                </div>
+
+                <div id="register-company-container" class="hidden w-full max-w-md my-auto py-2 flex flex-col justify-center">
+                    <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">Registrar mi Empresa</h1>
+                    <div class="flex items-center justify-center gap-2 mb-4 text-[11px] font-bold">
+                        <span id="step-badge-1" class="px-2.5 py-1 rounded-full bg-blue-600 text-white transition-all">1. Datos de la Empresa</span>
+                        <span class="text-gray-300">—</span>
+                        <span id="step-badge-2" class="px-2.5 py-1 rounded-full bg-gray-200 text-gray-500 transition-all">2. Administrador y Acceso</span>
+                    </div>
+                    <form id="register-company-form" class="w-full" novalidate>
+                        <div id="register-step-1">
+                            <div class="mb-3">
+                                <label for="company-name" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Nombre de la Empresa</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                        <i class="material-icons text-gray-400 text-lg">business</i>
+                                    </span>
+                                    <input type="text" id="company-name" name="companyName" class="w-full pl-10 pr-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder='Ej. Inversiones Nexus C.A.' maxlength="120" required>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                                <div>
+                                    <label for="company-rif-number" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">RIF</label>
+                                    <div class="flex">
+                                        <select id="company-rif-type" name="rifType" class="px-2 py-2 bg-gray-100 border border-r-0 border-gray-200 rounded-l-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-bold text-gray-700">
+                                            <option value="J">J</option>
+                                            <option value="V">V</option>
+                                            <option value="E">E</option>
+                                            <option value="G">G</option>
+                                            <option value="C">C</option>
+                                        </select>
+                                        <input type="text" id="company-rif-number" name="rifNumber" class="w-full px-2.5 py-2 bg-white border border-gray-200 rounded-r-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="12345678-9" maxlength="12" required>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="company-city" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Ciudad</label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-2.5">
+                                            <i class="material-icons text-gray-400 text-base">location_city</i>
+                                        </span>
+                                        <input type="text" id="company-city" name="city" class="w-full pl-8 pr-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="Ej. Caracas" maxlength="80" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="company-business-type" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Tipo de Negocio</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                        <i class="material-icons text-gray-400 text-lg">storefront</i>
+                                    </span>
+                                    <select id="company-business-type" name="businessType" class="w-full pl-10 pr-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm text-gray-700" required>
+                                        <option value="">Seleccione el rubro del negocio...</option>
+                                        <option value="Abasto / Supermercado">Abasto / Supermercado</option>
+                                        <option value="Fruver / Charcutería / Carnicería">Fruver / Charcutería / Carnicería</option>
+                                        <option value="Restaurante / Comida Rápida / Café">Restaurante / Comida Rápida / Café</option>
+                                        <option value="Farmacia / Salud">Farmacia / Salud</option>
+                                        <option value="Ferretería / Construcción">Ferretería / Construcción</option>
+                                        <option value="Tienda de Ropa / Calzado">Tienda de Ropa / Calzado</option>
+                                        <option value="Licorería / Bodegón">Licorería / Bodegón</option>
+                                        <option value="Tecnología / Electrónica">Tecnología / Electrónica</option>
+                                        <option value="Papelería / Librería">Papelería / Librería</option>
+                                        <option value="Distribuidora / Mayorista">Distribuidora / Mayorista</option>
+                                        <option value="Servicios / Profesional">Servicios / Profesional</option>
+                                        <option value="Otro">Otro</option>
+                                    </select>
+                                </div>
+                                <div id="company-business-type-other-wrap" class="mt-2 hidden">
+                                    <input type="text" id="company-business-type-other" name="businessTypeOther" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="Especifique el tipo de negocio" maxlength="80">
+                                </div>
+                            </div>
+
+                            <button type="button" id="btn-register-next-step" class="w-full bg-blue-600 text-white py-2.5 px-4 rounded-xl hover:bg-blue-700 transition-all font-bold shadow-lg shadow-blue-200 active:scale-[0.98] text-sm flex items-center justify-center gap-1.5">
+                                <span>Continuar</span>
+                                <i class="material-icons text-base">arrow_forward</i>
+                            </button>
+                        </div>
+
+                        <div id="register-step-2" class="hidden">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2.5">
+                                <div>
+                                    <label for="company-admin-name" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Nombre del Administrador</label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-2.5">
+                                            <i class="material-icons text-gray-400 text-base">person</i>
+                                        </span>
+                                        <input type="text" id="company-admin-name" name="adminName" class="w-full pl-8 pr-2.5 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="Ej. Carlos Mendoza" maxlength="100" required>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="company-phone" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Número de Teléfono</label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-2.5">
+                                            <i class="material-icons text-gray-400 text-base">phone</i>
+                                        </span>
+                                        <input type="tel" id="company-phone" name="phone" class="w-full pl-8 pr-2.5 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="Ej. +58 412-1234567" maxlength="25" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-2.5">
+                                <label for="company-admin-email" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">
+                                    Correo Electrónico 
+                                    <span class="font-normal text-[10px] text-gray-500">(Corporativo)</span>
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                        <i class="material-icons text-gray-400 text-lg">email</i>
+                                    </span>
+                                    <input type="email" id="company-admin-email" name="adminEmail" class="w-full pl-10 pr-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="correo@miempresa.com" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-2.5">
+                                <label for="company-admin-password" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Contraseña (Admin)</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                        <i class="material-icons text-gray-400 text-lg">lock</i>
+                                    </span>
+                                    <input type="password" id="company-admin-password" name="adminPassword" class="w-full pl-10 pr-10 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="Mínimo 8 caracteres" required oninput="checkPasswordStrength(this.value)">
+                                    <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none" onclick="togglePasswordVisibility('company-admin-password', this)">
+                                        <i class="material-icons text-gray-400 text-lg hover:text-gray-600 transition">visibility_off</i>
+                                    </button>
+                                </div>
+                                <div id="password-strength-container" class="mt-2 hidden">
+                                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 mb-1.5">
+                                        <div id="strength-bar" class="h-full bg-gray-300 transition-all duration-500 ease-out" style="width: 0%"></div>
+                                    </div>
+                                    <ul class="grid grid-cols-3 gap-1" id="password-requirements">
+                                        <li id="req-length" class="flex items-center gap-1 text-[11px] text-gray-500 transition-colors">
+                                            <i class="material-icons text-[13px]">close</i> 8+ chars
+                                        </li>
+                                        <li id="req-uppercase" class="flex items-center gap-1 text-[11px] text-gray-500 transition-colors">
+                                            <i class="material-icons text-[13px]">close</i> 1 mayúscula
+                                        </li>
+                                        <li id="req-special" class="flex items-center gap-1 text-[11px] text-gray-500 transition-colors">
+                                            <i class="material-icons text-[13px]">close</i> 1 especial
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="company-admin-password-confirm" class="block text-gray-700 text-xs font-bold mb-1 ml-1 text-left">Confirmar Contraseña</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                        <i class="material-icons text-gray-400 text-lg">lock_outline</i>
+                                    </span>
+                                    <input type="password" id="company-admin-password-confirm" name="adminPasswordConfirm" class="w-full pl-10 pr-10 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition text-sm" placeholder="Repite tu contraseña" required>
+                                    <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none" onclick="togglePasswordVisibility('company-admin-password-confirm', this)">
+                                        <i class="material-icons text-gray-400 text-lg hover:text-gray-600 transition">visibility_off</i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mb-3 bg-blue-50/80 border border-blue-100 rounded-xl p-2.5 text-left space-y-2">
+                                <div class="flex items-start gap-2.5">
+                                    <input type="checkbox" id="company-accept-terms" name="acceptedTerms" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer flex-shrink-0">
+                                    <div class="text-xs text-gray-700 leading-snug">
+                                        <label for="company-accept-terms" class="cursor-pointer select-none">Acepto los Términos y Condiciones.</label>
+                                        <a href="https://api.nexusposgobal.com/politicas_privacidad" id="link-politicas-privacidad" class="text-blue-600 font-bold underline hover:text-blue-800 inline-flex items-center gap-0.5 ml-1" title="Abrir políticas de privacidad en el navegador predeterminado">
+                                            Ver Políticas de Privacidad
+                                            <i class="material-icons text-[13px]">open_in_new</i>
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-2.5 pt-2 border-t border-blue-100">
+                                    <input type="checkbox" id="company-accept-membership" name="acceptedMembership" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer flex-shrink-0">
+                                    <div class="text-xs text-gray-700 leading-snug">
+                                        <label for="company-accept-membership" class="cursor-pointer select-none">Acepto el Contrato de Membresía.</label>
+                                        <a href="https://api.nexusposgobal.com/contrato_licenciamiento_menbresia" id="link-contrato-membresia" class="text-blue-600 font-bold underline hover:text-blue-800 inline-flex items-center gap-0.5 ml-1" title="Abrir contrato de membresía en el navegador predeterminado">
+                                            Ver Contrato de Membresía
+                                            <i class="material-icons text-[13px]">open_in_new</i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex gap-2">
+                                <button type="button" id="btn-register-prev-step" class="w-1/3 bg-gray-100 text-gray-700 py-2.5 px-3 rounded-xl hover:bg-gray-200 transition-all font-bold text-sm flex items-center justify-center gap-1">
+                                    <i class="material-icons text-base">arrow_back</i>
+                                    <span>Atrás</span>
+                                </button>
+                                <button type="submit" id="register-company-btn" class="w-2/3 bg-green-600 text-white py-2.5 px-4 rounded-xl hover:bg-green-700 transition-all font-bold shadow-lg shadow-green-200 active:scale-[0.98] text-sm">Registrar Empresa</button>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="mt-3 text-center w-full">
+                        <a href="#" id="show-login-from-company-register" class="text-blue-600 text-xs font-semibold hover:underline">¿Ya tienes empresa? Inicia Sesión</a>
+                    </div>
+                </div>
+
+                <div id="cashier-login-container" class="hidden w-full max-w-md flex-grow flex flex-col justify-center">
+                    <h1 class="text-2xl font-bold text-center text-gray-800 mb-5">Inicia Sesión Como Cajera</h1>
+                    <form id="cashier-login-form" class="w-full">
+                        <div class="mb-4">
+                            <label for="cashier-email" class="block text-gray-700 text-sm font-bold mb-1.5 ml-1 text-left">Correo de Cajera</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                    <i class="material-icons text-gray-400 text-lg">email</i>
+                                </span>
+                                <input type="email" id="cashier-email" name="email" class="w-full pl-10 pr-3 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 shadow-sm transition text-sm" required>
+                            </div>
+                        </div>
+                        <div class="mb-5">
+                            <label for="cashier-password" class="block text-gray-700 text-sm font-bold mb-1.5 ml-1 text-left">Contraseña</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                    <i class="material-icons text-gray-400 text-lg">lock</i>
+                                </span>
+                                <input type="password" id="cashier-password" name="password" class="w-full pl-10 pr-10 py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 shadow-sm transition text-sm" required>
+                                <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none" onclick="togglePasswordVisibility('cashier-password', this)">
+                                    <i class="material-icons text-gray-400 text-lg hover:text-gray-600 transition">visibility_off</i>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="submit" id="cashier-login-btn" class="w-full bg-yellow-500 text-white py-2.5 px-4 rounded-xl hover:bg-yellow-600 transition-all font-bold shadow-lg shadow-yellow-200 active:scale-[0.98] text-sm">Entrar como Cajera</button>
+                    </form>
+                    <div class="mt-4 text-center w-full">
+                        <a href="#" id="show-login-from-cashier-login" class="text-blue-600 text-xs font-semibold hover:underline">Volver al Inicio de Sesión (Admin)</a>
+                    </div>
+                </div>
+
+
+                <div id="tour-inventario-container" class="hidden w-full max-w-md flex-grow flex flex-col justify-center relative">
+                    <div class="text-left mb-3 mt-2">
+                        <h1 class="text-2xl font-bold text-gray-800">Inventario y Precios Inteligentes</h1>
+                        <a href="#" class="btn-return-login inline-flex items-center mt-2 text-[11px] font-bold text-gray-400 hover:text-blue-600 transition uppercase tracking-wider">
+                            <i class="material-icons text-[14px] mr-1">arrow_back</i> Volver al Inicio
+                        </a>
+                    </div>
+                    <div class="tour-fade-card text-sm text-gray-600 text-justify leading-relaxed">
+                        Domina tu catálogo con precisión y cumple con la normativa legal vigente sin esfuerzo. Nuestro motor de inventario calcula automáticamente los precios finales basándose en tu costo, aplicando de inmediato los distintos tipos de IVA y generando alertas preventivas si excedes el margen máximo permitido por la SUNDDE. Además, su arquitectura multimoneda sincroniza tus valores con la tasa BCV en tiempo real, protegiendo tu stock y tus precios incluso sin conexión a internet.
+                    </div>
+                </div>
+
+                <div id="tour-modulos-container" class="hidden w-full max-w-md flex-grow flex flex-col justify-center relative">
+                    <div class="text-left mb-3 mt-2">
+                        <h1 class="text-2xl font-bold text-gray-800">Aplicación Móvil Remota</h1>
+                        <a href="#" class="btn-return-login inline-flex items-center mt-2 text-[11px] font-bold text-gray-400 hover:text-blue-600 transition uppercase tracking-wider">
+                            <i class="material-icons text-[14px] mr-1">arrow_back</i> Volver al Inicio
+                        </a>
+                    </div>
+                    <div class="tour-fade-card text-sm text-gray-600 text-justify leading-relaxed">
+                        Lleva el control de tu negocio en la palma de tu mano con la app móvil de NEXUS POS. Puedes habilitar tu teléfono en <strong>modo Cajera</strong> para agilizar cobros y facturar desde cualquier punto de la tienda, <strong>cambiar precios de forma remota</strong> al instante sin estar frente a la computadora, y consultar <strong>estadísticas específicas</strong> de tus ventas, márgenes y movimiento diario desde donde te encuentres, con sincronización directa al sistema principal.
+                    </div>
+                </div>
+
+                <div id="tour-reportes-container" class="hidden w-full max-w-md flex-grow flex flex-col justify-center relative">
+                    <div class="text-left mb-3 mt-2">
+                        <h1 class="text-2xl font-bold text-gray-800">Estadísticas Específicas (BI)</h1>
+                        <a href="#" class="btn-return-login inline-flex items-center mt-2 text-[11px] font-bold text-gray-400 hover:text-blue-600 transition uppercase tracking-wider">
+                            <i class="material-icons text-[14px] mr-1">arrow_back</i> Volver al Inicio
+                        </a>
+                    </div>
+                    <div class="tour-fade-card text-sm text-gray-600 text-justify leading-relaxed">
+                        Convierte cada venta en decisiones estratégicas con nuestro módulo de inteligencia de negocios (BI). Analiza métricas específicas en tiempo real: rentabilidad neta por producto y categoría, artículos de mayor rotación, comparativas entre períodos, desempeño por cajera o sucursal y desglose exacto de métodos de pago e impuestos. Todo presentado en paneles claros para identificar oportunidades de crecimiento al instante.
+                    </div>
+                </div>
+
+                <div id="tour-soporte-container" class="hidden w-full max-w-md flex-grow flex flex-col justify-center relative">
+                    <div class="text-left mb-3 mt-2">
+                        <h1 class="text-2xl font-bold text-gray-800">Multi-Sucursal e Híbrido Offline</h1>
+                        <a href="#" class="btn-return-login inline-flex items-center mt-2 text-[11px] font-bold text-gray-400 hover:text-blue-600 transition uppercase tracking-wider">
+                            <i class="material-icons text-[14px] mr-1">arrow_back</i> Volver al Inicio
+                        </a>
+                    </div>
+                    <div class="tour-fade-card text-sm text-gray-600 text-justify leading-relaxed">
+                        Escala tu operación sin límites gracias a una gestión centralizada de múltiples sedes con inventarios, roles de Administrador y Cajera y reportes consolidados por sucursal. Su arquitectura híbrida (base de datos local SQLite + respaldo en la nube) garantiza que tu negocio nunca se detenga: sigue facturando con total fluidez aunque falle internet y sincroniza cada operación automáticamente al recuperar conexión.
+                    </div>
+                </div>
+
+                <div class="w-full mt-auto pt-4 border-t border-gray-200/60 flex flex-col items-center gap-3">
+                    
+                    <div class="w-full flex justify-center items-center gap-6 opacity-60">
+                        <div class="flex items-center" title="Sistema Homologado">
+                            <i class="material-icons text-[16px] mr-1">verified_user</i>
+                            <span class="text-[10px] font-semibold uppercase">Homologado</span>
+                        </div>
+                        <div class="flex items-center" title="Encriptación de datos">
+                            <i class="material-icons text-[16px] mr-1">lock</i>
+                            <span class="text-[10px] font-semibold uppercase">Seguro</span>
+                        </div>
+                        <div class="flex items-center" title="Soporte Técnico Activo">
+                            <i class="material-icons text-[16px] mr-1">support_agent</i>
+                            <span class="text-[10px] font-semibold uppercase">Soporte 24/7</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center items-center gap-5 w-full opacity-80">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.6)]"></span>
+                            <span class="text-[10px] text-gray-600 font-bold uppercase tracking-wide">Servidores Nexus Online</span>
+                        </div>
+                        <div class="h-3 w-px bg-gray-400/40"></div>
+                        <div class="flex items-center gap-1">
+                            <i class="material-icons text-[14px] text-green-600">attach_money</i>
+                            <span class="text-[10px] font-bold text-gray-700 uppercase tracking-wide">Tasa BCV: <span id="tasa-bcv-display" class="text-blue-700">Cargando...</span></span>
+                        </div>
+                    </div>
+
+                </div>
+        </div>
+    </div>
+    
+    <div id="message-box" class="message-box"></div>
+
+    <div id="forgot-password-modal" class="modal-overlay hidden">
+        <div class="modal-content w-11/12 max-w-sm rounded-2xl p-6">
+            <h2 class="text-xl font-bold mb-2 text-gray-800">Recuperar Contraseña</h2>
+            <p class="text-gray-500 mb-5 text-xs">Ingresa el correo electrónico asociado a tu cuenta para recibir un enlace de restablecimiento.</p>
+            <form id="forgot-password-form">
+                <div class="mb-5">
+                    <label for="forgot-email" class="block text-gray-700 text-sm font-bold mb-1.5 ml-1 text-left">Correo Electrónico</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                            <i class="material-icons text-gray-400 text-lg">email</i>
+                        </span>
+                        <input type="email" id="forgot-email" name="email" class="w-full pl-10 pr-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" required>
+                    </div>
+                </div>
+                <div class="flex flex-col-reverse sm:flex-row justify-end space-y-2 space-y-reverse sm:space-y-0 sm:space-x-2">
+                    <button type="button" id="close-forgot-password-modal" class="px-5 py-2 text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition font-semibold w-full sm:w-auto text-sm">Cancelar</button>
+                    <button type="submit" id="send-reset-email-btn" class="px-5 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-bold w-full sm:w-auto shadow-md text-sm">
+                        <span id="send-reset-text">Enviar Enlace</span>
+                        <span id="send-reset-spinner" class="spinner w-4 h-4 border-white border-l-blue-500 ml-2 hidden"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="confirm-register-modal" class="modal-overlay hidden">
+        <div class="modal-content w-11/12 max-w-sm sm:max-w-md rounded-2xl p-6">
+            <h2 class="text-xl font-bold mb-2 text-gray-800">Confirmación de Datos</h2>
+            <p class="text-gray-500 mb-4 text-xs">Por favor, confirme que sus datos sean los siguientes:</p>
+            
+            <div class="bg-gray-50 rounded-xl p-4 mb-4 border border-gray-200 text-left space-y-2.5 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Nombre de la Empresa:</span>
+                        <span id="confirm-company-name-val" class="text-gray-800 font-bold text-sm block break-words"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">RIF:</span>
+                        <span id="confirm-company-rif-val" class="text-gray-800 font-bold text-sm block"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Tipo de Negocio:</span>
+                        <span id="confirm-company-business-type-val" class="text-gray-800 font-bold text-sm block break-words"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Ciudad:</span>
+                        <span id="confirm-company-city-val" class="text-gray-800 font-bold text-sm block"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Administrador:</span>
+                        <span id="confirm-admin-name-val" class="text-gray-800 font-bold text-sm block break-words"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Teléfono:</span>
+                        <span id="confirm-admin-phone-val" class="text-gray-800 font-bold text-sm block"></span>
+                    </div>
+                </div>
+                <div class="pt-1 border-t border-gray-200">
+                    <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Correo Electrónico (Admin):</span>
+                    <span id="confirm-admin-email-val" class="text-blue-600 font-bold text-sm block break-all"></span>
+                </div>
+                <div>
+                    <span class="text-gray-400 block font-semibold text-[11px] mb-0.5">Contraseña (Admin):</span>
+                    <div class="flex items-center justify-between">
+                        <span id="confirm-admin-password-val" class="text-gray-800 font-mono text-sm tracking-widest font-bold">••••••••</span>
+                        <button type="button" id="toggle-confirm-password-btn" class="text-xs text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 focus:outline-none ml-2">
+                            <i class="material-icons text-sm" id="toggle-confirm-password-icon">visibility</i>
+                            <span id="toggle-confirm-password-label">Ver</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="pt-1 border-t border-gray-200 flex items-center gap-1.5 text-green-700 font-semibold text-[11px]">
+                    <i class="material-icons text-sm">verified</i>
+                    <span>Términos, Condiciones, Políticas de Privacidad y Contrato de Membresía aceptados</span>
+                </div>
+            </div>
+
+            <!-- Alerta por si el dominio del correo no coincide o tiene advertencia -->
+            <div id="confirm-email-domain-alert" class="hidden mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-left">
+                <div class="flex items-start gap-2.5">
+                    <i class="material-icons text-amber-500 text-lg flex-shrink-0 mt-0.5">warning_amber</i>
+                    <div class="text-xs text-amber-900">
+                        <p class="font-bold mb-0.5" id="confirm-email-alert-title">Verificación de Correo</p>
+                        <p id="confirm-email-alert-text" class="text-[11px] text-amber-800 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row justify-end space-y-2 space-y-reverse sm:space-y-0 sm:space-x-2">
+                <button type="button" id="close-confirm-register-modal" class="px-5 py-2 text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition font-semibold w-full sm:w-auto text-sm">Cancelar</button>
+                <button type="button" id="ignore-email-warning-btn" class="hidden px-4 py-2 text-amber-800 bg-amber-100 border border-amber-300 rounded-xl hover:bg-amber-200 transition font-bold w-full sm:w-auto text-sm">Ignorar</button>
+                <button type="button" id="submit-confirm-register-btn" class="px-5 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 transition font-bold w-full sm:w-auto shadow-md text-sm flex items-center justify-center">
+                    <span id="confirm-register-text">Confirmo, registrar empresa</span>
+                    <span id="confirm-register-spinner" class="spinner w-4 h-4 border-white border-l-green-400 ml-2 hidden"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="verify-email-modal" class="modal-overlay hidden">
+        <div class="modal-content w-11/12 max-w-sm rounded-2xl p-6 text-center">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 text-blue-600 mb-4 border border-blue-100">
+                <i class="material-icons text-4xl">mark_email_unread</i>
+            </div>
+            <h2 class="text-xl font-bold mb-2 text-gray-800">Verifica tu correo electrónico</h2>
+            <p class="text-gray-500 mb-5 text-sm">Por favor, entra a tu bandeja de entrada y abre el correo de soporte de <b>Nexus POS</b> para confirmar la dirección <span id="verify-email-address" class="font-bold text-gray-700"></span>.</p>
+            <button type="button" id="close-verify-email-modal" class="w-full px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-bold shadow-md text-sm">Entendido</button>
+        </div>
+    </div>
+    
+<script>
+    function togglePasswordVisibility(inputId, btnElement) {
+        const input = document.getElementById(inputId);
+        const icon = btnElement.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.textContent = 'visibility';
+        } else {
+            input.type = 'password';
+            icon.textContent = 'visibility_off';
+        }
+    }
+
+    function checkPasswordStrength(password) {
+        const container = document.getElementById('password-strength-container');
+        if (password.length > 0) {
+            container.classList.remove('hidden');
+        } else {
+            container.classList.add('hidden');
+            return;
+        }
+
+        const requirements = [
+            { id: 'req-length', met: password.length >= 8 },
+            { id: 'req-uppercase', met: /[A-Z]/.test(password) },
+            { id: 'req-special', met: /[^A-Za-z0-9]/.test(password) }
+        ];
+
+        let score = 0;
+        requirements.forEach(req => {
+            const el = document.getElementById(req.id);
+            const icon = el.querySelector('i');
+            if (req.met) {
+                score++;
+                el.classList.remove('text-gray-500');
+                el.classList.add('text-green-600');
+                icon.textContent = 'check';
+                icon.classList.add('text-green-500');
+            } else {
+                el.classList.remove('text-green-600');
+                el.classList.add('text-gray-500');
+                icon.textContent = 'close';
+                icon.classList.remove('text-green-500');
+            }
+        });
+
+        const bar = document.getElementById('strength-bar');
+        bar.style.width = `${(score / 3) * 100}%`;
+        
+        if (score === 0) {
+            bar.className = 'h-full bg-red-500 transition-all duration-500 ease-out';
+        } else if (score === 1) {
+            bar.className = 'h-full bg-orange-500 transition-all duration-500 ease-out';
+        } else if (score === 2) {
+            bar.className = 'h-full bg-amber-500 transition-all duration-500 ease-out';
+        } else {
+            bar.className = 'h-full bg-emerald-500 transition-all duration-500 ease-out';
+        }
+    }
+</script>
+<script type="module">
+    // Importaciones dinámicas de Firebase para evitar cuelgues si falla la red o los archivos locales
+    let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, sendEmailVerification;
+    let getFirestore, doc, getDoc;
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDN9mZ1n-OkC-Qz52eTCOy4yJH7M0U9zYI",
+        authDomain: "nexus-pos-75593.firebaseapp.com",
+        projectId: "nexus-pos-75593",
+        storageBucket: "nexus-pos-75593.firebasestorage.app",
+        messagingSenderId: "626840984883",
+        appId: "1:626840984883:web:08d56544ee28bc8e637246",
+        measurementId: "G-K1EQVJWJHG"
+    };
+    const VPS_BACKEND_URL = 'https://api.nexusposgobal.com'; 
+
+    let app, auth, db;
+    let esLoginManual = false; // MAGIA: Esta variable evita la carrera de eventos
+    let invalidLoginAttempts = 0; // Para rastrear intentos fallidos de login
+
+    async function ensureFirebaseInit(timeoutMs = 6000) {
+        if (navigator.onLine && !initializeApp) {
+            try {
+                const loadWithTimeout = (promise, ms) => Promise.race([
+                    promise,
+                    new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout al cargar CDN de Firebase")), ms))
+                ]);
+
+                const [firebaseApp, firebaseAuth, firebaseFirestore] = await Promise.all([
+                    loadWithTimeout(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), timeoutMs),
+                    loadWithTimeout(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"), timeoutMs),
+                    loadWithTimeout(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), timeoutMs)
+                ]);
+                
+                initializeApp = firebaseApp.initializeApp;
+                getAuth = firebaseAuth.getAuth;
+                onAuthStateChanged = firebaseAuth.onAuthStateChanged;
+                signInWithEmailAndPassword = firebaseAuth.signInWithEmailAndPassword;
+                sendPasswordResetEmail = firebaseAuth.sendPasswordResetEmail;
+                signOut = firebaseAuth.signOut;
+                sendEmailVerification = firebaseAuth.sendEmailVerification;
+                
+                getFirestore = firebaseFirestore.getFirestore;
+                doc = firebaseFirestore.doc;
+                getDoc = firebaseFirestore.getDoc;
+            } catch (e) {
+                console.warn("No se pudo cargar Firebase dinámicamente desde CDN:", e.message);
+                return false;
+            }
+        }
+
+        if (navigator.onLine && initializeApp && (!app || !auth || !db)) {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                console.log("Firebase inicializado dinámicamente online");
+                return true;
+            } catch (e) {
+                console.error("Error al inicializar instancia de Firebase:", e);
+                return false;
+            }
+        }
+
+        return Boolean(initializeApp && typeof signInWithEmailAndPassword === 'function' && auth);
+    }
+
+    // --- Función para detectar si un fallo es de conectividad / CDN / offline ---
+    function esFalloDeRedOFirebase(err) {
+        if (!err) return false;
+        if (!navigator.onLine) return true;
+        if (err.code === 'auth/network-request-failed') return true;
+        if (typeof signInWithEmailAndPassword !== 'function') return true;
+        const msg = String(err.message || '').toLowerCase();
+        return (
+            msg.includes('is not a function') ||
+            msg.includes('failed to fetch') ||
+            msg.includes('load failed') ||
+            msg.includes('timeout') ||
+            msg.includes('network') ||
+            msg.includes('no disponible') ||
+            msg.includes('err_connection') ||
+            msg.includes('err_name_not_resolved')
+        );
+    }
+
+    // --- Funciones de Apoyo (Peticiones) ---
+    async function signIn(email, password) {
+        if (!auth || typeof signInWithEmailAndPassword !== 'function') {
+            throw { code: 'auth/network-request-failed', message: 'Servicio de autenticación en la nube no disponible' };
+        }
+        return await signInWithEmailAndPassword(auth, email, password);
+    }
+
+    async function resetPassword(email) {
+        if (!auth || typeof sendPasswordResetEmail !== 'function') {
+            throw new Error("No se pudo conectar con el servicio de correo de recuperación. Verifique su conexión.");
+        }
+        return await sendPasswordResetEmail(auth, email);
+    }
+
+    async function registerCompanyAndAdmin(registrationData) {
+        const response = await fetch(`${VPS_BACKEND_URL}/registerCompanyAndAdmin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(registrationData),
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            const detail = errorData.error ? ` (${errorData.error})` : '';
+            throw new Error((errorData.message || `Error del servidor: ${response.status}`) + detail);
+        }
+        return await response.json(); 
+    }
+
+    // =========================================================================
+    // 3. LÓGICA DE INTERFAZ Y EVENTOS (AQUÍ EMPIEZA EL DOMContentLoaded)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+        const inicioCargaApp = Date.now();
+        const classicUrlParams = new URLSearchParams(window.location.search);
+        const skipAutoLoginParam = classicUrlParams.get('skipAutoLogin') === '1';
+        const initialLoginMode = classicUrlParams.get('mode') === 'cashier' ? 'cashier-login' : 'login';
+
+        // Si viene desde "Ya tengo cuenta" o "Cajera", NO bloqueamos la UI esperando a Firebase CDN
+        if (skipAutoLoginParam) {
+            ensureFirebaseInit(3000).catch(() => {});
+        } else {
+            await ensureFirebaseInit(1200);
+        }
+
+        // --- Referencias del DOM ---
+        const loadingContainer = document.getElementById('app-loading');
+        const appContent = document.getElementById('app-content');
+        const loginForm = document.getElementById('login-form');
+        const cashierLoginForm = document.getElementById('cashier-login-form');
+        const registerCompanyForm = document.getElementById('register-company-form');
+        const forgotPasswordForm = document.getElementById('forgot-password-form');
+        const forgotPasswordModal = document.getElementById('forgot-password-modal');
+        const confirmRegisterModal = document.getElementById('confirm-register-modal');
+        const messageBox = document.getElementById('message-box');
+
+        // Mapa de ilustraciones para los 4 botones del tour (declarado arriba para evitar TDZ)
+        const HEADER_MEDIA_MAP = {
+            'tour-inventario': { src: '../assets/ilustraciones_tour/tour_inventario.svg', alt: 'Ilustración Inventario y Precios Inteligentes', cls: 'w-72 h-56 object-contain mt-4 mb-1 flex-shrink-0' },
+            'tour-modulos': { src: '../assets/ilustraciones_tour/tour_modulos.svg', alt: 'Ilustración Aplicación Móvil Remota', cls: 'w-72 h-56 object-contain mt-4 mb-1 flex-shrink-0' },
+            'tour-reportes': { src: '../assets/ilustraciones_tour/tour_reportes.svg', alt: 'Ilustración Estadísticas Específicas (BI)', cls: 'w-72 h-56 object-contain mt-4 mb-1 flex-shrink-0' },
+            'tour-soporte': { src: '../assets/ilustraciones_tour/tour_soporte.svg', alt: 'Ilustración Multi-Sucursal e Híbrido Offline', cls: 'w-72 h-56 object-contain mt-4 mb-1 flex-shrink-0' },
+            'default': { src: '../assets/image_57357170-Photoroom-diciembre.png', alt: 'NEXUS POS Logo', cls: 'w-44 h-44 object-contain mt-6 -mb-2 drop-shadow-sm flex-shrink-0' }
+        };
+
+        Object.keys(HEADER_MEDIA_MAP).forEach(k => {
+            if (k !== 'default') { const im = new Image(); im.src = HEADER_MEDIA_MAP[k].src; }
+        });
+
+        function updateHeaderMedia(target) {
+            const img = document.getElementById('auth-header-img');
+            if (!img) return;
+            const cfg = HEADER_MEDIA_MAP[target] || HEADER_MEDIA_MAP['default'];
+            if (img.getAttribute('src') === cfg.src) return;
+            img.setAttribute('src', cfg.src);
+            img.alt = cfg.alt;
+            img.className = cfg.cls;
+            img.classList.remove('header-swap-in');
+            void img.offsetWidth;
+            img.classList.add('header-swap-in');
+        }
+
+        // --- EVENTOS DEL MENÚ INTERACTIVO (TOUR) ---
+        document.getElementById('btn-tour-inventario')?.addEventListener('click', () => toggleForms('tour-inventario'));
+        document.getElementById('btn-tour-modulos')?.addEventListener('click', () => toggleForms('tour-modulos'));
+        document.getElementById('btn-tour-reportes')?.addEventListener('click', () => toggleForms('tour-reportes'));
+        document.getElementById('btn-tour-soporte')?.addEventListener('click', () => toggleForms('tour-soporte'));
+
+        // Botones de "Volver al Inicio" en los tours
+        document.querySelectorAll('.btn-return-login').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                toggleForms('login');
+            });
+        });
+
+        // [IMPORTANTE] Protección contra fallo de IPC
+        if (typeof window.nexusAPI === 'undefined') {
+            console.warn("NexusAPI no detectado. Si estás en el navegador esto es normal.");
+            mostrarLogin();
+            return;
+        }
+
+        // Si el usuario llegó desde "Ya tengo cuenta" o "Cajera" en la bienvenida v2.0, ir directo al formulario clásico
+        if (skipAutoLoginParam) {
+            if (loadingContainer) loadingContainer.classList.add('hidden');
+            mostrarLogin();
+        }
+
+        // Leemos si el usuario cerró sesión a propósito previamente
+        const explicitLogout = localStorage.getItem('explicit_logout') === 'true' || skipAutoLoginParam;
+        
+        // MAGIA: Si viene de cerrar sesión, el tiempo de espera es 0. Si es inicio de app, modulamos para que la carga total sea de 2s.
+        const tiempoTranscurrido = Date.now() - inicioCargaApp;
+        const tiempoEspera = explicitLogout ? 0 : Math.max(0, 1900 - tiempoTranscurrido);
+
+        let autoLoginEnCurso = false;
+        let modalSuspensionActivo = false;
+
+        // Fail-safe: garantiza que #app-loading nunca quede colgado sin internet
+        const forceShowLoginTimer = !skipAutoLoginParam ? setTimeout(() => {
+            if (loadingContainer && !loadingContainer.classList.contains('hidden')) {
+                console.warn("Timeout de inicio alcanzado; mostrando login sin esperar red.");
+                loadingContainer.classList.add('hidden');
+                mostrarLogin();
+            }
+        }, tiempoEspera + 1800) : null;
+
+        if (auth && !skipAutoLoginParam) {
+            onAuthStateChanged(auth, async (user) => {
+                if (esLoginManual || autoLoginEnCurso) return;
+                autoLoginEnCurso = true;
+                if (forceShowLoginTimer) clearTimeout(forceShowLoginTimer);
+
+                // Usamos la variable inteligente "tiempoEspera"
+                setTimeout(async () => {
+                    try {
+                        const sesionLocal = await window.nexusAPI.obtenerSesionLocal();
+
+                        if (user) {
+                            if (!sesionLocal) {
+                                console.log("Sesión local no encontrada. Sincronizando cierre...");
+                                await signOut(auth); // <--- AHORA SÍ EXISTE
+                            } else {
+                                // Actualizamos los datos locales en segundo plano
+                                const idTokenResult = await user.getIdTokenResult();
+                                const role = idTokenResult.claims.role || sesionLocal.role || 'admin';
+
+                                await window.nexusAPI.guardarUsuarioLocal({
+                                    uid: user.uid,
+                                    email: user.email,
+                                    role: role,
+                                    companyId: idTokenResult.claims.companyId || sesionLocal.companyId || 'nexus_pos_id',
+                                    branchId: idTokenResult.claims.branchId || sesionLocal.branchId || null
+                                });
+                            }
+                        }
+                        
+                        // LÓGICA INTELIGENTE: Si hay sesión y NO fue un cierre explícito, lo dejamos pasar.
+                        const explicitLogoutActual = localStorage.getItem('explicit_logout') === 'true';
+                        if (sesionLocal && !explicitLogoutActual) {
+                            let suspendido = false;
+                            const compIdAuto = sesionLocal.companyId;
+                            let verificadoEnNube = false;
+
+                            if (user && db && navigator.onLine && compIdAuto && compIdAuto !== 'nexus_pos_id') {
+                                try {
+                                    const companyDoc = await Promise.race([
+                                        getDoc(doc(db, 'companies', compIdAuto)),
+                                        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+                                    ]);
+                                    if (companyDoc && companyDoc.exists()) {
+                                        const dataEmpresa = companyDoc.data();
+                                        if (dataEmpresa.plan && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                                            await window.nexusAPI.guardarPlanLocal({ ...dataEmpresa.plan, companyId: compIdAuto }).catch(() => {});
+                                        }
+                                        suspendido = esPlanVencido(dataEmpresa);
+                                        verificadoEnNube = true;
+                                    }
+                                } catch (_) {}
+                            }
+
+                            if (!verificadoEnNube) {
+                                suspendido = await verificarSuspensionSesionLocal(sesionLocal);
+                            }
+
+                            if (suspendido) {
+                                localStorage.setItem('explicit_logout', 'true');
+                                if (loadingContainer) loadingContainer.classList.add('hidden');
+                                mostrarLogin();
+                                mostrarAlertaSuspension();
+                                if (user) await signOut(auth).catch(() => {});
+                                return;
+                            }
+
+                            console.log("Sesión activa detectada (sin cierre explícito). Redirigiendo automáticamente...");
+                            const rolFinal = (user ? (await user.getIdTokenResult()).claims.role : null) || sesionLocal.role || 'admin';
+                            window.nexusAPI.abrirVentanaPrincipal(rolFinal === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
+                        } else {
+                            if (loadingContainer) loadingContainer.classList.add('hidden');
+                            mostrarLogin();
+                        }
+
+                    } catch (error) {
+                        console.error("Error en validación cruzada:", error);
+                        if (loadingContainer) loadingContainer.classList.add('hidden');
+                        mostrarLogin();
+                    } finally {
+                        autoLoginEnCurso = false;
+                    }
+                }, tiempoEspera); 
+            });
+        }
+        else if (!skipAutoLoginParam) {  
+            // LÓGICA OFFLINE
+            setTimeout(async () => {
+                try {
+                    const sesionLocal = await window.nexusAPI.obtenerSesionLocal();
+                    if (sesionLocal && !explicitLogout) {
+                        if (await verificarSuspensionSesionLocal(sesionLocal)) {
+                            localStorage.setItem('explicit_logout', 'true');
+                            if (loadingContainer) loadingContainer.classList.add('hidden');
+                            mostrarLogin();
+                            mostrarAlertaSuspension();
+                            return;
+                        }
+
+                        console.log("Sesión offline activa detectada. Redirigiendo automáticamente...");
+                        window.nexusAPI.abrirVentanaPrincipal(sesionLocal.role === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
+                    } else {
+                        if (loadingContainer) loadingContainer.classList.add('hidden'); // OCULTAR SPINNER
+                        mostrarLogin();
+                    }
+                } catch (error) {
+                    if (loadingContainer) loadingContainer.classList.add('hidden'); // OCULTAR SPINNER
+                    mostrarLogin();
+                }
+            }, tiempoEspera);
+        }
+
+        // --- 2. LOGIN PRINCIPAL ---
+        if (loginForm) {
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                esLoginManual = true; // Bloquea al detector automático para que no aborte la descarga
+
+                // Limpiamos los espacios accidentales para que SQLite no falle
+                const email = loginForm['login-email'].value.trim();
+                const password = loginForm['login-password'].value.trim();
+
+                const loginBtn = document.getElementById('login-btn');
+                const loginBtnText = document.getElementById('login-btn-text');
+                const loginBtnSpinner = document.getElementById('login-btn-spinner');
+                if (loginBtn) loginBtn.disabled = true;
+                if (loginBtnText) loginBtnText.classList.add('hidden');
+                if (loginBtnSpinner) loginBtnSpinner.classList.remove('hidden');
+
+                try {
+                    let firebaseListo = false;
+                    if (navigator.onLine) {
+                        firebaseListo = await ensureFirebaseInit(6000);
+                    }
+
+                    if (firebaseListo && typeof signInWithEmailAndPassword === 'function' && auth) {
+                        const userCred = await signIn(email, password);
+                        const idToken = await userCred.user.getIdTokenResult();
+                        const companyId = idToken.claims.companyId;
+                        
+                        let companyDataString = null;
+
+                        // --- BUSCAMOS EL DOCUMENTO DE LA EMPRESA ---
+                        if (companyId && db) {
+                            const companyDoc = await getDoc(doc(db, 'companies', companyId));
+                            if (companyDoc.exists()) {
+                                const dataEmpresa = companyDoc.data();
+                                companyDataString = JSON.stringify(dataEmpresa);
+                                console.log("Datos de empresa empaquetados correctamente.");
+                                
+                                // === SINCRONIZACIÓN Y VERIFICACIÓN DE ESTADO/VENCIMIENTO DEL PLAN ===
+                                if (dataEmpresa.plan && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                                    try {
+                                        const planParaGuardar = { ...dataEmpresa.plan, companyId: companyId };
+                                        await window.nexusAPI.guardarPlanLocal(planParaGuardar);
+                                        console.log('Plan sincronizado localmente durante el inicio de sesión.');
+                                    } catch (errPlan) {
+                                        console.error('Error al sincronizar el plan localmente:', errPlan);
+                                    }
+                                }
+                                if (esPlanVencido(dataEmpresa)) {
+                                    mostrarAlertaSuspension();
+                                    await signOut(auth);
+                                    esLoginManual = false;
+                                    document.getElementById('login-btn-text').classList.remove('hidden');
+                                    document.getElementById('login-btn-spinner').classList.add('hidden');
+                                    document.getElementById('login-btn').disabled = false;
+                                    return;
+                                }
+                            }
+                        }
+
+                        // --- GUARDAMOS EN EL DISCO DURO ---
+                        await window.nexusAPI.guardarUsuarioLocal({
+                            uid: userCred.user.uid,
+                            email: userCred.user.email,
+                            password: password,
+                            role: idToken.claims.role || 'admin',
+                            companyId: companyId || 'nexus_pos_id',
+                            branchId: idToken.claims.branchId || null,
+                            companyData: companyDataString // ¡La magia ocurre aquí!
+                        });
+                        
+                        // APAGAMOS LA BANDERA PARA REACTIVAR EL AUTO-LOGIN AL CERRAR LA APP EN LA 'X'
+                        localStorage.setItem('explicit_logout', 'false');
+
+                        showMessage("Inicio exitoso y datos sincronizados", "success");
+                        window.nexusAPI.abrirVentanaPrincipal(idToken.claims.role === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
+                        
+                    } else {
+                        throw { code: 'auth/network-request-failed', message: 'Servidor de autenticación en la nube inaccesible' };
+                    }
+
+                } catch (err) {
+                    // SI ES ERROR DE RED, FALLO DE CDN O ESTAMOS OFFLINE, INTENTAMOS CON LA BASE DE DATOS LOCAL
+                    if (esFalloDeRedOFirebase(err)) {
+                        console.log("Red inestable, sin internet o CDN inaccesible. Intentando inicio de sesión local...");
+                        try {
+                            const user = await window.nexusAPI.loginLocal(email, password);
+                            if (user) {
+                                if (await verificarSuspensionSesionLocal(user)) {
+                                    localStorage.setItem('explicit_logout', 'true');
+                                    esLoginManual = false;
+                                    mostrarAlertaSuspension();
+                                    return;
+                                }
+                                localStorage.setItem('explicit_logout', 'false');
+                                showMessage("Modo sin conexión: Sesión local iniciada.", "success");
+                                window.nexusAPI.abrirVentanaPrincipal(String(user.role || '').toLowerCase() === 'admin' ? 'inicio.html' : 'inicio_cajera.html');
+                            } else {
+                                esLoginManual = false;
+                                showMessage("Sin conexión a los servidores y no se encontró una sesión guardada previamente en este equipo.", "error");
+                            }
+                        } catch (localErr) {
+                            esLoginManual = false;
+                            showMessage("Sin conexión a los servidores y ocurrió un error al consultar la base de datos local.", "error");
+                        }
+                    } else {
+                        // SI ES OTRO ERROR (Ej. Contraseña incorrecta), LO MOSTRAMOS
+                        esLoginManual = false; 
+                        console.error("Detalle del error:", err);
+                        
+                        if (err.message && err.message.includes('auth/invalid-credential')) {
+                            invalidLoginAttempts++;
+                            if (invalidLoginAttempts >= 4) {
+                                mostrarAlertaCredencialesInvalidas();
+                            } else {
+                                showMessage("Error de autenticación. Por favor valide la clave y el correo que está introduciendo", "error");
+                            }
+                        } else {
+                            showMessage("Error al entrar: " + err.message, "error");
+                        }
+                    }
+                } finally {
+                    const loginBtn = document.getElementById('login-btn');
+                    const loginBtnText = document.getElementById('login-btn-text');
+                    const loginBtnSpinner = document.getElementById('login-btn-spinner');
+                    if (loginBtn) loginBtn.disabled = false;
+                    if (loginBtnText) loginBtnText.classList.remove('hidden');
+                    if (loginBtnSpinner) loginBtnSpinner.classList.add('hidden');
+                }
+            });
+        }
+
+        // Formulario Cajera
+        if (cashierLoginForm) {
+            cashierLoginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                esLoginManual = true;
+                const email = cashierLoginForm['cashier-email'].value.trim();
+                const password = cashierLoginForm['cashier-password'].value.trim();
+                
+                const cashierBtn = document.getElementById('cashier-login-btn');
+                if (cashierBtn) {
+                    cashierBtn.disabled = true;
+                    cashierBtn.textContent = 'Cargando...';
+                }
+
+                try {
+                    let firebaseListo = false;
+                    if (navigator.onLine) {
+                        firebaseListo = await ensureFirebaseInit(6000);
+                    }
+
+                    if (firebaseListo && typeof signInWithEmailAndPassword === 'function' && auth) {
+                        const userCred = await signIn(email, password);
+                        
+                        // VERIFICAR VENCIMIENTO PLAN PARA CAJERA
+                        const idToken = await userCred.user.getIdTokenResult();
+                        const companyId = idToken.claims.companyId;
+                        const branchId = idToken.claims.branchId || null;
+                        let companyDataString = null;
+                        if (companyId && db) {
+                            const companyDoc = await getDoc(doc(db, 'companies', companyId));
+                            if (companyDoc.exists()) {
+                                const dataEmpresa = companyDoc.data();
+                                companyDataString = JSON.stringify(dataEmpresa);
+                                if (dataEmpresa.plan && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                                    try {
+                                        const planParaGuardar = { ...dataEmpresa.plan, companyId: companyId };
+                                        await window.nexusAPI.guardarPlanLocal(planParaGuardar);
+                                        console.log('Plan de cajera sincronizado localmente durante el inicio de sesión.');
+                                    } catch (errPlan) {
+                                        console.error('Error al sincronizar el plan localmente (cajera):', errPlan);
+                                    }
+                                }
+                                if (esPlanVencido(dataEmpresa)) {
+                                    mostrarAlertaSuspension();
+                                    await signOut(auth);
+                                    esLoginManual = false;
+                                    return;
+                                }
+                            }
+
+                            if (branchId) {
+                                try {
+                                    const branchSnap = await getDoc(doc(db, 'companies', companyId, 'branches', branchId));
+                                    if (branchSnap.exists()) {
+                                        const bData = branchSnap.data() || {};
+                                        const bName = bData.name || bData.nombre;
+                                        if (bName) {
+                                            const sMap = JSON.parse(localStorage.getItem('nexus_sucursales_map') || '{}');
+                                            sMap[branchId] = bName;
+                                            localStorage.setItem('nexus_sucursales_map', JSON.stringify(sMap));
+                                        }
+                                    }
+                                } catch (eBranch) {
+                                    console.warn('No se pudo cachear el nombre de la sucursal:', eBranch.message);
+                                }
+                                try {
+                                    const cashierSnap = await getDoc(doc(db, 'companies', companyId, 'branches', branchId, 'cashiers', userCred.user.uid));
+                                    if (cashierSnap.exists()) {
+                                        const cData = cashierSnap.data() || {};
+                                        const cName = cData.name || cData.nombre;
+                                        if (cName) {
+                                            const cMap = JSON.parse(localStorage.getItem('nexus_cajeras_map') || '{}');
+                                            cMap[userCred.user.uid] = cName;
+                                            if (userCred.user.email) cMap[userCred.user.email.toLowerCase()] = cName;
+                                            localStorage.setItem('nexus_cajeras_map', JSON.stringify(cMap));
+                                        }
+                                    }
+                                } catch (eCashier) {
+                                    console.warn('No se pudo cachear el nombre de la caja:', eCashier.message);
+                                }
+                            }
+                        }
+                        
+                        // --- GUARDAMOS CREDENCIAL HASH EN DISCO PARA MODO OFFLINE ---
+                        try {
+                            await window.nexusAPI.guardarUsuarioLocal({
+                                uid: userCred.user.uid,
+                                email: userCred.user.email,
+                                password: password,
+                                role: idToken.claims.role || 'cajera',
+                                companyId: companyId || 'nexus_pos_id',
+                                branchId: branchId,
+                                companyData: companyDataString
+                            });
+                        } catch (errSyncLocal) {
+                            console.warn('No se pudo respaldar sesión offline de cajera:', errSyncLocal);
+                        }
+
+                        localStorage.setItem('explicit_logout', 'false'); // REACTIVAR AUTO-LOGIN
+                        showMessage("Cajera: Sesión iniciada.", "success");
+                        window.nexusAPI.abrirVentanaPrincipal('inicio_cajera.html'); // Aseguramos el salto
+                    } else {
+                        throw { code: 'auth/network-request-failed', message: 'Servidor de autenticación en la nube inaccesible' }; 
+                    }
+                } catch (err) {
+                    // SI ES ERROR DE RED, FALLO DE CDN O ESTAMOS OFFLINE, INTENTAMOS CON LA BASE DE DATOS LOCAL
+                    if (esFalloDeRedOFirebase(err)) {
+                        console.log("Red inestable o sin internet. Intentando inicio de sesión local para cajera...");
+                        try {
+                            const user = await window.nexusAPI.loginLocal(email, password);
+                            if (user && String(user.role || '').toLowerCase() === 'cajera') {
+                                if (await verificarSuspensionSesionLocal(user)) {
+                                    localStorage.setItem('explicit_logout', 'true');
+                                    esLoginManual = false;
+                                    mostrarAlertaSuspension();
+                                    return;
+                                }
+                                localStorage.setItem('explicit_logout', 'false'); // REACTIVAR AUTO-LOGIN OFFLINE
+                                showMessage("Modo sin conexión: Sesión de cajera iniciada.", "success");
+                                window.nexusAPI.abrirVentanaPrincipal('inicio_cajera.html');
+                            } else { 
+                                esLoginManual = false;
+                                showMessage("Sin conexión a los servidores y no se encontró una cuenta de cajera guardada en este equipo.", "error"); 
+                            }
+                        } catch (localErr) {
+                            esLoginManual = false;
+                            showMessage("Sin conexión a los servidores y ocurrió un error al consultar la base de datos local.", "error");
+                        }
+                    } else {
+                        esLoginManual = false;
+                        if (err.message && err.message.includes('auth/invalid-credential')) {
+                            invalidLoginAttempts++;
+                            if (invalidLoginAttempts >= 4) {
+                                mostrarAlertaCredencialesInvalidas();
+                            } else {
+                                showMessage("Error de autenticación. Por favor valide la clave y el correo que está introduciendo porque algún dato está mal.", "error");
+                            }
+                        } else {
+                            showMessage("Error al entrar: " + err.message, "error");
+                        }
+                    }
+                } finally {
+                    const cashierBtn = document.getElementById('cashier-login-btn');
+                    if (cashierBtn) {
+                        cashierBtn.disabled = false;
+                        cashierBtn.textContent = 'Entrar como Cajera';
+                    }
+                }
+            });
+        }
+
+        // =========================================================================
+        // LISTA Y VALIDACIÓN DE EXTENSIONES DE CORREO ELECTRÓNICO
+        // =========================================================================
+        const KNOWN_EMAIL_DOMAINS = [
+            // Google
+            'gmail.com', 'googlemail.com',
+            // Microsoft
+            'hotmail.com', 'hotmail.es', 'hotmail.fr', 'hotmail.co.uk', 'hotmail.it', 'hotmail.de', 'hotmail.com.ar', 'hotmail.com.mx',
+            'outlook.com', 'outlook.es', 'outlook.fr', 'outlook.de', 'outlook.co.uk',
+            'live.com', 'live.es', 'msn.com', 'windowslive.com',
+            // Yahoo
+            'yahoo.com', 'yahoo.es', 'yahoo.fr', 'yahoo.co.uk', 'yahoo.com.ar', 'yahoo.com.mx', 'yahoo.com.ve', 'ymail.com', 'rocketmail.com',
+            // Apple
+            'icloud.com', 'me.com', 'mac.com',
+            // Proveedores populares globales
+            'proton.me', 'protonmail.com', 'zoho.com', 'zohomail.com', 'aol.com',
+            'mail.com', 'gmx.com', 'gmx.es', 'gmx.net', 'fastmail.com', 'tutanota.com', 'tutamail.com',
+            'yandex.com', 'duck.com',
+            // Proveedores de conectividad en Venezuela
+            'cantv.net', 'intercable.net.ve', 'netuno.net'
+        ];
+
+        // Mapeo exhaustivo de errores ortográficos comunes (typos) en el dominio
+        const TYPO_EMAIL_MAP = {
+            // Gmail typos
+            'gmai.com': 'gmail.com',
+            'gamil.com': 'gmail.com',
+            'gmial.com': 'gmail.com',
+            'gmaill.com': 'gmail.com',
+            'gmal.com': 'gmail.com',
+            'gmaik.com': 'gmail.com',
+            'gmaild.com': 'gmail.com',
+            'gmeil.com': 'gmail.com',
+            'gmil.com': 'gmail.com',
+            'gmail.co': 'gmail.com',
+            'gmail.con': 'gmail.com',
+            'gmail.cmo': 'gmail.com',
+            'gmail.cm': 'gmail.com',
+            'gmail.om': 'gmail.com',
+            'gmail.comm': 'gmail.com',
+            'gmail.cl': 'gmail.com',
+            'gma.com': 'gmail.com',
+            'gmai.co': 'gmail.com',
+            'googlemial.com': 'googlemail.com',
+
+            // Hotmail typos
+            'hotmial.com': 'hotmail.com',
+            'hotmai.com': 'hotmail.com',
+            'hotmaill.com': 'hotmail.com',
+            'hotmal.com': 'hotmail.com',
+            'homail.com': 'hotmail.com',
+            'hotamil.com': 'hotmail.com',
+            'hotmeil.com': 'hotmail.com',
+            'hotmaik.com': 'hotmail.com',
+            'hotmail.co': 'hotmail.com',
+            'hotmail.con': 'hotmail.com',
+            'hotmail.cmo': 'hotmail.com',
+            'hotmial.es': 'hotmail.es',
+            'hotmai.es': 'hotmail.es',
+
+            // Outlook typos
+            'outlok.com': 'outlook.com',
+            'outloo.com': 'outlook.com',
+            'otlook.com': 'outlook.com',
+            'outllok.com': 'outlook.com',
+            'outlock.com': 'outlook.com',
+            'autlook.com': 'outlook.com',
+            'outlook.co': 'outlook.com',
+            'outlook.con': 'outlook.com',
+            'outlook.cmo': 'outlook.com',
+
+            // Yahoo typos
+            'yaho.com': 'yahoo.com',
+            'yahooo.com': 'yahoo.com',
+            'yahou.com': 'yahoo.com',
+            'yahoo.co': 'yahoo.com',
+            'yahoo.con': 'yahoo.com',
+            'yahoo.cmo': 'yahoo.com',
+            'yaho.es': 'yahoo.es',
+
+            // iCloud typos
+            'icluod.com': 'icloud.com',
+            'iclud.com': 'icloud.com',
+            'icoud.com': 'icloud.com'
+        };
+
+        function validateEmailDomain(email) {
+            if (!email || !email.includes('@')) {
+                return { isValidFormat: false, isSuspicious: true, message: 'El correo electrónico no tiene un formato válido.' };
+            }
+            const parts = email.split('@');
+            if (parts.length !== 2) {
+                return { isValidFormat: false, isSuspicious: true, message: 'El correo debe tener una sola arroba (@).' };
+            }
+            const user = parts[0].trim();
+            const domain = parts[1].toLowerCase().trim();
+
+            if (!user || !domain || !domain.includes('.')) {
+                return { isValidFormat: false, isSuspicious: true, message: 'El dominio del correo electrónico no parece válido.' };
+            }
+
+            // 1. Detección de typo directo conocido
+            if (TYPO_EMAIL_MAP[domain]) {
+                const suggestion = TYPO_EMAIL_MAP[domain];
+                return {
+                    isValidFormat: true,
+                    isSuspicious: true,
+                    domain,
+                    suggestion,
+                    message: `Detectamos un posible error en el correo: ¿Quiso escribir "@${suggestion}" en lugar de "@${domain}"?`
+                };
+            }
+
+            // 2. Detección de terminaciones erróneas (.con, .cmo, .comm, etc.)
+            if (domain.endsWith('.con') || domain.endsWith('.cmo') || domain.endsWith('.comm') || domain.endsWith('.coom')) {
+                const fixedDomain = domain.replace(/\.(con|cmo|comm|coom)$/, '.com');
+                return {
+                    isValidFormat: true,
+                    isSuspicious: true,
+                    domain,
+                    suggestion: fixedDomain,
+                    message: `La extensión del correo parece tener un error ortográfico. ¿Quiso escribir "@${fixedDomain}"?`
+                };
+            }
+
+            // 3. Dominio conocido y verificado
+            if (KNOWN_EMAIL_DOMAINS.includes(domain)) {
+                return {
+                    isValidFormat: true,
+                    isSuspicious: false,
+                    domain,
+                    suggestion: null,
+                    message: 'Dominio verificado correctamente.'
+                };
+            }
+
+            // 4. Dominio no encontrado en la lista de proveedores conocidos (corporativo o personalizado)
+            return {
+                isValidFormat: true,
+                isSuspicious: true,
+                domain,
+                suggestion: null,
+                message: `El dominio "@${domain}" no coincide con la lista de proveedores habituales (Gmail, Hotmail, Outlook...). Si se trata de un dominio corporativo propio, puede presionar Ignorar.`
+            };
+        }
+
+        // Formulario Registro Empresa
+        if (registerCompanyForm) {
+            let registrationPendingData = null;
+
+            const step1El = document.getElementById('register-step-1');
+            const step2El = document.getElementById('register-step-2');
+            const badge1El = document.getElementById('step-badge-1');
+            const badge2El = document.getElementById('step-badge-2');
+            const businessTypeSelect = document.getElementById('company-business-type');
+            const businessTypeOtherWrap = document.getElementById('company-business-type-other-wrap');
+            const businessTypeOtherInput = document.getElementById('company-business-type-other');
+
+            function setRegisterStep(step) {
+                if (!step1El || !step2El) return;
+                if (step === 1) {
+                    step1El.classList.remove('hidden');
+                    step2El.classList.add('hidden');
+                    if (badge1El) badge1El.className = 'px-2.5 py-1 rounded-full bg-blue-600 text-white transition-all';
+                    if (badge2El) badge2El.className = 'px-2.5 py-1 rounded-full bg-gray-200 text-gray-500 transition-all';
+                } else {
+                    step1El.classList.add('hidden');
+                    step2El.classList.remove('hidden');
+                    if (badge1El) badge1El.className = 'px-2.5 py-1 rounded-full bg-green-100 text-green-700 transition-all';
+                    if (badge2El) badge2El.className = 'px-2.5 py-1 rounded-full bg-blue-600 text-white transition-all';
+                }
+            }
+
+            window.resetRegisterCompanyStep = () => setRegisterStep(1);
+
+            if (businessTypeSelect) {
+                businessTypeSelect.addEventListener('change', () => {
+                    if (businessTypeSelect.value === 'Otro') {
+                        businessTypeOtherWrap?.classList.remove('hidden');
+                        businessTypeOtherInput?.focus();
+                    } else {
+                        businessTypeOtherWrap?.classList.add('hidden');
+                        if (businessTypeOtherInput) businessTypeOtherInput.value = '';
+                    }
+                });
+            }
+
+            // Formateo amigable del RIF mientras escribe (solo números y guión)
+            const rifNumberInput = document.getElementById('company-rif-number');
+            if (rifNumberInput) {
+                rifNumberInput.addEventListener('input', () => {
+                    rifNumberInput.value = rifNumberInput.value.replace(/[^0-9-]/g, '');
+                });
+            }
+
+            // Abrir Políticas de Privacidad directamente en el navegador predeterminado (Chrome, etc.)
+            document.getElementById('link-politicas-privacidad')?.addEventListener('click', async (e) => {
+                e.preventDefault();
+                const urlPoliticas = 'https://api.nexusposgobal.com/politicas_privacidad';
+                try {
+                    if (window.nexusAPI && typeof window.nexusAPI.abrirEnlaceExterno === 'function') {
+                        const res = await window.nexusAPI.abrirEnlaceExterno(urlPoliticas);
+                        if (!res || !res.exito) {
+                            showMessage((res && res.error) || 'No se pudo abrir la URL en el navegador predeterminado.', 'error');
+                        }
+                    } else {
+                        window.open(urlPoliticas, '_blank', 'noopener,noreferrer');
+                    }
+                } catch (errLink) {
+                    showMessage('Error al abrir Políticas de Privacidad: ' + errLink.message, 'error');
+                }
+            });
+
+            // Abrir Contrato de Membresía directamente en el navegador predeterminado (Chrome, etc.)
+            document.getElementById('link-contrato-membresia')?.addEventListener('click', async (e) => {
+                e.preventDefault();
+                const urlContrato = 'https://api.nexusposgobal.com/contrato_licenciamiento_menbresia';
+                try {
+                    if (window.nexusAPI && typeof window.nexusAPI.abrirEnlaceExterno === 'function') {
+                        const res = await window.nexusAPI.abrirEnlaceExterno(urlContrato);
+                        if (!res || !res.exito) {
+                            showMessage((res && res.error) || 'No se pudo abrir la URL en el navegador predeterminado.', 'error');
+                        }
+                    } else {
+                        window.open(urlContrato, '_blank', 'noopener,noreferrer');
+                    }
+                } catch (errLink) {
+                    showMessage('Error al abrir Contrato de Membresía: ' + errLink.message, 'error');
+                }
+            });
+
+            function formatAndValidateRif(rifType, rawRifNum) {
+                const digits = String(rawRifNum || '').replace(/\D/g, '');
+                if (digits.length < 7 || digits.length > 10) {
+                    return null;
+                }
+                if (digits.length === 9) {
+                    return `${rifType}-${digits.slice(0, 8)}-${digits.slice(8)}`;
+                }
+                return `${rifType}-${digits}`;
+            }
+
+            function normalizeAndValidatePhone(rawPhone) {
+                const cleaned = String(rawPhone || '').trim();
+                const digits = cleaned.replace(/\D/g, '');
+                if (digits.length < 10 || digits.length > 15) {
+                    return null;
+                }
+                return cleaned.startsWith('+') ? `+${digits}` : digits;
+            }
+
+            function validateStep1Fields() {
+                const companyName = registerCompanyForm['company-name'].value.trim();
+                const rifType = (document.getElementById('company-rif-type')?.value || 'J').trim().toUpperCase();
+                const rifRaw = registerCompanyForm['company-rif-number'].value.trim();
+                const city = registerCompanyForm['company-city'].value.trim();
+                const selectedBusinessType = registerCompanyForm['company-business-type'].value.trim();
+                const otherBusinessType = (businessTypeOtherInput?.value || '').trim();
+                const businessType = selectedBusinessType === 'Otro' ? otherBusinessType : selectedBusinessType;
+
+                if (!companyName || companyName.length < 2) {
+                    setRegisterStep(1);
+                    showMessage("Por favor, ingresa el nombre de la empresa.", "error");
+                    registerCompanyForm['company-name'].focus();
+                    return null;
+                }
+
+                const formattedRif = formatAndValidateRif(rifType, rifRaw);
+                if (!formattedRif) {
+                    setRegisterStep(1);
+                    showMessage("Ingresa un RIF válido (entre 7 y 10 dígitos, ej. 12345678-9).", "error");
+                    registerCompanyForm['company-rif-number'].focus();
+                    return null;
+                }
+
+                if (!city || city.length < 2) {
+                    setRegisterStep(1);
+                    showMessage("Por favor, ingresa la ciudad donde opera la empresa.", "error");
+                    registerCompanyForm['company-city'].focus();
+                    return null;
+                }
+
+                if (!selectedBusinessType) {
+                    setRegisterStep(1);
+                    showMessage("Por favor, selecciona el tipo de negocio.", "error");
+                    registerCompanyForm['company-business-type'].focus();
+                    return null;
+                }
+
+                if (selectedBusinessType === 'Otro' && otherBusinessType.length < 2) {
+                    setRegisterStep(1);
+                    showMessage("Por favor, especifica el tipo de negocio.", "error");
+                    businessTypeOtherInput?.focus();
+                    return null;
+                }
+
+                return { companyName, rif: formattedRif, city, businessType };
+            }
+
+            document.getElementById('btn-register-next-step')?.addEventListener('click', () => {
+                if (validateStep1Fields()) {
+                    setRegisterStep(2);
+                    document.getElementById('company-admin-name')?.focus();
+                }
+            });
+
+            document.getElementById('btn-register-prev-step')?.addEventListener('click', () => {
+                setRegisterStep(1);
+            });
+
+            registerCompanyForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const step1Data = validateStep1Fields();
+                if (!step1Data) return;
+
+                const adminName = registerCompanyForm['company-admin-name'].value.trim();
+                const rawPhone = registerCompanyForm['company-phone'].value.trim();
+                const adminEmail = registerCompanyForm['company-admin-email'].value.trim();
+                const adminPassword = registerCompanyForm['company-admin-password'].value;
+                const adminPasswordConfirm = registerCompanyForm['company-admin-password-confirm'].value;
+                const acceptedTerms = Boolean(document.getElementById('company-accept-terms')?.checked);
+                const acceptedMembership = Boolean(document.getElementById('company-accept-membership')?.checked);
+
+                if (!adminName || adminName.length < 3) {
+                    showMessage("Por favor, ingresa el nombre del administrador.", "error");
+                    registerCompanyForm['company-admin-name'].focus();
+                    return;
+                }
+
+                const normalizedPhone = normalizeAndValidatePhone(rawPhone);
+                if (!normalizedPhone) {
+                    showMessage("Ingresa un número de teléfono válido (10 a 15 dígitos, ej. +58 412-1234567).", "error");
+                    registerCompanyForm['company-phone'].focus();
+                    return;
+                }
+
+                if (!adminEmail) {
+                    showMessage("Por favor, ingresa el correo corporativo.", "error");
+                    registerCompanyForm['company-admin-email'].focus();
+                    return;
+                }
+
+                // 1. Validación de contraseña
+                const hasLength = adminPassword.length >= 8;
+                const hasUpper = /[A-Z]/.test(adminPassword);
+                const hasSpecial = /[^A-Za-z0-9]/.test(adminPassword);
+                if (!hasLength || !hasUpper || !hasSpecial) {
+                    showMessage("La contraseña no cumple con los requisitos de seguridad (mínimo 8 caracteres, 1 mayúscula y 1 carácter especial).", "error");
+                    registerCompanyForm['company-admin-password'].focus();
+                    return;
+                }
+
+                // 2. Confirmación de contraseña
+                if (adminPassword !== adminPasswordConfirm) {
+                    showMessage("Las contraseñas no coinciden. Por favor verifíquelas.", "error");
+                    registerCompanyForm['company-admin-password-confirm'].focus();
+                    return;
+                }
+
+                // 3. Validación de dominio de correo
+                const domainCheck = validateEmailDomain(adminEmail);
+                if (!domainCheck.isValidFormat) {
+                    showMessage(domainCheck.message, "error");
+                    registerCompanyForm['company-admin-email'].focus();
+                    return;
+                }
+
+                // 4. Validación de aceptación de términos y políticas
+                if (!acceptedTerms) {
+                    showMessage("Debes aceptar los Términos, Condiciones y Políticas de Privacidad para continuar.", "error");
+                    document.getElementById('company-accept-terms')?.focus();
+                    return;
+                }
+                if (!acceptedMembership) {
+                    showMessage("Debes aceptar el Contrato de Membresía para continuar.", "error");
+                    document.getElementById('company-accept-membership')?.focus();
+                    return;
+                }
+
+                // Guardamos los datos para procesar tras confirmación
+                registrationPendingData = {
+                    companyName: step1Data.companyName,
+                    rif: step1Data.rif,
+                    businessType: step1Data.businessType,
+                    city: step1Data.city,
+                    adminName,
+                    phone: normalizedPhone,
+                    phoneDisplay: rawPhone,
+                    adminEmail,
+                    adminPassword,
+                    acceptedTerms: true,
+                    acceptedTermsAt: new Date().toISOString(),
+                    termsUrl: 'https://api.nexusposgobal.com/politicas_privacidad'
+                };
+
+                // Poblar los datos en el modal de confirmación
+                const companyValEl = document.getElementById('confirm-company-name-val');
+                const rifValEl = document.getElementById('confirm-company-rif-val');
+                const businessTypeValEl = document.getElementById('confirm-company-business-type-val');
+                const cityValEl = document.getElementById('confirm-company-city-val');
+                const adminNameValEl = document.getElementById('confirm-admin-name-val');
+                const phoneValEl = document.getElementById('confirm-admin-phone-val');
+                const emailValEl = document.getElementById('confirm-admin-email-val');
+                const passwordValEl = document.getElementById('confirm-admin-password-val');
+                const togglePassBtn = document.getElementById('toggle-confirm-password-btn');
+                const togglePassIcon = document.getElementById('toggle-confirm-password-icon');
+                const togglePassLabel = document.getElementById('toggle-confirm-password-label');
+
+                if (companyValEl) companyValEl.textContent = registrationPendingData.companyName;
+                if (rifValEl) rifValEl.textContent = registrationPendingData.rif;
+                if (businessTypeValEl) businessTypeValEl.textContent = registrationPendingData.businessType;
+                if (cityValEl) cityValEl.textContent = registrationPendingData.city;
+                if (adminNameValEl) adminNameValEl.textContent = registrationPendingData.adminName;
+                if (phoneValEl) phoneValEl.textContent = registrationPendingData.phoneDisplay;
+                if (emailValEl) emailValEl.textContent = registrationPendingData.adminEmail;
+
+                // Restablecer vista de contraseña enmascarada
+                let isPasswordRevealed = false;
+                if (passwordValEl) {
+                    passwordValEl.textContent = '••••••••';
+                    passwordValEl.classList.add('tracking-widest');
+                }
+                if (togglePassIcon) togglePassIcon.textContent = 'visibility';
+                if (togglePassLabel) togglePassLabel.textContent = 'Ver';
+
+                if (togglePassBtn) {
+                    togglePassBtn.onclick = () => {
+                        isPasswordRevealed = !isPasswordRevealed;
+                        if (isPasswordRevealed) {
+                            passwordValEl.textContent = adminPassword;
+                            passwordValEl.classList.remove('tracking-widest');
+                            togglePassIcon.textContent = 'visibility_off';
+                            togglePassLabel.textContent = 'Ocultar';
+                        } else {
+                            passwordValEl.textContent = '••••••••';
+                            passwordValEl.classList.add('tracking-widest');
+                            togglePassIcon.textContent = 'visibility';
+                            togglePassLabel.textContent = 'Ver';
+                        }
+                    };
+                }
+
+                // Manejo de advertencia de dominio y botón Ignorar
+                const alertBox = document.getElementById('confirm-email-domain-alert');
+                const alertTitle = document.getElementById('confirm-email-alert-title');
+                const alertText = document.getElementById('confirm-email-alert-text');
+                const ignoreBtn = document.getElementById('ignore-email-warning-btn');
+
+                if (domainCheck.isSuspicious) {
+                    if (alertBox) alertBox.classList.remove('hidden');
+                    if (alertTitle) alertTitle.textContent = domainCheck.suggestion ? "Posible error en el correo" : "Verificación de extensión de correo";
+                    if (alertText) alertText.textContent = domainCheck.message;
+                    if (ignoreBtn) ignoreBtn.classList.remove('hidden');
+                } else {
+                    if (alertBox) alertBox.classList.add('hidden');
+                    if (ignoreBtn) ignoreBtn.classList.add('hidden');
+                }
+
+                // Mostrar el modal de confirmación
+                if (confirmRegisterModal) confirmRegisterModal.classList.remove('hidden');
+            });
+
+            async function procesarRegistroConfirmado() {
+                if (!registrationPendingData) return;
+                const {
+                    companyName,
+                    rif,
+                    businessType,
+                    city,
+                    adminName,
+                    phone,
+                    adminEmail,
+                    adminPassword,
+                    acceptedTerms,
+                    acceptedTermsAt,
+                    termsUrl
+                } = registrationPendingData;
+
+                const submitBtn = document.getElementById('submit-confirm-register-btn');
+                const submitText = document.getElementById('confirm-register-text');
+                const submitSpinner = document.getElementById('confirm-register-spinner');
+                const closeBtn = document.getElementById('close-confirm-register-modal');
+                const ignoreBtn = document.getElementById('ignore-email-warning-btn');
+
+                if (submitBtn) submitBtn.disabled = true;
+                if (closeBtn) closeBtn.disabled = true;
+                if (ignoreBtn) ignoreBtn.disabled = true;
+                if (submitSpinner) submitSpinner.classList.remove('hidden');
+                if (submitText) submitText.textContent = 'Registrando...';
+
+                try {
+                    showMessage("Registrando empresa...", "info");
+                    const result = await registerCompanyAndAdmin({
+                        companyName,
+                        rif,
+                        businessType,
+                        city,
+                        adminName,
+                        phone,
+                        adminEmail,
+                        adminPassword,
+                        acceptedTerms,
+                        acceptedTermsAt,
+                        termsUrl
+                    });
+                    if (result && (result.success || result.message)) {
+                        closeModal();
+                        esLoginManual = true; // Evitar redirección automática
+                        const userCred = await signIn(adminEmail, adminPassword);
+                        
+                        try {
+                            await sendEmailVerification(userCred.user);
+                        } catch(e) {
+                            console.error("Error enviando verificación:", e);
+                        }
+                        
+                        // Cerrar sesión para requerir verificación
+                        await signOut(auth);
+                        esLoginManual = false;
+
+                        // Limpiar formulario, paso y barra de fuerza
+                        registerCompanyForm.reset();
+                        businessTypeOtherWrap?.classList.add('hidden');
+                        setRegisterStep(1);
+                        const strengthContainer = document.getElementById('password-strength-container');
+                        if (strengthContainer) strengthContainer.classList.add('hidden');
+                        registrationPendingData = null;
+
+                        // Mostrar modal de verificación
+                        const emailSpan = document.getElementById('verify-email-address');
+                        if (emailSpan) emailSpan.textContent = adminEmail;
+                        const verifyModal = document.getElementById('verify-email-modal');
+                        if (verifyModal) verifyModal.classList.remove('hidden');
+                    }
+                } catch (error) {
+                    showMessage(error.message, "error");
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (closeBtn) closeBtn.disabled = false;
+                    if (ignoreBtn) ignoreBtn.disabled = false;
+                    if (submitSpinner) submitSpinner.classList.add('hidden');
+                    if (submitText) submitText.textContent = 'Confirmo, registrar empresa';
+                }
+            }
+
+            document.getElementById('submit-confirm-register-btn')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                procesarRegistroConfirmado();
+            });
+
+            document.getElementById('ignore-email-warning-btn')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                procesarRegistroConfirmado();
+            });
+        }
+
+        // Formulario Recuperar Contraseña
+        if (forgotPasswordForm) {
+            forgotPasswordForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = forgotPasswordForm['forgot-email'].value.trim();
+                showLoadingSpinner(true);
+                try {
+                    await resetPassword(email);
+                    showMessage("Correo de recuperación enviado.", "success");
+                    closeModal();
+                } catch (error) {
+                    showMessage("Error al enviar el correo.", "error");
+                } finally {
+                    showLoadingSpinner(false);
+                }
+            });
+        }
+
+        // --- 3. FUNCIONES AUXILIARES DE INTERFAZ ---
+        function mostrarAlertaCredencialesInvalidas() {
+            const modalSaaS = document.createElement('div');
+            modalSaaS.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; 
+                background: rgba(0,0,0,0.5); display: flex; align-items: center; 
+                justify-content: center; z-index: 99999; backdrop-filter: blur(4px);
+            `;
+            
+           modalSaaS.innerHTML = `
+                <div style="background: white; padding: 30px; border-radius: 15px; text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+                    <i class="material-icons" style="font-size: 50px; color: #ef4444;">error_outline</i>
+                    <h2 style="font-size: 20px; color: #1f2937; margin: 15px 0 10px; font-weight: bold;">Error de Autenticación</h2>
+                    <p style="color: #4b5563; font-size: 15px; line-height: 1.5;">
+                        Por favor valide bien su información.<br><br>
+                        Si necesita cambiar la contraseña porque la acuerda, haga clic en el botón de <b>¿Olvidaste tu correo o tu contraseña?</b> y siga los pasos.<br><br>
+                        Si necesita cambiar el correo, contacte a su proveedor de servicios o directamente a <b>soporte@nexusposgobal.com</b>
+                    </p>
+                    <button id="cerrarModalCredenciales" style="margin-top: 20px; background: #2563eb; color: white; border: none; padding: 10px 25px; border-radius: 8px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold;">Entendido</button>
+                </div>
+            `;
+            
+            document.body.appendChild(modalSaaS);
+            
+            document.getElementById('cerrarModalCredenciales').onclick = () => {
+                modalSaaS.remove();
+            };
+        }
+
+        function esPlanVencido(planObjeto) {
+            if (!planObjeto) return true;
+            try {
+                let obj = planObjeto;
+                if (typeof planObjeto === 'string') {
+                    obj = JSON.parse(planObjeto);
+                }
+                if (!obj || typeof obj !== 'object') return true;
+
+                if (obj.activo === false) return true;
+                if (obj.estado !== undefined && obj.estado !== null && String(obj.estado).trim() !== '') {
+                    if (String(obj.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+                }
+
+                const plan = (obj.plan && typeof obj.plan === 'object') ? obj.plan : obj;
+                if (!plan || typeof plan !== 'object') return true;
+
+                if (plan.activo === false) return true;
+                if (plan.estado !== undefined && plan.estado !== null && String(plan.estado).trim() !== '') {
+                    if (String(plan.estado).trim().toUpperCase() !== 'ACTIVO') return true;
+                }
+
+                const fechaStr = plan.fecha_vencimiento;
+                if (!fechaStr) return true;
+
+                const soloFecha = String(fechaStr).trim().slice(0, 10);
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(soloFecha)) return true;
+
+                const fVenc = new Date(soloFecha + "T00:00:00");
+                if (isNaN(fVenc.getTime())) return true;
+
+                const hoy = new Date();
+                hoy.setHours(0, 0, 0, 0);
+
+                return hoy >= fVenc;
+            } catch (e) {
+                console.error("Error verificando estado/vencimiento del plan:", e);
+                return true;
+            }
+        }
+
+        async function verificarSuspensionSesionLocal(sesion) {
+            if (!sesion) return true;
+            let planLocal = null;
+            if (sesion.companyId && window.nexusAPI && window.nexusAPI.obtenerPlanLocal) {
+                try {
+                    planLocal = await window.nexusAPI.obtenerPlanLocal(sesion.companyId);
+                } catch (_) {}
+            }
+            const companyDataRaw = sesion.company_data || sesion.companyData || null;
+            if (!planLocal && companyDataRaw && sesion.companyId && window.nexusAPI && window.nexusAPI.guardarPlanLocal) {
+                try {
+                    const parsed = typeof companyDataRaw === 'string' ? JSON.parse(companyDataRaw) : companyDataRaw;
+                    if (parsed && parsed.plan) {
+                        await window.nexusAPI.guardarPlanLocal({ ...parsed.plan, companyId: sesion.companyId });
+                        planLocal = parsed.plan;
+                    }
+                } catch (_) {}
+            }
+            return esPlanVencido(planLocal || companyDataRaw);
+        }
+
+        function mostrarAlertaSuspension() {
+            if (modalSuspensionActivo) return;
+            modalSuspensionActivo = true;
+            const modalSaaS = document.createElement('div');
+            modalSaaS.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; 
+                background: rgba(0,0,0,0.5); display: flex; align-items: center; 
+                justify-content: center; z-index: 99999; backdrop-filter: blur(4px);
+            `;
+            
+           modalSaaS.innerHTML = `
+                <div style="background: white; padding: 30px; border-radius: 15px; text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+                    <i class="material-icons" style="font-size: 50px; color: #ef4444;">error_outline</i>
+                    <h2 style="font-size: 20px; color: #1f2937; margin: 15px 0 10px; font-weight: bold;">Servicio Suspendido</h2>
+                    <p style="color: #4b5563; font-size: 15px; line-height: 1.5;">
+                        Nos entristece profundamente informarte que tu plan ha sido pausado por falta de pago.<br><br>
+                        Nos duele mucho dejar de acompañarte. Para reactivarlo, por favor contacta a soporte y regulariza tu plan.
+                    </p>
+                    <button id="cerrarModalSuspension" style="margin-top: 20px; background: #2563eb; color: white; border: none; padding: 10px 25px; border-radius: 8px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold;">Entendido</button>
+                </div>
+            `;
+            
+            document.body.appendChild(modalSaaS);
+            
+            document.getElementById('cerrarModalSuspension').onclick = () => {
+                modalSaaS.remove();
+                modalSuspensionActivo = false;
+                if (typeof loadingContainer !== 'undefined' && loadingContainer) loadingContainer.classList.add('hidden');
+                mostrarLogin();
+            };
+        }
+
+        function mostrarLogin() {
+            if (loadingContainer) loadingContainer.classList.add('hidden');
+            if (appContent) appContent.classList.remove('hidden');
+            toggleForms(initialLoginMode);
+            document.body.style.display = 'block'; // Ajustado porque el padre ahora maneja el layout
+        }
+
+        function toggleForms(target) {
+            
+            const containers = [
+                'login-container', 
+                'register-container', 
+                'register-company-container', 
+                'cashier-login-container',
+                'tour-inventario-container', 
+                'tour-modulos-container', 
+                'tour-reportes-container', 
+                'tour-soporte-container'
+            ];
+            
+            containers.forEach(c => {
+                const el = document.getElementById(c);
+                if (el) el.classList.add('hidden');
+            });
+            
+            const targetEl = document.getElementById(target + '-container');
+            if (targetEl) targetEl.classList.remove('hidden');
+            updateHeaderMedia(target);
+        }
+
+        function showMessage(msg, type) {
+            if (!messageBox) return;
+            const div = document.createElement('div');
+            div.className = `p-3 mb-2 rounded text-white font-bold shadow-lg ${type === 'success' ? 'bg-green-500' : 'bg-red-500'}`;
+            div.textContent = msg;
+            messageBox.appendChild(div);
+            setTimeout(() => div.remove(), 3000);
+        }
+
+        function showLoadingSpinner(isLoading) {
+            const btn = document.getElementById('send-reset-email-btn');
+            const text = document.getElementById('send-reset-text');
+            const spinner = document.getElementById('send-reset-spinner');
+            if (!btn) return;
+            btn.disabled = isLoading;
+            if (isLoading) {
+                text.classList.add('hidden');
+                spinner.classList.remove('hidden');
+            } else {
+                text.classList.remove('hidden');
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function closeModal() {
+            if (forgotPasswordModal) forgotPasswordModal.classList.add('hidden');
+            const verifyModal = document.getElementById('verify-email-modal');
+            if (verifyModal) verifyModal.classList.add('hidden');
+            if (confirmRegisterModal) confirmRegisterModal.classList.add('hidden');
+        }
+
+        document.getElementById('show-register-company')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.body.classList.add('page-leaving');
+            setTimeout(() => {
+                window.location.href = 'index.html?view=step1&from=classic';
+            }, 110);
+        });
+        document.getElementById('show-cashier-login')?.addEventListener('click', (e) => { e.preventDefault(); toggleForms('cashier-login'); });
+        document.getElementById('show-login')?.addEventListener('click', (e) => { e.preventDefault(); toggleForms('login'); });
+        document.getElementById('show-login-from-company-register')?.addEventListener('click', (e) => { e.preventDefault(); toggleForms('login'); });
+        document.getElementById('show-login-from-cashier-login')?.addEventListener('click', (e) => { e.preventDefault(); toggleForms('login'); });
+        document.getElementById('show-forgot-password-modal')?.addEventListener('click', (e) => { e.preventDefault(); if (forgotPasswordModal) forgotPasswordModal.classList.remove('hidden'); });
+        document.getElementById('close-forgot-password-modal')?.addEventListener('click', (e) => { e.preventDefault(); closeModal(); });
+        document.getElementById('close-confirm-register-modal')?.addEventListener('click', (e) => { e.preventDefault(); closeModal(); });
+        document.getElementById('close-verify-email-modal')?.addEventListener('click', (e) => { e.preventDefault(); closeModal(); toggleForms('login'); });
+
+    }); 
+
+
+// --- LÓGICA DE LA BARRA DE TÍTULO PERSONALIZADA ---
+document.getElementById('btn-minimize-custom')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (window.nexusAPI) window.nexusAPI.minimize();
+});
+
+document.getElementById('btn-close-custom')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (window.nexusAPI) window.nexusAPI.close();
+});
+// --------------------------------------------------
+
+
+async function cargarTasaKiosco() {
+    const tasaDisplay = document.getElementById('tasa-bcv-display');
+    if (!tasaDisplay) return;
+    if (!navigator.onLine) {
+        tasaDisplay.textContent = "Bs. --";
+        return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+    try {
+        // Usar el dominio de la API de Nexus
+        const API_URL = 'https://api.nexusposgobal.com/api/tasas';
+        const response = await fetch(API_URL, { signal: controller.signal });
+        if (!response.ok) throw new Error(`El scraper respondió con status ${response.status}`);
+
+        const data = await response.json();
+
+        // Intentar extraer la tasa USD en varias formas (robusta frente a distintos formatos)
+        let usdValue = null;
+        if (data) {
+            if (data.rates) {
+                if (data.rates.USD !== undefined) usdValue = data.rates.USD;
+                else if (data.rates.Usd !== undefined) usdValue = data.rates.Usd;
+                else if (data.rates.dolar !== undefined) usdValue = data.rates.dolar;
+                else if (data.rates.DOLAR !== undefined) usdValue = data.rates.DOLAR;
+                else if (data.rates['dólar'] !== undefined) usdValue = data.rates['dólar'];
+            }
+
+            // Algunos scrapers devuelven las tasas directamente en la raíz
+            if (usdValue == null) {
+                if (data.USD !== undefined) usdValue = data.USD;
+                else if (data.dolar !== undefined) usdValue = data.dolar;
+                else if (data.DOLAR !== undefined) usdValue = data.DOLAR;
+            }
+
+            // Búsqueda por clave heurística (primer campo que contenga 'usd' o 'dolar')
+            if (usdValue == null) {
+                const container = data.rates || data;
+                for (const k in container) {
+                    if (/usd|dolar|dólar/i.test(k)) {
+                        usdValue = container[k];
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (usdValue == null) throw new Error('USD no encontrado en la respuesta del scraper');
+
+        const num = parseFloat(String(usdValue).replace(',', '.'));
+        if (isNaN(num)) throw new Error('Valor USD no es numérico');
+
+        const tasaFormateada = num.toFixed(2);
+        tasaDisplay.textContent = `Bs. ${tasaFormateada}`;
+        return;
+
+    } catch (error) {
+        console.error("Error al cargar la tasa del día en el Kiosco:", error);
+        tasaDisplay.textContent = "Bs. --";
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
+
+cargarTasaKiosco();
+// ----------------------------------------------
+
+</script>
+</body>
+</html>

@@ -6,17 +6,157 @@
     <title>NEXUS POS - Gestión de Cajeras</title>
     <script src="../../tailwindcss.js"></script>
     <link href="../../../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <link href="../../../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
-    <link href="../../../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
 
     <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: #f3f4f6;
-            margin: 0;
-            padding: 0;
-            width: 100%;
+        /* === [ESTRUCTURA-PLANA] INICIO === */
+        @layer base, components;
+
+        @layer base {
+            body {
+                font-family: 'Roboto', sans-serif;
+                background-color: #ffffff;
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                color: #18181b;
+            }
         }
+
+        @scope (.flat-module) {
+            :scope {
+                --surface: #ffffff;
+                --surface-subtle: #f4f4f5;
+                --ink: #18181b;
+                --ink-muted: #52525b;
+                --border: #e4e4e7;
+                --accent: #1d4ed8;
+                container-type: inline-size;
+                box-sizing: border-box;
+                display: grid;
+                gap: clamp(1.25rem, 2.5vw, 2rem);
+                align-content: start;
+                grid-auto-rows: max-content;
+                width: 100%;
+                max-width: 100%;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+                background-color: var(--surface);
+                color: var(--ink);
+                text-align: left;
+                scrollbar-gutter: stable;
+            }
+
+            .flat-header {
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--border);
+
+                & h1 {
+                    margin: 0;
+                    text-align: left;
+                    font-size: clamp(1.4rem, 2.3vw, 1.75rem);
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    line-height: 1.2;
+                    text-wrap: balance;
+                    color: #0f172a;
+                }
+            }
+
+            .flat-section {
+                display: grid;
+                gap: 1rem;
+                align-content: start;
+                padding-block-end: clamp(1.25rem, 2vw, 1.75rem);
+
+                & + .flat-section {
+                    padding-block-start: clamp(1.25rem, 2vw, 1.75rem);
+                    border-block-start: 1px solid var(--border);
+                }
+
+                & h3 {
+                    margin: 0;
+                    text-align: left;
+                    font-size: 0.95rem;
+                    font-weight: 600;
+                    color: #1e293b;
+                    text-wrap: balance;
+                }
+            }
+
+            .flat-section-head {
+                display: flex;
+                flex-direction: column;
+                gap: 0.5rem;
+
+                @container (min-width: 720px) {
+                    flex-direction: row;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 1.5rem;
+                }
+            }
+
+            .flat-note {
+                padding-inline-start: 0;
+                border-inline-start: none;
+                font-size: 0.8125rem;
+                line-height: 1.45;
+                color: var(--ink-muted);
+                max-width: 36rem;
+                text-wrap: pretty;
+            }
+
+            .flat-table-wrap {
+                overflow-x: auto;
+                overflow-y: auto;
+                max-height: 500px;
+                scrollbar-gutter: stable;
+            }
+
+            & table {
+                width: 100%;
+                border-collapse: collapse;
+                border: 1px solid #e4e4e7;
+                border-radius: 0;
+                background-color: #ffffff;
+
+                & thead th {
+                    position: sticky;
+                    top: 0;
+                    z-index: 10;
+                    background-color: #f4f4f5;
+                    border: 1px solid #e4e4e7;
+                    border-block-end: 1px solid #d4d4d8;
+                    border-radius: 0;
+                    padding-block: 0.75rem;
+                    padding-inline: 0.85rem;
+                    font-size: 0.75rem;
+                    font-weight: 600;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                    color: #3f3f46;
+                }
+
+                & tbody td {
+                    border: 1px solid #f0f0f2;
+                    border-radius: 0;
+                    font-size: 0.875rem;
+                    font-weight: 400;
+                    color: #1e293b;
+                }
+
+                & tbody tr {
+                    border-radius: 0;
+                    transition: background-color 0.15s ease;
+
+                    &:hover td {
+                        background-color: color-mix(in oklch, #2563eb 4%, transparent);
+                    }
+                }
+            }
+        }
+                    .flat-table-wrap, table, thead, tbody, tr, th, td { border-radius: 0; }
+        /* === [ESTRUCTURA-PLANA] FIN === */
 
         .spinner {
             border: 4px solid rgba(0, 0, 0, 0.1);
@@ -40,7 +180,7 @@
             width: 100% !important;
             max-width: 100% !important;
             box-sizing: border-box;
-            text-align: center;
+            text-align: left;
             margin: 0;
         }
 
@@ -160,13 +300,12 @@
         }
     </style>
 </head>
-<body class="bg-gray-100">
+<body class="bg-white">
     <div id="message-container" class="message-container"></div>
 
     <div id="confirmation-modal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <span class="warning-icon">⚠️</span> 
                 <span class="modal-title-case">Advertencia de Eliminación</span>
             </div>
             <div class="modal-body">
@@ -181,82 +320,77 @@
         </div>
     </div>
 
-    <main class="w-full h-full flex justify-center items-start py-4"> 
-        <div class="inventory-container">
-            <h1 class="text-3xl font-bold mb-8 text-gray-800 flex items-center">
-                <span class="material-icons text-purple-600 mr-3 text-4xl">person_add</span>
-                Gestión de Cajeras
-            </h1>
+    <!-- [ESTRUCTURA-PLANA] Estructura unificada sin tarjetas -->
+    <main class="w-full min-h-screen bg-white">
+        <div class="inventory-container flat-module">
+            <header class="flat-header">
+                <h1>Gestión de Cajeras</h1>
+            </header>
 
-            <div class="mb-8 p-6 border border-gray-200 rounded-lg shadow-sm bg-white">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-4 border-b border-gray-200">
-                    <h3 class="text-2xl font-semibold text-gray-700 text-left">Registrar Nueva Cajera</h3>
-                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-left max-w-lg flex items-start gap-3 shadow-sm">
-                        <span class="material-icons text-blue-600 text-xl flex-shrink-0 mt-0.5">info</span>
-                        <div>
-                            <span class="block text-sm font-medium text-blue-900 font-bold mb-0.5">Aclaratoria Importante:</span>
-                            <span class="block text-sm font-medium text-blue-800 leading-snug">
-                                Es importante tomar en cuenta que este correo no puede ser el del administrador con el que se registró la empresa.
-                            </span>
-                        </div>
-                    </div>
+            <section class="flat-section">
+                <div class="flat-section-head">
+                    <h3>Registrar Nueva Cajera</h3>
+                    <p class="flat-note">
+                        <strong style="color:#18181b;">Aclaratoria Importante:</strong>
+                        Es importante tomar en cuenta que este correo no puede ser el del administrador con el que se registró la empresa.
+                    </p>
                 </div>
-                <form id="cashier-form" class="space-y-6 text-left">
+                <form id="cashier-form" class="space-y-5 text-left">
                     <div>
-                        <label for="cashier-name" class="block text-sm font-medium text-gray-700 mb-2">Nombre de la Cajera:</label>
+                        <label for="cashier-name" class="block text-sm font-normal text-slate-700 mb-2">Nombre de la Cajera:</label>
                         <input type="text" id="cashier-name" name="name" required
-                               class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm placeholder-gray-400"
+                               class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 placeholder-gray-400"
                                placeholder="ej. Juan Pérez">
                     </div>
                     <div>
-                        <label for="cashier-email" class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico:</label>
+                        <label for="cashier-email" class="block text-sm font-normal text-slate-700 mb-2">Correo Electrónico:</label>
                         <input type="email" id="cashier-email" name="email" required
-                               class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm placeholder-gray-400"
+                               class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 placeholder-gray-400"
                                placeholder="ej. juan.perez@empresa.com">
                     </div>
                     <div>
-                        <label for="cashier-password" class="block text-sm font-medium text-gray-700 mb-2">Contraseña:</label>
+                        <label for="cashier-password" class="block text-sm font-normal text-slate-700 mb-2">Contraseña:</label>
                         <input type="password" id="cashier-password" name="password" required
-                               class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm placeholder-gray-400"
+                               class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 placeholder-gray-400"
                                placeholder="Mínimo 6 caracteres">
                     </div>
                     <div>
-                        <label for="branch-id" class="block text-sm font-medium text-gray-700 mb-2">Asignar a Sucursal:</label>
+                        <label for="branch-id" class="block text-sm font-normal text-slate-700 mb-2">Asignar a Sucursal:</label>
                         <select id="branch-id" name="branchId" required
-                                class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                                class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
                             <option value="">Cargando sucursales...</option>
                         </select>
                     </div>
                     <div>
                         <button type="submit" id="register-cashier-btn"
-                                class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">
+                                class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">
                             <span id="register-cashier-text">Registrar Cajera</span>
                             <div id="register-cashier-spinner" class="spinner ml-2 hidden"></div>
                         </button>
                     </div>
                 </form>
-            </div>
+            </section>
 
-            <div class="p-6 border border-gray-200 rounded-lg shadow-sm bg-white">
-                <h3 class="text-2xl font-semibold mb-6 text-gray-700 text-center">Cajeras Registradas</h3>
-                <div class="overflow-x-auto overflow-y-auto max-h-[500px] custom-scrollbar"> 
-                    <table class="min-w-full divide-y divide-gray-200 relative">
-                        <thead class="bg-gray-50 sticky top-0 z-10 shadow-sm">
+            <section class="flat-section">
+                <h3>Cajeras Registradas</h3>
+                <div class="flat-table-wrap">
+                    <table class="min-w-full relative">
+                        <thead>
                             <tr>
-                                <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
-                                <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                                <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sucursal</th>
-                                <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                                <th class="px-6 py-3">Nombre</th>
+                                <th class="px-6 py-3">Email</th>
+                                <th class="px-6 py-3">Sucursal</th>
+                                <th class="px-6 py-3">Acciones</th>
                             </tr>
                         </thead>
-                        <tbody id="cashiers-list" class="bg-white divide-y divide-gray-200">
+                        <tbody id="cashiers-list">
                             <tr>
                                 <td colspan="4" class="px-6 py-10 text-center text-gray-500 italic">Cargando cajeras...</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </section>
         </div>
     </main>
 
@@ -290,7 +424,6 @@
             
            modalSaaS.innerHTML = `
                 <div style="background: white; padding: 30px; border-radius: 15px; text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
-                    <i class="material-icons" style="font-size: 50px; color: #f59e0b;">workspace_premium</i>
                     <h2 style="font-size: 20px; color: #1f2937; margin: 15px 0 10px; font-weight: bold;">Límite Alcanzado</h2>
                     <p style="color: #4b5563; font-size: 15px; line-height: 1.5;">
                         Tu plan actual (<strong>${nombrePlan}</strong>) permite un máximo de <strong>${limite} ${tipo}</strong>.<br><br>
@@ -331,7 +464,7 @@
         function showInfoMessage(message, type = 'info') {
             const messageElement = document.createElement('div');
             messageElement.className = `message ${type}`;
-            messageElement.innerHTML = `<span class="material-icons mr-2 text-xl">${type === 'success' ? 'check_circle' : (type === 'error' ? 'error' : 'info')}</span><span>${message}</span>`;
+            messageElement.innerHTML = `<span>${message}</span>`;
             messageContainer.appendChild(messageElement);
             setTimeout(() => { messageElement.remove(); }, 5000);
         }
@@ -472,11 +605,11 @@
                             const row = document.createElement('tr');
                             row.className = "hover:bg-gray-50 transition-all duration-200";
                             row.innerHTML = `
-                                <td class="px-6 py-4 text-sm font-medium text-gray-900 text-center">${cashier.name || 'N/A'}</td>
-                                <td class="px-6 py-4 text-sm text-gray-500 text-center">${cashier.email || 'N/A'}</td>
-                                <td class="px-6 py-4 text-sm text-gray-500 text-center">${branchName}</td>
-                                <td class="px-6 py-4 text-center text-sm font-medium">
-                                    <button class="text-red-600 hover:text-red-900 font-bold delete-btn" data-id="${doc.id}" data-name="${cashier.name || 'Cajera'}">ELIMINAR</button>
+                                <td class="px-6 py-4 text-sm font-normal text-slate-800 text-left">${cashier.name || 'N/A'}</td>
+                                <td class="px-6 py-4 text-sm font-normal text-slate-600 text-left">${cashier.email || 'N/A'}</td>
+                                <td class="px-6 py-4 text-sm font-normal text-slate-600 text-left">${branchName}</td>
+                                <td class="px-6 py-4 text-left text-xs font-medium">
+                                    <button class="text-red-600 hover:text-red-900 text-xs font-medium rounded delete-btn whitespace-nowrap" data-id="${doc.id}" data-name="${cashier.name || 'Cajera'}">ELIMINAR</button>
                                 </td>
                             `;
                             row.querySelector('.delete-btn').addEventListener('click', (e) => {

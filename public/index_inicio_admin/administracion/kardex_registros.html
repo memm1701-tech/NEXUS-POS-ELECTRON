@@ -1,0 +1,639 @@
+<style>
+    /* === [ESTRUCTURA-PLANA] INICIO === */
+    @layer base, components;
+
+    .kx-module {
+        font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+        background-color: #ffffff;
+        color: #0f172a;
+    }
+    .kx-module h1 {
+        font-size: clamp(1.4rem, 2.3vw, 1.75rem);
+        font-weight: 700;
+        text-align: left;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        text-wrap: balance;
+    }
+    .kx-module h2 {
+        font-size: clamp(1.05rem, 1.4vw, 1.15rem);
+        font-weight: 600;
+        text-align: left;
+        color: #0f172a;
+        letter-spacing: -0.01em;
+    }
+    .kx-module .kx-kpi-value {
+        font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-align: left;
+    }
+    .kx-module label {
+        font-size: 0.875rem;
+        font-weight: 400;
+        color: #334155;
+    }
+    .kx-module input,
+    .kx-module select {
+        font-size: 0.875rem;
+        font-weight: 400;
+        color: #0f172a;
+        border-color: #cbd5e1;
+        border-radius: 6px;
+    }
+    .nexus-kardex-table {
+        border-collapse: collapse;
+        border: 1px solid #e4e4e7;
+        border-radius: 0;
+        background-color: #ffffff;
+    }
+    .nexus-kardex-table thead th {
+        border: 1px solid #e4e4e7;
+        border-bottom: 1px solid #d4d4d8;
+        border-radius: 0;
+        background-color: #f4f4f5;
+        color: #3f3f46;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .nexus-kardex-table tbody td {
+        border: 1px solid #f0f0f2;
+        border-radius: 0;
+        font-size: 0.8125rem;
+        font-weight: 400;
+        color: #1e293b;
+    }
+    .nexus-kardex-table tbody tr:hover td {
+        background-color: color-mix(in oklch, #2563eb 4%, transparent);
+    }
+    .kx-table-scroll {
+        max-height: 65vh;
+        overflow-y: auto;
+        overflow-x: auto;
+        border-radius: 0;
+        scrollbar-gutter: stable;
+    }
+    .kx-table-scroll thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: #f4f4f5;
+    }
+    /* === [ESTRUCTURA-PLANA] FIN === */
+</style>
+
+<div class="kx-module w-full min-h-screen p-4 md:p-6 bg-white flex flex-col">
+    <!-- HEADER -->
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 mb-5 border-b border-[#e4e4e7]">
+        <div>
+            <h1 class="text-[clamp(1.4rem,2.3vw,1.75rem)] font-bold text-[#0f172a] text-left tracking-[-0.02em] leading-[1.2] flex items-center">
+                Kardex (Registros)
+            </h1>
+            <p class="text-sm font-normal text-[#475569] leading-[1.5] mt-1">Historial completo de entradas y salidas de inventario registradas en movimientos_stock_maestro</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="kx-btn-exportar-excel" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-[6px] transition-colors flex items-center gap-1.5 text-sm cursor-pointer">
+                Exportar Excel
+            </button>
+
+            <button type="button" id="kx-btn-refrescar" class="bg-gray-100 hover:bg-gray-200 text-[#1e293b] border border-[#cbd5e1] px-3.5 py-2 rounded-[6px] text-sm font-medium transition-colors flex items-center justify-center cursor-pointer" title="Actualizar registros">Actualizar</button>
+        </div>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="pb-5 mb-6 border-b border-[#e4e4e7] flex flex-col w-full gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-medium uppercase text-[#475569] mr-1">Período Rápido:</span>
+                <button type="button" data-rango="mes_actual" class="kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-blue-50 text-blue-700 border border-blue-300 cursor-pointer">Este Mes</button>
+                <button type="button" data-rango="mes_anterior" class="kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-gray-100 text-[#334155] border border-[#e4e4e7] hover:bg-gray-200 cursor-pointer">Mes Anterior</button>
+                <button type="button" data-rango="hoy" class="kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-gray-100 text-[#334155] border border-[#e4e4e7] hover:bg-gray-200 cursor-pointer">Hoy</button>
+                <button type="button" data-rango="ultimos_30" class="kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-gray-100 text-[#334155] border border-[#e4e4e7] hover:bg-gray-200 cursor-pointer">Últimos 30 Días</button>
+                <button type="button" data-rango="todo" class="kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-gray-100 text-[#334155] border border-[#e4e4e7] hover:bg-gray-200 cursor-pointer">Todos</button>
+            </div>
+            <div class="text-xs text-[#475569]">
+                Mostrando: <strong id="kx-contador-registros" class="text-[#0f172a] font-semibold">0</strong> movimientos
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-4">
+                <label for="kx-buscador" class="block text-sm font-normal text-[#334155] mb-1">Buscar Producto (Nombre, Código o Referencia)</label>
+                <div class="relative">
+                    <input type="text" id="kx-buscador" placeholder="Ej: Harina, 7591234..., FAC-001..." class="w-full pl-3 pr-4 py-2 border border-[#cbd5e1] rounded-[6px] focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all text-sm font-normal text-[#0f172a] bg-white">
+                </div>
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="kx-fecha-desde" class="block text-sm font-normal text-[#334155] mb-1">Desde</label>
+                <input type="date" id="kx-fecha-desde" class="w-full p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm font-normal text-[#0f172a] bg-white">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="kx-fecha-hasta" class="block text-sm font-normal text-[#334155] mb-1">Hasta</label>
+                <input type="date" id="kx-fecha-hasta" class="w-full p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm font-normal text-[#0f172a] bg-white">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="kx-filtro-tipo" class="block text-sm font-normal text-[#334155] mb-1">Entradas / Salidas</label>
+                <select id="kx-filtro-tipo" class="w-full p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all text-sm font-normal text-[#0f172a] bg-white">
+                    <option value="TODOS">Todos (Entradas y Salidas)</option>
+                    <option value="ENTRADAS">Solo Entradas (+)</option>
+                    <option value="SALIDAS">Solo Salidas (-)</option>
+                </select>
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="kx-filtro-sucursal" class="block text-sm font-normal text-[#334155] mb-1">Sucursal</label>
+                <select id="kx-filtro-sucursal" class="w-full p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all text-sm font-normal text-[#0f172a] bg-white">
+                    <option value="TODAS">Todas las sucursales</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- TARJETAS KPI -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 w-full">
+        <div class="bg-white p-4 rounded-[6px] border border-[#e4e4e7]">
+            <p class="text-sm text-[#475569] font-normal">Total Movimientos</p>
+            <h3 class="kx-kpi-value text-[clamp(1.25rem,1.8vw,1.5rem)] font-bold text-[#0f172a] mt-0.5 tabular-nums" id="kx-kpi-total">0</h3>
+            <p class="text-xs text-[#475569] mt-1">Registros en el período</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-[6px] border border-[#e4e4e7]">
+            <p class="text-sm text-[#475569] font-normal">Total Entradas</p>
+            <h3 class="kx-kpi-value text-[clamp(1.25rem,1.8vw,1.5rem)] font-bold text-[#059669] mt-0.5 tabular-nums" id="kx-kpi-entradas">+0.00</h3>
+            <p class="text-xs text-[#059669] mt-1 font-normal">Unidades ingresadas</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-[6px] border border-[#e4e4e7]">
+            <p class="text-sm text-[#475569] font-normal">Total Salidas</p>
+            <h3 class="kx-kpi-value text-[clamp(1.25rem,1.8vw,1.5rem)] font-bold text-[#dc2626] mt-0.5 tabular-nums" id="kx-kpi-salidas">-0.00</h3>
+            <p class="text-xs text-[#dc2626] mt-1 font-normal">Unidades egresadas</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-[6px] border border-[#e4e4e7]">
+            <p class="text-sm text-[#475569] font-normal">Balance Neto</p>
+            <h3 class="kx-kpi-value text-[clamp(1.25rem,1.8vw,1.5rem)] font-bold text-[#2563eb] mt-0.5 tabular-nums" id="kx-kpi-balance">0.00</h3>
+            <p class="text-xs text-[#475569] mt-1">Entradas - Salidas</p>
+        </div>
+    </div>
+
+    <!-- TABLA DE REGISTROS KARDEX -->
+    <div class="pt-5 border-t border-[#e4e4e7] flex-1 flex flex-col w-full">
+        <div class="pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h2 class="text-[clamp(1.05rem,1.4vw,1.15rem)] font-semibold text-[#0f172a] text-left tracking-[-0.01em]">Movimientos de Stock (Kardex)</h2>
+                <p class="text-xs text-[#475569]">Detalle cronológico de entradas, salidas, ventas, anulaciones y ajustes de inventario.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <label for="kx-limit-select" class="text-sm font-normal text-[#334155] whitespace-nowrap">Cantidad de filas a mostrar:</label>
+                <select id="kx-limit-select" class="p-1.5 border border-[#cbd5e1] rounded-[6px] bg-white text-sm font-normal text-[#0f172a] outline-none focus:ring-2 focus:ring-blue-600">
+                    <option value="50">50 filas</option>
+                    <option value="100" selected>100 filas</option>
+                    <option value="200">200 filas</option>
+                    <option value="500">500 filas</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="kx-table-scroll flex-1">
+            <table class="min-w-full nexus-kardex-table text-[0.8125rem] text-left">
+                <thead class="bg-[#f4f4f5] text-[#3f3f46] text-xs uppercase font-semibold">
+                    <tr>
+                        <th class="px-4 py-3 whitespace-nowrap">Fecha / Hora</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Producto</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Código</th>
+                        <th class="px-4 py-3 whitespace-nowrap text-center">Clasificación</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Tipo de Movimiento</th>
+                        <th class="px-4 py-3 whitespace-nowrap text-right">Cantidad</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Sucursal</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Referencia</th>
+                        <th class="px-4 py-3 whitespace-nowrap text-center">Sync</th>
+                    </tr>
+                </thead>
+                <tbody id="kx-tabla-body" class="bg-white">
+                    <tr>
+                        <td colspan="9" class="px-6 py-10 text-center text-[#475569]">Cargando movimientos del Kardex...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="kx-footer-paginacion" class="px-5 py-3 border-t border-[#e4e4e7] bg-[#f8fafc] flex items-center justify-between text-xs text-[#475569]">
+            <span id="kx-paginacion-info">0 registros</span>
+            <button type="button" id="kx-btn-cargar-mas" class="hidden px-4 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium rounded-[6px] transition-colors cursor-pointer">
+                Cargar más
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const state = {
+        companyId: null,
+        movimientosRaw: [],
+        movimientosFiltrados: [],
+        mapaProductos: new Map(),   // id o codigo -> { nombre, codigo }
+        mapaSucursales: new Map(),  // id -> nombre
+        pageLimit: 100,
+        visibleCount: 100,
+        requestSeq: 0,
+        searchTimer: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const vistaActiva = () => Boolean($('kx-tabla-body'));
+    const esc = (v) => String(v === null || v === undefined ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const fmtQty = (n) => {
+        const num = Number(n);
+        return (Number.isFinite(num) ? num : 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    };
+
+    function notificar(msg, tipo = 'success') {
+        const div = document.createElement('div');
+        div.textContent = msg;
+        div.style.cssText = `position:fixed;top:20px;right:20px;z-index:99999;padding:12px 18px;border-radius:6px;color:#fff;font-size:13px;font-weight:500;box-shadow:0 8px 20px rgba(0,0,0,.15);background:${tipo === 'error' ? '#dc2626' : tipo === 'warning' ? '#d97706' : '#059669'}`;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 3500);
+    }
+
+    function obtenerHoyCaracas() {
+        return new Date(Date.now() - (4 * 3600 * 1000)).toISOString().slice(0, 10);
+    }
+
+    function aplicarRangoRapido(tipo) {
+        const hoy = obtenerHoyCaracas();
+        const [anio, mes] = hoy.split('-').map(Number);
+        let desde = hoy;
+        let hasta = hoy;
+
+        if (tipo === 'mes_actual') {
+            desde = `${anio}-${String(mes).padStart(2, '0')}-01`;
+        } else if (tipo === 'mes_anterior') {
+            const dIni = new Date(Date.UTC(anio, mes - 2, 1));
+            const dFin = new Date(Date.UTC(anio, mes - 1, 0));
+            desde = dIni.toISOString().slice(0, 10);
+            hasta = dFin.toISOString().slice(0, 10);
+        } else if (tipo === 'ultimos_30') {
+            const d30 = new Date(Date.now() - (4 * 3600 * 1000) - (29 * 86400000));
+            desde = d30.toISOString().slice(0, 10);
+        } else if (tipo === 'todo') {
+            desde = '';
+            hasta = '';
+        }
+
+        if ($('kx-fecha-desde')) $('kx-fecha-desde').value = desde;
+        if ($('kx-fecha-hasta')) $('kx-fecha-hasta').value = hasta;
+
+        document.querySelectorAll('.kx-rango-btn').forEach(btn => {
+            const activo = btn.getAttribute('data-rango') === tipo;
+            btn.className = activo
+                ? 'kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-blue-50 text-blue-700 border border-blue-300 cursor-pointer'
+                : 'kx-rango-btn px-3 py-1.5 text-xs font-medium rounded-[6px] bg-gray-100 text-[#334155] border border-[#e4e4e7] hover:bg-gray-200 cursor-pointer';
+        });
+    }
+
+    async function resolverCompanyId() {
+        try {
+            const ses = await window.nexusAPI?.obtenerSesionLocal?.();
+            if (ses && (ses.companyId || ses.company_id)) {
+                return ses.companyId || ses.company_id;
+            }
+        } catch (_) {}
+        return localStorage.getItem('companyId') || localStorage.getItem('company_id') || '';
+    }
+
+    // Traductor local de Productos y Sucursales (garantiza nombres legibles en vez de IDs crudos)
+    async function cargarTraductores() {
+        if (!state.companyId) state.companyId = await resolverCompanyId();
+        try {
+            const [resProds, resSucs] = await Promise.all([
+                window.nexusAPI?.obtenerProductosLocal?.(state.companyId).catch(() => null),
+                window.nexusAPI?.obtenerSucursalesLocal?.(state.companyId).catch(() => null)
+            ]);
+
+            const listaProds = Array.isArray(resProds) ? resProds : (Array.isArray(resProds?.data) ? resProds.data : []);
+            for (const p of listaProds) {
+                if (!p) continue;
+                const info = {
+                    nombre: String(p.nombre || p.name || '').trim(),
+                    codigo: String(p.codigo || p.barcode || '').trim()
+                };
+                if (p.id) state.mapaProductos.set(String(p.id).trim(), info);
+                if (info.codigo) state.mapaProductos.set(info.codigo, info);
+            }
+
+            const listaSucs = Array.isArray(resSucs) ? resSucs : (Array.isArray(resSucs?.data) ? resSucs.data : []);
+            for (const s of listaSucs) {
+                if (s && s.id && s.nombre) {
+                    state.mapaSucursales.set(String(s.id).trim(), String(s.nombre).trim());
+                }
+            }
+        } catch (err) {
+            console.warn('[KARDEX] Error cargando traductores:', err.message);
+        }
+    }
+
+    function traducirProducto(m) {
+        const pid = String(m.producto_id || '').trim();
+        const prodMap = state.mapaProductos.get(pid);
+        const nombre = String(m.producto_nombre || prodMap?.nombre || '').trim() || 'Producto sin nombre';
+        const codigo = String(m.producto_codigo || prodMap?.codigo || '').trim() || 'Sin código';
+        return { nombre, codigo, id: pid };
+    }
+
+    function traducirSucursal(m) {
+        const sid = String(m.sucursal_id || '').trim();
+        if (!sid || sid.toUpperCase() === 'GLOBAL' || sid.toLowerCase() === 'principal') {
+            return 'Principal (Global)';
+        }
+        return String(m.sucursal_nombre || state.mapaSucursales.get(sid) || '').trim() || 'Sucursal sin nombre';
+    }
+
+    async function cargarKardex() {
+        const tbody = $('kx-tabla-body');
+        if (!tbody) return;
+
+        if (!window.nexusAPI || typeof window.nexusAPI.obtenerKardexMovimientos !== 'function') {
+            tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-10 text-center text-[#dc2626]">Canal IPC no disponible. Reinicie la aplicación para activar Kardex (registros).</td></tr>';
+            return;
+        }
+
+        const reqId = ++state.requestSeq;
+        tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-10 text-center text-gray-500">Consultando movimientos en base de datos...</td></tr>';
+
+        if (!state.companyId) state.companyId = await resolverCompanyId();
+        if (state.mapaProductos.size === 0 || state.mapaSucursales.size === 0) {
+            await cargarTraductores();
+        }
+        if (reqId !== state.requestSeq || !vistaActiva()) return;
+
+        const desde = $('kx-fecha-desde')?.value || '';
+        const hasta = $('kx-fecha-hasta')?.value || '';
+        if (desde && hasta && desde > hasta) {
+            notificar('La fecha "Desde" no puede ser mayor que "Hasta".', 'warning');
+            tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-10 text-center text-[#d97706]">Rango de fechas inválido (Desde > Hasta).</td></tr>';
+            return;
+        }
+
+        const filtros = {
+            companyId: state.companyId,
+            desde,
+            hasta,
+            tipo: $('kx-filtro-tipo')?.value || 'TODOS',
+            sucursalId: $('kx-filtro-sucursal')?.value || 'TODAS'
+        };
+
+        try {
+            const res = await window.nexusAPI.obtenerKardexMovimientos(filtros);
+            if (reqId !== state.requestSeq || !vistaActiva()) return;
+            if (!res || !res.exito) {
+                throw new Error(res?.error || 'No se pudo consultar el Kardex.');
+            }
+
+            const crudos = Array.isArray(res.movimientos) ? res.movimientos : [];
+            state.movimientosRaw = crudos.map(m => {
+                const prod = traducirProducto(m);
+                const sucNombre = traducirSucursal(m);
+                return {
+                    ...m,
+                    _prodNombre: prod.nombre,
+                    _prodCodigo: prod.codigo,
+                    _sucursalNombre: sucNombre
+                };
+            });
+
+            poblarSucursales(res.sucursales || []);
+            aplicarFiltroLocalYRenderizar();
+        } catch (err) {
+            if (reqId !== state.requestSeq || !vistaActiva()) return;
+            console.error('Error cargando Kardex:', err);
+            tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-10 text-center text-[#dc2626]">${esc(err.message)}</td></tr>`;
+        }
+    }
+
+    function poblarSucursales(sucursalesBackend) {
+        const sel = $('kx-filtro-sucursal');
+        if (!sel) return;
+        const actual = sel.value || 'TODAS';
+
+        const combinadas = new Map();
+        for (const [id, nombre] of state.mapaSucursales.entries()) {
+            combinadas.set(id, nombre);
+        }
+        if (Array.isArray(sucursalesBackend)) {
+            sucursalesBackend.forEach(item => {
+                if (item && typeof item === 'object') {
+                    const id = String(item.id || '').trim();
+                    const nombre = String(item.nombre || state.mapaSucursales.get(id) || '').trim();
+                    if (id && !combinadas.has(id)) {
+                        combinadas.set(id, nombre || (id.toUpperCase() === 'GLOBAL' ? 'Principal (Global)' : 'Sucursal'));
+                    }
+                } else if (typeof item === 'string' && item.trim()) {
+                    const id = item.trim();
+                    if (!combinadas.has(id)) {
+                        combinadas.set(id, state.mapaSucursales.get(id) || (id.toUpperCase() === 'GLOBAL' ? 'Principal (Global)' : 'Sucursal'));
+                    }
+                }
+            });
+        }
+
+        const opciones = ['<option value="TODAS">Todas las sucursales</option>'];
+        Array.from(combinadas.entries())
+            .sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'es'))
+            .forEach(([id, nombre]) => {
+                opciones.push(`<option value="${esc(id)}">${esc(nombre)}</option>`);
+            });
+        sel.innerHTML = opciones.join('');
+        if ([...sel.options].some(o => o.value === actual)) {
+            sel.value = actual;
+        }
+    }
+
+    function aplicarFiltroLocalYRenderizar() {
+        if (!vistaActiva()) return;
+        const q = String($('kx-buscador')?.value || '').trim().toLowerCase();
+        const tipo = $('kx-filtro-tipo')?.value || 'TODOS';
+        const sucursal = $('kx-filtro-sucursal')?.value || 'TODAS';
+
+        state.movimientosFiltrados = state.movimientosRaw.filter(m => {
+            const cant = Number(m.cantidad) || 0;
+            if (tipo === 'ENTRADAS' && cant <= 0) return false;
+            if (tipo === 'SALIDAS' && cant >= 0) return false;
+            if (sucursal !== 'TODAS' && String(m.sucursal_id || '').trim() !== sucursal) return false;
+
+            if (q) {
+                const match =
+                    String(m._prodNombre || '').toLowerCase().includes(q) ||
+                    String(m._prodCodigo || '').toLowerCase().includes(q) ||
+                    String(m._sucursalNombre || '').toLowerCase().includes(q) ||
+                    String(m.referencia_id || '').toLowerCase().includes(q) ||
+                    String(m.tipo_movimiento || '').toLowerCase().includes(q);
+                if (!match) return false;
+            }
+            return true;
+        });
+
+        state.visibleCount = state.pageLimit;
+        actualizarKPIs();
+        renderizarTabla();
+    }
+
+    function actualizarKPIs() {
+        let totalEntradas = 0;
+        let totalSalidas = 0;
+        for (const m of state.movimientosFiltrados) {
+            const c = Number(m.cantidad);
+            if (!Number.isFinite(c)) continue;
+            if (c > 0) totalEntradas += c;
+            else if (c < 0) totalSalidas += Math.abs(c);
+        }
+        const balance = totalEntradas - totalSalidas;
+
+        if ($('kx-kpi-total')) $('kx-kpi-total').textContent = state.movimientosFiltrados.length.toLocaleString('es-VE');
+        if ($('kx-kpi-entradas')) $('kx-kpi-entradas').textContent = `+${fmtQty(totalEntradas)}`;
+        if ($('kx-kpi-salidas')) $('kx-kpi-salidas').textContent = `-${fmtQty(totalSalidas)}`;
+        if ($('kx-kpi-balance')) {
+            const elBal = $('kx-kpi-balance');
+            elBal.textContent = `${balance >= 0 ? '+' : ''}${fmtQty(balance)}`;
+            elBal.className = `kx-kpi-value text-[clamp(1.25rem,1.8vw,1.5rem)] font-bold tabular-nums mt-0.5 ${balance >= 0 ? 'text-[#2563eb]' : 'text-[#dc2626]'}`;
+        }
+        if ($('kx-contador-registros')) $('kx-contador-registros').textContent = state.movimientosFiltrados.length;
+    }
+
+    function renderizarTabla() {
+        const tbody = $('kx-tabla-body');
+        if (!tbody) return;
+
+        if (state.movimientosFiltrados.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-10 text-center text-gray-500">No se encontraron movimientos con los filtros seleccionados.</td></tr>';
+            if ($('kx-paginacion-info')) $('kx-paginacion-info').textContent = '0 registros';
+            if ($('kx-btn-cargar-mas')) $('kx-btn-cargar-mas').classList.add('hidden');
+            return;
+        }
+
+        const slice = state.movimientosFiltrados.slice(0, state.visibleCount);
+        const rowsHtml = slice.map(m => {
+            const cant = Number(m.cantidad);
+            const cantVal = Number.isFinite(cant) ? cant : 0;
+            const esEntrada = cantVal > 0;
+            const esSalida = cantVal < 0;
+            const badgeCls = esEntrada
+                ? 'bg-green-100 text-green-800 border border-green-200'
+                : esSalida
+                    ? 'bg-red-100 text-red-800 border border-red-200'
+                    : 'bg-gray-100 text-gray-700 border border-gray-200';
+            const badgeTxt = esEntrada ? 'ENTRADA' : esSalida ? 'SALIDA' : 'NEUTRO';
+            const cantTxt = esEntrada ? `+${fmtQty(cantVal)}` : esSalida ? `-${fmtQty(Math.abs(cantVal))}` : '0,00';
+            const cantColor = esEntrada ? 'text-green-700' : esSalida ? 'text-red-700' : 'text-gray-600';
+            const syncIcon = Number(m.estado_sync) === 1
+                ? '<span class="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">OK</span>'
+                : '<span class="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Pend.</span>';
+
+            return `
+                <tr class="transition-colors">
+                    <td class="px-4 py-2.5 whitespace-nowrap text-[#475569]">${esc(m.fecha_movimiento || '---')}</td>
+                    <td class="px-4 py-2.5 text-[#1e293b]" title="ID: ${esc(m.producto_id || '')}">${esc(m._prodNombre)}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-[#1e293b]">${esc(m._prodCodigo)}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-center">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-medium ${badgeCls}">${badgeTxt}</span>
+                    </td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-[#1e293b]">${esc(m.tipo_movimiento || 'AJUSTE')}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-right tabular-nums ${cantColor}">${cantTxt}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-[#1e293b]" title="ID: ${esc(m.sucursal_id || '')}">${esc(m._sucursalNombre)}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-[#475569]">${esc(m.referencia_id || '---')}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-center">${syncIcon}</td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = rowsHtml.join('');
+
+        const restantes = state.movimientosFiltrados.length - slice.length;
+        if ($('kx-paginacion-info')) {
+            $('kx-paginacion-info').textContent = `Mostrando ${slice.length} de ${state.movimientosFiltrados.length} registros`;
+        }
+        const btnMas = $('kx-btn-cargar-mas');
+        if (btnMas) {
+            if (restantes > 0) {
+                btnMas.classList.remove('hidden');
+                btnMas.textContent = `Cargar más (${restantes} restantes)`;
+            } else {
+                btnMas.classList.add('hidden');
+            }
+        }
+    }
+
+    function exportarExcel() {
+        if (typeof XLSX === 'undefined') {
+            notificar('La librería Excel (XLSX) no está disponible.', 'warning');
+            return;
+        }
+        if (state.movimientosFiltrados.length === 0) {
+            notificar('No hay movimientos para exportar.', 'warning');
+            return;
+        }
+        const data = state.movimientosFiltrados.map(m => ({
+            'Fecha / Hora': m.fecha_movimiento || '',
+            'Producto': m._prodNombre || '',
+            'Código': m._prodCodigo || '',
+            'Clasificación': (Number(m.cantidad) || 0) > 0 ? 'ENTRADA' : (Number(m.cantidad) || 0) < 0 ? 'SALIDA' : 'NEUTRO',
+            'Tipo de Movimiento': m.tipo_movimiento || '',
+            'Cantidad': Number(m.cantidad) || 0,
+            'Sucursal': m._sucursalNombre || '',
+            'Referencia': m.referencia_id || '',
+            'Sync': Number(m.estado_sync) === 1 ? 'Sincronizado' : 'Pendiente'
+        }));
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Kardex');
+        XLSX.writeFile(wb, `Kardex_Registros_${obtenerHoyCaracas()}.xlsx`);
+        notificar('Excel de Kardex exportado correctamente.');
+    }
+
+    // Eventos
+    document.querySelectorAll('.kx-rango-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            aplicarRangoRapido(btn.getAttribute('data-rango'));
+            cargarKardex();
+        });
+    });
+
+    $('kx-fecha-desde')?.addEventListener('change', cargarKardex);
+    $('kx-fecha-hasta')?.addEventListener('change', cargarKardex);
+    $('kx-filtro-tipo')?.addEventListener('change', aplicarFiltroLocalYRenderizar);
+    $('kx-filtro-sucursal')?.addEventListener('change', aplicarFiltroLocalYRenderizar);
+    $('kx-buscador')?.addEventListener('input', () => {
+        if (state.searchTimer) clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(() => {
+            state.searchTimer = null;
+            aplicarFiltroLocalYRenderizar();
+        }, 160);
+    });
+    $('kx-btn-refrescar')?.addEventListener('click', cargarKardex);
+    $('kx-btn-exportar-excel')?.addEventListener('click', exportarExcel);
+    $('kx-limit-select')?.addEventListener('change', (e) => {
+        state.pageLimit = parseInt(e.target.value, 10) || 100;
+        state.visibleCount = state.pageLimit;
+        renderizarTabla();
+    });
+    $('kx-btn-cargar-mas')?.addEventListener('click', () => {
+        state.visibleCount += state.pageLimit;
+        renderizarTabla();
+    });
+
+    // Inicialización inmediata (vista inyectada dinámicamente)
+    (async () => {
+        aplicarRangoRapido('mes_actual');
+        await cargarTraductores();
+        await cargarKardex();
+    })();
+})();
+</script>

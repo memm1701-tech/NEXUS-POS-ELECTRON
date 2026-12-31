@@ -6,7 +6,7 @@ Si detectas una vulnerabilidad de seguridad en **NEXUS POS Global**, por favor *
 
 Repórtala de forma privada a través de:
 - La pestaña **Security → Advisories → Report a vulnerability** de este repositorio en GitHub, o
-- Los canales oficiales privados de soporte de **Nexus Company C.A.**
+- Los canales oficiales privados de soporte de **NEXUS COMPANY DIGITAL ECOSYSTEM C.A**
 
 ## Alcance y Buenas Prácticas del Repositorio
 

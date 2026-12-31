@@ -1,8 +1,8 @@
 # NEXUS POS Global
 
-Sistema de punto de venta, facturación fiscal, inventario, cuentas por cobrar/pagar, nómina y analítica BI desarrollado por **Nexus Company C.A.** (`Electron` + `Express` + `SQLite`).
+Sistema de punto de venta, facturación fiscal, inventario, cuentas por cobrar/pagar, nómina y analítica BI desarrollado por **NEXUS COMPANY DIGITAL ECOSYSTEM C.A** (`Electron` + `Express` + `SQLite`).
 
-> **AVISO LEGAL:** Software propietario. Todos los derechos reservados (`Copyright © 2026 Nexus Company C.A.`). Consulta el archivo [LICENSE](LICENSE) para conocer las restricciones de uso, copia y distribución.
+> **AVISO LEGAL:** Software propietario. Todos los derechos reservados (`Copyright © 2026 NEXUS COMPANY DIGITAL ECOSYSTEM C.A`). Consulta el archivo [LICENSE](LICENSE) para conocer las restricciones de uso, copia y distribución.
 
 ## Scripts de Desarrollo y Validación
 

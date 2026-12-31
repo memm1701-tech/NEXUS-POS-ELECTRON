@@ -1,126 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Auditoría de Seguridad</title>
-    
+
     <link href="../../../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <script src="../../tailwindcss.js"></script> 
-    <link href="../../../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
+    <script src="../../tailwindcss.js"></script>
 
     <style>
-        .custom-table-container {
-            max-height: calc(100vh - 260px);
-            overflow-y: auto;
+        @layer nexus-tokens, nexus-base;
+
+        @layer nexus-tokens {
+            :root {
+                --nx-bg: #ffffff;
+                --nx-surface-subtle: #f8fafc;
+                --nx-surface-muted: #f4f4f5;
+                --nx-ink: #0f172a;
+                --nx-ink-body: #1e293b;
+                --nx-ink-label: #334155;
+                --nx-ink-muted: #475569;
+                --nx-ink-th: #3f3f46;
+                --nx-border: #e4e4e7;
+                --nx-border-strong: #cbd5e1;
+                --nx-border-th-bottom: #d4d4d8;
+                --nx-border-td: #f0f0f2;
+                --nx-primary: #2563eb;
+                --nx-primary-hover: #1d4ed8;
+                --nx-success: #059669;
+                --nx-warning: #d97706;
+                --nx-danger: #dc2626;
+                --nx-warn-ink: #92400e;
+                --nx-info-ink: #1e40af;
+                --nx-danger-ink: #991b1b;
+                --nx-font: 'Roboto', system-ui, -apple-system, sans-serif;
+                --nx-size-h1: clamp(1.4rem, 2.3vw, 1.75rem);
+                --nx-size-h2: clamp(1.05rem, 1.4vw, 1.15rem);
+                --nx-size-h3: 0.95rem;
+                --nx-size-body: 0.875rem;
+                --nx-size-meta: 0.75rem;
+                --nx-radius-control: 6px;
+                --nx-radius-action: 4px;
+            }
         }
-        .custom-table-container::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
+
+        @layer nexus-base {
+            html, body {
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                font-family: var(--nx-font);
+                margin: 0;
+            }
         }
-        .custom-table-container::-webkit-scrollbar-track {
-            background: #f3f4f6;
-        }
-        .custom-table-container::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 0;
-        }
-        .custom-table-container::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-        .row-animation {
-            transition: background-color 0.15s ease;
-        }
-        .row-animation:hover {
-            background-color: #f8fafc;
+
+        @scope (.nx-flat-module) {
+            :scope {
+                container-type: inline-size;
+                box-sizing: border-box;
+                display: grid;
+                gap: clamp(1.1rem, 2vw, 1.5rem);
+                align-content: start;
+                grid-auto-rows: max-content;
+                width: 100%;
+                max-width: 100%;
+                min-height: 100vh;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.25vw, 1.75rem);
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                font-family: var(--nx-font);
+                accent-color: var(--nx-primary);
+                scrollbar-gutter: stable;
+            }
+
+            .nx-header {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 1rem;
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--nx-border);
+            }
+
+            .nx-header-main {
+                display: flex;
+                align-items: flex-start;
+                gap: 0.85rem;
+                min-width: 0;
+            }
+
+            .nx-page-title {
+                margin: 0;
+                font-size: var(--nx-size-h1);
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                line-height: 1.2;
+                text-align: left;
+                color: var(--nx-ink);
+                text-wrap: balance;
+            }
+
+            .nx-page-subtitle {
+                margin: 0.3rem 0 0;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                line-height: 1.5;
+                text-align: left;
+                color: var(--nx-ink-muted);
+                text-wrap: pretty;
+            }
+
+            .nx-btn-back {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0.5rem 0.9rem;
+                font-size: var(--nx-size-body);
+                font-weight: 500;
+                line-height: 1.25;
+                color: var(--nx-ink-label);
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: var(--nx-radius-control);
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 150ms ease, border-color 150ms ease;
+            }
+
+            .nx-btn-back:hover {
+                background-color: var(--nx-surface-subtle);
+                border-color: var(--nx-ink-muted);
+            }
+
+            .nx-btn-back:focus-visible {
+                outline: 2px solid var(--nx-primary);
+                outline-offset: 2px;
+            }
+
+            .nx-counter-box {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.45rem 0.85rem;
+                background-color: var(--nx-surface-subtle);
+                border: 1px solid var(--nx-border);
+                border-radius: var(--nx-radius-control);
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink-label);
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+
+            .nx-counter-error {
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-danger-ink);
+            }
+
+            .nx-filters {
+                padding-block-end: 1.25rem;
+                border-block-end: 1px solid var(--nx-border);
+            }
+
+            .nx-filters-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0.9rem;
+                align-content: start;
+                grid-auto-rows: max-content;
+            }
+
+            @container (max-width: 900px) {
+                .nx-filters-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            @container (max-width: 520px) {
+                .nx-filters-grid {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+            }
+
+            .nx-label {
+                display: block;
+                margin-block-end: 0.375rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                text-align: left;
+                color: var(--nx-ink-label);
+            }
+
+            .nx-control {
+                display: block;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 0.55rem 0.8rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink);
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: var(--nx-radius-control);
+                transition: border-color 150ms ease, box-shadow 150ms ease;
+            }
+
+            .nx-control:focus {
+                border-color: var(--nx-primary);
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 14%, transparent);
+                outline: none;
+            }
+
+            .nx-table-section {
+                min-width: 0;
+            }
+
+            .custom-table-container {
+                max-height: calc(100vh - 260px);
+                overflow: auto;
+                border: 1px solid var(--nx-border);
+                border-radius: 0;
+                background-color: var(--nx-bg);
+                scrollbar-gutter: stable;
+            }
+
+            .custom-table-container::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+
+            .custom-table-container::-webkit-scrollbar-track {
+                background: var(--nx-surface-muted);
+            }
+
+            .custom-table-container::-webkit-scrollbar-thumb {
+                background: var(--nx-border-strong);
+                border-radius: 0;
+            }
+
+            .custom-table-container::-webkit-scrollbar-thumb:hover {
+                background: #94a3b8;
+            }
+
+            .nx-table {
+                width: 100%;
+                border-collapse: collapse;
+                border-radius: 0;
+                background-color: var(--nx-bg);
+            }
+
+            .nx-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 10;
+                padding: 0.7rem 0.9rem;
+                background-color: var(--nx-surface-muted);
+                color: var(--nx-ink-th);
+                border: 1px solid var(--nx-border);
+                border-block-end: 1px solid var(--nx-border-th-bottom);
+                border-radius: 0;
+                font-size: var(--nx-size-meta);
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .nx-table thead th.nx-col-center {
+                text-align: center;
+            }
+
+            .nx-table tbody td {
+                padding: 0.7rem 0.9rem;
+                border: 1px solid var(--nx-border-td);
+                border-radius: 0;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink-body);
+                vertical-align: top;
+            }
+
+            .nx-table tbody tr {
+                transition: background-color 150ms ease;
+            }
+
+            .nx-table tbody tr:hover td {
+                background-color: color-mix(in oklch, var(--nx-primary) 4%, transparent);
+            }
+
+            .nx-cell-time {
+                margin-block-start: 0.15rem;
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                color: var(--nx-ink-muted);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .nx-cell-date {
+                font-variant-numeric: tabular-nums;
+            }
+
+            .nx-sync-ok {
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                color: var(--nx-success);
+            }
+
+            .nx-sync-local {
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                color: var(--nx-warn-ink);
+            }
+
+            .nx-empty-state {
+                padding-block: 3.5rem;
+                padding-inline: 1rem;
+                border: 1px solid var(--nx-border);
+                border-block-start: 0;
+                background-color: var(--nx-surface-subtle);
+                text-align: center;
+            }
+
+            .nx-empty-title {
+                margin: 0;
+                font-size: var(--nx-size-h3);
+                font-weight: 600;
+                color: var(--nx-ink-body);
+                text-align: center;
+            }
+
+            .nx-empty-text {
+                margin: 0.35rem auto 0;
+                max-width: 28rem;
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                line-height: 1.5;
+                color: var(--nx-ink-muted);
+                text-align: center;
+                text-wrap: pretty;
+            }
         }
     </style>
 </head>
-<body class="bg-gray-100 p-4 md:p-6 w-full animate-fadeIn">
-    <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 bg-white p-4 rounded-none shadow-sm border border-gray-200">
-        <div class="flex items-center">
-            <button onclick="history.back()" 
-                    class="mr-2 text-gray-600 hover:text-gray-900 transition duration-150 ease-in-out p-2 rounded-none hover:bg-gray-100 focus:outline-none"
-                    title="Regresar a la página anterior">
-                <span class="material-icons text-3xl">arrow_back</span>
-            </button>
-            <div class="p-3 bg-red-100 rounded-none text-red-600 mr-4 shadow-inner">
-                <i class="material-icons text-3xl">shield</i>
-            </div>
-            <div>
-                <h1 class="text-2xl font-bold text-gray-800 tracking-tight">Auditoría de Administrador</h1>
-                <p class="text-sm text-gray-500">Historial detallado de autorizaciones y modificaciones críticas en el sistema</p>
-            </div>
-        </div>
-        <div class="flex items-center gap-2 bg-gray-50 px-4 py-2 rounded-none border border-gray-200">
-            <span class="w-2.5 h-2.5 rounded-none bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.6)] animate-pulse"></span>
-            <span id="txt-contador-registros" class="text-sm font-semibold text-gray-700">Cargando registros...</span>
-        </div>
-    </header>
-
-    <section class="bg-white p-4 rounded-none shadow-sm border border-gray-200 mb-6 flex flex-col gap-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-            <div class="relative">
-                <label class="block text-xs font-bold text-gray-500 uppercase mb-1 tracking-wider">Buscar por Texto</label>
-                <div class="absolute inset-y-0 left-0 pl-3 pt-5 flex items-center pointer-events-none text-gray-400">
-                    <i class="material-icons text-lg">search</i>
+<body class="bg-white w-full">
+    <div class="nx-flat-module">
+        <header class="nx-header">
+            <div class="nx-header-main">
+                <button onclick="history.back()"
+                        type="button"
+                        class="nx-btn-back"
+                        title="Regresar a la página anterior">Volver</button>
+                <div>
+                    <h1 class="nx-page-title">Auditoría de Administrador</h1>
+                    <p class="nx-page-subtitle">Historial detallado de autorizaciones y modificaciones críticas en el sistema</p>
                 </div>
-                <input type="text" id="filter-search" placeholder="Admin, detalles o caja..."
-                    class="block w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 rounded-none text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 transition outline-none">
             </div>
-
-            <div>
-                <label class="block text-xs font-bold text-gray-500 uppercase mb-1 tracking-wider">Tipo de Acción</label>
-                <select id="filter-accion" 
-                    class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-none text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 transition outline-none">
-                    <option value="TODOS">-- Mostrar todas --</option>
-                    <option value="Eliminación de Producto del Carrito">Eliminación de Productos</option>
-                    <option value="Acceso a Nota de Crédito">Notas de Crédito</option>
-                    <option value="Acceso a Nota de Débito">Notas de Débito</option>
-                    <option value="Acceso a Guía de Despacho">Guías de Despacho</option>
-                    <option value="Acceso a Orden de Entrega">Órdenes de Entrega</option>
-                    <option value="Acceso a Retención IVA">Retenciones IVA</option>
-                    <option value="Acceso a Retención ISLR">Retenciones ISLR</option>
-                    <option value="Acceso a Comprobante ARCV">Comprobantes ARCV</option>
-                </select>
+            <div class="nx-counter-box">
+                <span id="txt-contador-registros">Cargando registros...</span>
             </div>
+        </header>
 
-            <div>
-                <label class="block text-xs font-bold text-gray-500 uppercase mb-1 tracking-wider">Desde la Fecha</label>
-                <input type="date" id="filter-date-start" 
-                    class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-none text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 transition outline-none">
+        <section class="nx-filters">
+            <div class="nx-filters-grid">
+                <div>
+                    <label for="filter-search" class="nx-label">Buscar por Texto</label>
+                    <input type="text" id="filter-search" placeholder="Admin, detalles o caja..." class="nx-control">
+                </div>
+
+                <div>
+                    <label for="filter-accion" class="nx-label">Tipo de Acción</label>
+                    <select id="filter-accion" class="nx-control">
+                        <option value="TODOS">-- Mostrar todas --</option>
+                        <option value="Eliminación de Producto del Carrito">Eliminación de Productos</option>
+                        <option value="Acceso a Nota de Crédito">Notas de Crédito</option>
+                        <option value="Acceso a Nota de Débito">Notas de Débito</option>
+                        <option value="Acceso a Guía de Despacho">Guías de Despacho</option>
+                        <option value="Acceso a Orden de Entrega">Órdenes de Entrega</option>
+                        <option value="Acceso a Retención IVA">Retenciones IVA</option>
+                        <option value="Acceso a Retención ISLR">Retenciones ISLR</option>
+                        <option value="Acceso a Comprobante ARCV">Comprobantes ARCV</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filter-date-start" class="nx-label">Desde la Fecha</label>
+                    <input type="date" id="filter-date-start" class="nx-control">
+                </div>
+
+                <div>
+                    <label for="filter-date-end" class="nx-label">Hasta la Fecha</label>
+                    <input type="date" id="filter-date-end" class="nx-control">
+                </div>
             </div>
+        </section>
 
-            <div>
-                <label class="block text-xs font-bold text-gray-500 uppercase mb-1 tracking-wider">Hasta la Fecha</label>
-                <input type="date" id="filter-date-end" 
-                    class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-none text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 transition outline-none">
-            </div>
-        </div>
-    </section>
-
-    <main class="bg-white rounded-none shadow-sm border border-gray-200 overflow-hidden">
-        <div class="custom-table-container">
-            <table class="min-w-full divide-y divide-gray-200 text-left border-collapse">
-                <thead class="bg-gray-50 sticky top-0 z-10 border-b border-gray-200 shadow-sm">
-                    <tr>
-                        <th class="px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider w-1/6">Fecha / Hora</th>
-                        <th class="px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider w-1/5">Autorizado Por</th>
-                        <th class="px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider w-1/5">Operación / Acción</th>
-                        <th class="px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider w-1/3">Detalles de la Instrucción</th>
-                        <th class="px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider w-1/12 text-center">Caja / Suc.</th>
-                        <th class="px-4 py-3 text-xs font-bold text-gray-600 uppercase tracking-wider w-1/12 text-center">Sync</th>
-                    </tr>
-                </thead>
-                <tbody id="tbody-auditoria" class="bg-white divide-y divide-gray-100 text-sm text-gray-700">
+        <main class="nx-table-section">
+            <div class="custom-table-container">
+                <table class="nx-table">
+                    <thead>
+                        <tr>
+                            <th class="w-1/6">Fecha / Hora</th>
+                            <th class="w-1/5">Autorizado Por</th>
+                            <th class="w-1/5">Operación / Acción</th>
+                            <th class="w-1/3">Detalles de la Instrucción</th>
+                            <th class="w-1/12 nx-col-center">Caja / Suc.</th>
+                            <th class="w-1/12 nx-col-center">Sync</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-auditoria">
                     </tbody>
-            </table>
-        </div>
-        
-        <div id="audit-empty-state" class="hidden flex-col items-center justify-center py-16 px-4 bg-gray-50">
-            <i class="material-icons text-5xl text-gray-300 mb-2">gpp_maybe</i>
-            <h3 class="text-base font-bold text-gray-600">No se encontraron registros de auditoría</h3>
-            <p class="text-xs text-gray-400 mt-1 max-w-sm text-center">Verifica los filtros aplicados o asegúrate de que se hayan realizado autorizaciones con clave maestra en este equipo.</p>
-        </div>
-    </main>
+                </table>
+            </div>
+
+            <div id="audit-empty-state" class="nx-empty-state hidden flex-col items-center justify-center">
+                <h3 class="nx-empty-title">No se encontraron registros de auditoría</h3>
+                <p class="nx-empty-text">Verifica los filtros aplicados o asegúrate de que se hayan realizado autorizaciones con clave maestra en este equipo.</p>
+            </div>
+        </main>
+    </div>
 
     <script type="module">
         let registrosLogs = [];
@@ -130,7 +429,7 @@
         const tbodyAuditoria = document.getElementById('tbody-auditoria');
         const txtContador = document.getElementById('txt-contador-registros');
         const emptyState = document.getElementById('audit-empty-state');
-        
+
         // Elementos de Filtro
         const inputSearch = document.getElementById('filter-search');
         const selectAccion = document.getElementById('filter-accion');
@@ -146,7 +445,7 @@
                     await cargarHistorialAuditoria();
                 } else {
                     txtContador.textContent = "Error de sesión";
-                    txtContador.className = "text-sm font-semibold text-red-600";
+                    txtContador.className = "nx-counter-error";
                 }
             } catch (error) {
                 console.error("Fallo inicializando la vista de auditoría:", error);
@@ -168,7 +467,7 @@
                     // Fallback directo por si ejecutas antes de actualizar el preload.js
                     registrosLogs = [];
                 }
-                
+
                 renderizarTablaFiltrada();
             } catch (e) {
                 console.error("Error leyendo datos de auditoría de SQLite:", e);
@@ -185,7 +484,7 @@
             // Filtrado del array en memoria
             const logsFiltrados = registrosLogs.filter(log => {
                 // 1. Filtro por término de búsqueda
-                const matchTexto = !query || 
+                const matchTexto = !query ||
                     log.admin_name.toLowerCase().includes(query) ||
                     log.detalles.toLowerCase().includes(query) ||
                     log.accion.toLowerCase().includes(query) ||
@@ -219,67 +518,51 @@
             // Construcción del DOM fila por fila
             logsFiltrados.forEach(log => {
                 const tr = document.createElement('tr');
-                tr.className = "row-animation border-b border-gray-100";
+                tr.className = "row-animation";
 
                 // Formatear la fecha local de forma legible
                 const dateObj = new Date(log.fecha);
                 const fechaFormateada = dateObj.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' });
                 const horaFormateada = dateObj.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 
-                // Diseño visual dinámico para el tipo de acción
-                let badgeEstilo = "bg-gray-100 text-gray-700 border-gray-200";
-                let iconoAccion = "verified_user";
-                
+                // Color semántico discreto en texto plano según el tipo de acción
+                let accionColor = "text-[#1e293b]";
+
                 if (log.accion.includes("Eliminación")) {
-                    badgeEstilo = "bg-orange-50 text-orange-700 border-orange-200";
-                    iconoAccion = "delete_sweep";
+                    accionColor = "text-[#92400e]";
                 } else if (log.accion.includes("Nota de Crédito")) {
-                    badgeEstilo = "bg-purple-50 text-purple-700 border-purple-200";
-                    iconoAccion = "assignment_return";
+                    accionColor = "text-[#334155]";
                 } else if (log.accion.includes("Retención") || log.accion.includes("ARCV")) {
-                    badgeEstilo = "bg-teal-50 text-teal-700 border-teal-200";
-                    iconoAccion = "account_balance";
+                    accionColor = "text-[#0f766e]";
                 } else if (log.accion.includes("Guía") || log.accion.includes("Orden")) {
-                    badgeEstilo = "bg-blue-50 text-blue-700 border-blue-200";
-                    iconoAccion = "local_shipping";
+                    accionColor = "text-[#1e40af]";
                 } else if (log.accion.includes("Cierre de Caja")) {
-                    badgeEstilo = "bg-red-50 text-red-700 border-red-200";
-                    iconoAccion = "lock";
+                    accionColor = "text-[#991b1b]";
                 }
 
                 // Columna Sincronización
-                const syncBadge = log.estado_sync === 1 
-                    ? `<span class="inline-flex items-center text-green-600 bg-green-50 px-2 py-0.5 rounded-none text-xs border border-green-200 font-medium"><i class="material-icons text-xs mr-0.5">cloud_done</i>Listo</span>`
-                    : `<span class="inline-flex items-center text-amber-600 bg-amber-50 px-2 py-0.5 rounded-none text-xs border border-amber-200 font-medium"><i class="material-icons text-xs mr-0.5">cloud_queue</i>Local</span>`;
+                const syncBadge = log.estado_sync === 1
+                    ? `<span class="nx-sync-ok">Listo</span>`
+                    : `<span class="nx-sync-local">Local</span>`;
 
                 tr.innerHTML = `
-                    <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-500">
-                        <div class="font-semibold text-gray-700">${fechaFormateada}</div>
-                        <div class="text-[10px] mt-0.5 font-medium">${horaFormateada}</div>
+                    <td class="whitespace-nowrap">
+                        <div class="nx-cell-date">${fechaFormateada}</div>
+                        <div class="nx-cell-time">${horaFormateada}</div>
                     </td>
-                    <td class="px-4 py-3 whitespace-nowrap">
-                        <div class="flex items-center">
-                            <div class="h-7 w-7 rounded-none bg-red-50 border border-red-200 flex items-center justify-center text-red-600 font-bold text-xs mr-2 shadow-sm uppercase">
-                                ${log.admin_name.substring(0, 2)}
-                            </div>
-                            <div class="text-sm font-semibold text-gray-800">${log.admin_name}</div>
-                        </div>
+                    <td class="whitespace-nowrap">
+                        ${log.admin_name}
                     </td>
-                    <td class="px-4 py-3 whitespace-nowrap">
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-none text-xs font-semibold border ${badgeEstilo}">
-                            <i class="material-icons text-sm mr-1">${iconoAccion}</i>
-                            ${log.accion}
-                        </span>
+                    <td class="whitespace-nowrap">
+                        <span class="${accionColor}">${log.accion}</span>
                     </td>
-                    <td class="px-4 py-3 text-xs text-gray-600 max-w-xs break-words leading-relaxed font-medium">
+                    <td class="max-w-xs break-words leading-relaxed">
                         ${log.detalles}
                     </td>
-                    <td class="px-4 py-3 text-center whitespace-nowrap text-xs font-semibold text-gray-600">
-                        <div class="bg-gray-100 rounded-none px-1.5 py-0.5 border border-gray-200 inline-block">
-                            Caja: ${log.cashier_id ? log.cashier_id.substring(0, 4).toUpperCase() : 'N/A'}
-                        </div>
+                    <td class="text-center whitespace-nowrap">
+                        Caja: ${log.cashier_id ? log.cashier_id.substring(0, 4).toUpperCase() : 'N/A'}
                     </td>
-                    <td class="px-4 py-3 text-center whitespace-nowrap">
+                    <td class="text-center whitespace-nowrap">
                         ${syncBadge}
                     </td>
                 `;

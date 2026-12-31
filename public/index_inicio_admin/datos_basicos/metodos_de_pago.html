@@ -6,19 +6,126 @@
     <title>NEXUS POS - Métodos de Pago</title>
     <script src="../../tailwindcss.js"></script>
     <link href="../../../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <link href="../../../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
-    <link href="../../../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
     <style>
-        body { font-family: 'Roboto', sans-serif; }
-        
-        /* Asegura que el encabezado sea sólido al desplazar la tabla */
-        thead th {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            background-color: #f9fafb;
-            box-shadow: inset 0 -1px 0 #e5e7eb;
+        /* === [ESTRUCTURA-PLANA] INICIO === */
+        @layer base, components;
+
+        @layer base {
+            body {
+                font-family: 'Roboto', sans-serif;
+                background-color: #ffffff;
+                color: #18181b;
+                margin: 0;
+                padding: 0;
+            }
         }
+
+        @scope (.flat-module) {
+            :scope {
+                --surface: #ffffff;
+                --ink: #18181b;
+                --ink-muted: #52525b;
+                --border: #e4e4e7;
+                --accent: #1d4ed8;
+                container-type: inline-size;
+                box-sizing: border-box;
+                display: grid;
+                gap: clamp(1.25rem, 2.2vw, 1.75rem);
+                align-content: start;
+                grid-auto-rows: max-content;
+                width: 100%;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+                background-color: var(--surface);
+                scrollbar-gutter: stable;
+            }
+
+            .flat-header {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--border);
+
+                & h1 {
+                    margin: 0;
+                    text-align: left;
+                    font-size: clamp(1.4rem, 2.3vw, 1.75rem);
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    line-height: 1.2;
+                    text-wrap: balance;
+                    color: #0f172a;
+                }
+            }
+
+            .flat-section {
+                display: grid;
+                gap: 0.85rem;
+
+                align-content: start;
+                & h3 {
+                    margin: 0;
+                    text-align: left;
+                    font-size: 0.95rem;
+                    font-weight: 600;
+                    color: #1e293b;
+                }
+            }
+
+            .flat-table-wrap {
+                overflow-x: auto;
+                overflow-y: auto;
+                max-height: 75vh;
+                scrollbar-gutter: stable;
+            }
+
+            & table {
+                width: 100%;
+                border-collapse: collapse;
+                border: 1px solid #e4e4e7;
+                border-radius: 0;
+                background-color: #ffffff;
+
+                & thead th {
+                    position: sticky;
+                    top: 0;
+                    z-index: 10;
+                    background-color: #f4f4f5;
+                    border: 1px solid #e4e4e7;
+                    border-block-end: 1px solid #d4d4d8;
+                    border-radius: 0;
+                    padding-block: 0.75rem;
+                    padding-inline: 0.85rem;
+                    font-size: 0.75rem;
+                    font-weight: 600;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                    color: #3f3f46;
+                }
+
+                & tbody td {
+                    border: 1px solid #f0f0f2;
+                    border-radius: 0;
+                    font-size: 0.875rem;
+                    font-weight: 400;
+                    color: #1e293b;
+                }
+
+                & tbody tr {
+                    border-radius: 0;
+                    transition: background-color 0.15s ease;
+
+                    &:hover td {
+                        background-color: color-mix(in oklch, #2563eb 4%, transparent);
+                    }
+                }
+            }
+        }
+                    .flat-table-wrap, table, thead, tbody, tr, th, td { border-radius: 0; }
+        /* === [ESTRUCTURA-PLANA] FIN === */
 
         /* Scrollbar estilo Nexus POS */
         .overflow-y-auto::-webkit-scrollbar { width: 6px; }
@@ -29,93 +136,107 @@
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
-<body class="bg-white overflow-hidden w-full h-full m-0 p-0"> 
-    <main class="flex flex-col w-full h-screen bg-white"> 
-        
-        <div class="p-6 pb-2 shrink-0">
-            <div class="flex justify-between items-end mb-6">
-                <h1 class="text-3xl font-bold text-gray-800 flex items-center">
-                    <span class="material-icons text-blue-600 mr-3 text-4xl">payments</span>
-                    Gestión de Métodos de Pago
-                </h1>
-                <button onclick="window.abrirModalPago(null)" class="bg-blue-600 text-white py-2 px-6 rounded-md hover:bg-blue-700 font-bold transition duration-150 shadow-sm flex items-center">
-                    <span class="material-icons mr-2 text-sm">add</span> Nuevo Método
-                </button>
-            </div>
-        </div>
-        
-        <div class="flex-1 overflow-hidden px-6 pb-6 flex flex-col">
-            <!-- Contenedor de la tabla -->
-            <div class="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col overflow-hidden relative z-10">
-                <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-                    <h3 class="text-lg font-semibold text-gray-800">Directorio de Métodos de Pago</h3>
-                </div>
-                
-                <div class="flex-1 overflow-y-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead>
-                            <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID Interno</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre del Método</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo Moneda</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Naturaleza</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-pagos" class="bg-white divide-y divide-gray-200">
-                            <tr><td colspan="5" class="text-center py-10"><div class="flex justify-center"><div class="spinner"></div></div></td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+<body class="bg-white overflow-y-auto w-full min-h-screen m-0 p-0"> 
+    <!-- [ESTRUCTURA-PLANA] Estructura unificada sin tarjetas -->
+    <main class="w-full min-h-screen bg-white flat-module">
+        <header class="flat-header">
+            <h1>Gestión de Métodos de Pago</h1>
+        </header>
 
-    </main>
-
-    <!-- Modal Formulario -->
-    <div id="modal-pago" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
-        <div class="bg-white rounded-xl p-6 w-full max-w-md border border-gray-200 shadow-xl">
-            <h2 id="modal-titulo" class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
-                <span class="material-icons mr-2 text-blue-600">edit</span> Editar Método de Pago
-            </h2>
-            <form id="form-pago">
+        <section class="flat-section pb-5 border-b border-zinc-200" aria-labelledby="form-pago-titulo">
+            <h3 id="form-pago-titulo">Nuevo Método de Pago</h3>
+            <form id="form-pago" class="grid gap-4">
                 <input type="hidden" id="pago-id">
-                <div class="mb-5">
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Nombre del Método</label>
-                    <input type="text" id="pago-nombre" class="w-full border border-gray-300 rounded-md p-2.5 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none uppercase sm:text-sm placeholder-gray-400" required placeholder="Ej. TARJETA, ZELLE, EFECTIVO">
+                <div class="grid gap-3 items-end" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+                    <div>
+                        <label for="pago-nombre" class="block text-sm font-normal text-slate-700 mb-1.5">Nombre del Método</label>
+                        <input type="text" id="pago-nombre" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:border-blue-600 outline-none uppercase text-sm text-slate-900 bg-white placeholder-gray-400" required placeholder="Ej. TARJETA, ZELLE, EFECTIVO">
+                    </div>
+                    <div>
+                        <label for="pago-moneda" class="block text-sm font-normal text-slate-700 mb-1.5">Tipo de Moneda</label>
+                        <select id="pago-moneda" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:border-blue-600 outline-none text-sm text-slate-900 bg-white">
+                            <option value="BS">Bolívares (BS)</option>
+                            <option value="USD">Dólares (USD)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="pago-naturaleza" class="block text-sm font-normal text-slate-700 mb-1.5">Naturaleza</label>
+                        <select id="pago-naturaleza" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:border-blue-600 outline-none text-sm text-slate-900 bg-white">
+                            <option value="CONTADO">Contado (Pago Inmediato)</option>
+                            <option value="CREDITO">Crédito (Cuentas por Cobrar)</option>
+                            <option value="CASHEA" id="opt-naturaleza-cashea">Cashea (Cuotas / BNPL)</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="mb-5">
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Tipo de Moneda</label>
-                    <select id="pago-moneda" class="w-full border border-gray-300 rounded-md p-2.5 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none sm:text-sm text-gray-700">
-                        <option value="BS">Bolívares (BS)</option>
-                        <option value="USD">Dólares (USD)</option>
-                    </select>
-                </div>
-                <div class="mb-8">
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Naturaleza del Método</label>
-                    <select id="pago-naturaleza" class="w-full border border-gray-300 rounded-md p-2.5 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none sm:text-sm text-gray-700">
-                        <option value="CONTADO">Contado (Pago Inmediato)</option>
-                        <option value="CREDITO">Crédito (Cuentas por Cobrar)</option>
-                        <option value="CASHEA">Cashea (Cuotas / BNPL)</option>
-                    </select>
-                </div>
-                <div class="flex items-center justify-end gap-3">
-                    <button type="button" onclick="window.cerrarModalPago()" class="bg-gray-500 text-white py-2 px-6 rounded-md hover:bg-gray-600 font-bold transition duration-150">
-                        <span class="material-icons align-middle text-sm mr-1">close</span> Cancelar
-                    </button>
-                    <button type="submit" class="bg-blue-600 text-white py-2 px-8 rounded-md hover:bg-blue-700 font-bold transition duration-150 shadow-sm">
-                        <span class="material-icons align-middle text-sm mr-1">save</span> Guardar
-                    </button>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-6">
+                        <label class="inline-flex items-center gap-2 text-sm font-normal text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="pago-requiere-referencia" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                            <span>Requiere referencia / comprobante</span>
+                        </label>
+                        <label id="wrap-aplica-impuesto-divisa" class="inline-flex items-center gap-2 text-sm font-normal text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="pago-aplica-impuesto-divisa" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                            <span>Aplica impuesto a divisas (ej. IGTF)</span>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-cancelar-pago" onclick="window.limpiarFormularioPago()" class="hidden bg-white border border-slate-300 text-slate-700 py-2 px-4 rounded-md hover:bg-slate-50 text-sm font-medium transition duration-150">
+                            Cancelar
+                        </button>
+                        <button type="submit" id="btn-guardar-pago" class="bg-blue-600 text-white py-2 px-6 rounded-md hover:bg-blue-700 text-sm font-medium transition duration-150">
+                            Agregar
+                        </button>
+                    </div>
                 </div>
             </form>
-        </div>
-    </div>
+        </section>
+        
+        <section class="flat-section">
+            <h3>Directorio de Métodos de Pago</h3>
+            <div class="flat-table-wrap">
+                <table class="min-w-full">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left">ID Interno</th>
+                            <th scope="col" class="px-6 py-3 text-left">Nombre del Método</th>
+                            <th scope="col" class="px-6 py-3 text-left">Tipo Moneda</th>
+                            <th scope="col" class="px-6 py-3 text-left">Naturaleza</th>
+                            <th scope="col" class="px-6 py-3 text-left">Referencia</th>
+                            <th scope="col" class="px-6 py-3 text-left col-imp-divisa">Imp. Divisa</th>
+                            <th scope="col" class="px-6 py-3 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-pagos">
+                        <tr><td id="loading-pagos-cell" colspan="7" class="text-center py-10"><div class="flex justify-center"><div class="spinner"></div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
     <script>
         window.metodosData = window.metodosData || [];
-        
+        window.perfilPaisActivo = window.perfilPaisActivo || null;
+
+        function getNexusApi() {
+            return window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+        }
+
+        function crearPerfilFallbackVe() {
+            return {
+                iso: 'VE',
+                nombrePais: 'Venezuela',
+                monedaBase: 'VES',
+                monedas: [
+                    { codigo: 'VES', codigoLegacy: 'BS', nombre: 'Bolívar', simbolo: 'Bs', es_base: true, activa: true },
+                    { codigo: 'USD', codigoLegacy: 'USD', nombre: 'Dólar', simbolo: '$', es_base: false, activa: true }
+                ],
+                features: { multimoneda: true, cashea: true, igtf: true }
+            };
+        }
+
         async function getBaseUrlMaster() {
-            const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
+            const api = getNexusApi();
             let ip = '127.0.0.1';
             if (api && typeof api.obtenerIpMaestro === 'function') {
                 const ipObtenida = await api.obtenerIpMaestro();
@@ -124,8 +245,109 @@
             return `http://${ip}:3000`;
         }
 
+        async function cargarPerfilPaisActivo() {
+            const api = getNexusApi();
+            if (api && typeof api.obtenerPerfilPais === 'function') {
+                try {
+                    const p = await api.obtenerPerfilPais();
+                    if (p && p.iso) {
+                        window.perfilPaisActivo = p;
+                        aplicarPerfilPaisEnUI();
+                        return p;
+                    }
+                } catch (_) {}
+            }
+            try {
+                const baseUrl = await getBaseUrlMaster();
+                const resp = await fetch(`${baseUrl}/api/maestro/perfil-pais`);
+                const json = await resp.json();
+                if (json && json.exito && json.data && json.data.iso) {
+                    window.perfilPaisActivo = json.data;
+                    aplicarPerfilPaisEnUI();
+                    return json.data;
+                }
+            } catch (_) {}
+
+            window.perfilPaisActivo = crearPerfilFallbackVe();
+            aplicarPerfilPaisEnUI();
+            return window.perfilPaisActivo;
+        }
+
+        function obtenerPerfilSeguro() {
+            return window.perfilPaisActivo || crearPerfilFallbackVe();
+        }
+
+        function obtenerCodigoMonedaGuardar(m) {
+            // Preserva 'BS' para VES en Venezuela (compatibilidad con POS y cierre de caja)
+            const cod = String((m && m.codigo) || '').toUpperCase();
+            const legacy = String((m && m.codigoLegacy) || '').toUpperCase();
+            return (cod === 'VES' && legacy === 'BS') ? 'BS' : (cod || legacy || 'USD');
+        }
+
+        function esMonedaBasePerfil(codigoMoneda, perfil) {
+            const cod = String(codigoMoneda || '').trim().toUpperCase();
+            const norm = cod === 'BS' ? 'VES' : cod;
+            const base = String((perfil && perfil.monedaBase) || 'VES').trim().toUpperCase();
+            return norm === (base === 'BS' ? 'VES' : base);
+        }
+
+        function poblarSelectMonedas(valorSeleccionado) {
+            const select = document.getElementById('pago-moneda');
+            if (!select) return;
+            const perfil = obtenerPerfilSeguro();
+            const activas = (Array.isArray(perfil.monedas) ? perfil.monedas : []).filter(m => m && m.activa !== false);
+            select.innerHTML = '';
+
+            const agregados = new Set();
+            activas.forEach(m => {
+                const val = obtenerCodigoMonedaGuardar(m);
+                if (!val || agregados.has(val)) return;
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = `${m.nombre || val} (${val})`;
+                select.appendChild(opt);
+                agregados.add(val);
+            });
+
+            if (valorSeleccionado) {
+                const selUp = String(valorSeleccionado).trim().toUpperCase();
+                if (!agregados.has(selUp)) {
+                    const optExtra = document.createElement('option');
+                    optExtra.value = selUp;
+                    optExtra.textContent = selUp;
+                    select.appendChild(optExtra);
+                }
+                select.value = selUp;
+            } else if (select.options.length > 0) {
+                select.selectedIndex = 0;
+            }
+        }
+
+        function aplicarPerfilPaisEnUI() {
+            const perfil = obtenerPerfilSeguro();
+            const features = perfil.features || {};
+            const mostrarIgtf = Boolean(features.igtf);
+
+            document.querySelectorAll('.col-imp-divisa').forEach(el => {
+                el.classList.toggle('hidden', !mostrarIgtf);
+            });
+
+            const wrapIgtf = document.getElementById('wrap-aplica-impuesto-divisa');
+            if (wrapIgtf) wrapIgtf.classList.toggle('hidden', !mostrarIgtf);
+
+            const optCashea = document.getElementById('opt-naturaleza-cashea');
+            if (optCashea) optCashea.classList.toggle('hidden', !Boolean(features.cashea));
+
+            poblarSelectMonedas();
+        }
+
         window.cargarMetodos = async function() {
             try {
+                const perfil = await cargarPerfilPaisActivo();
+                const features = perfil.features || {};
+                const mostrarIgtf = Boolean(features.igtf);
+                const totalCols = mostrarIgtf ? 7 : 6;
+
                 const baseUrl = await getBaseUrlMaster();
                 const response = await fetch(`${baseUrl}/api/maestro/metodos-pago`);
                 const result = await response.json();
@@ -137,35 +359,44 @@
                 if (result.exito) {
                     window.metodosData = result.data;
                     if(window.metodosData.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-gray-500"><div class="flex flex-col items-center justify-center"><span class="material-icons text-4xl mb-2 text-gray-300">payments</span><p>No hay métodos registrados aún.</p></div></td></tr>';
+                        tbody.innerHTML = `<tr><td colspan="${totalCols}" class="px-6 py-10 text-center text-slate-500 text-sm font-normal">No hay registros disponibles. Completa los campos de arriba y presiona Agregar.</td></tr>`;
                         return;
                     }
                     
                     window.metodosData.forEach(pago => {
                         const nat = String(pago.naturaleza || 'CONTADO').toUpperCase();
                         const natClase = nat === 'CREDITO'
-                            ? 'text-amber-900 bg-amber-200'
-                            : (nat === 'CASHEA' ? 'text-purple-900 bg-purple-200' : 'text-emerald-900 bg-emerald-100');
+                            ? 'text-amber-700'
+                            : (nat === 'CASHEA' ? 'text-purple-700' : 'text-emerald-700');
+                        const monUp = String(pago.tipo_moneda || '').toUpperCase();
+                        const monedaClase = esMonedaBasePerfil(monUp, perfil)
+                            ? 'text-blue-700'
+                            : (monUp === 'USD' ? 'text-green-700' : 'text-indigo-700');
+                        const reqRef = Number(pago.requiere_referencia) === 1;
+                        const impDiv = Number(pago.aplica_impuesto_divisa) === 1;
+                        const celdaImpDiv = mostrarIgtf
+                            ? `<td class="px-6 py-4 text-sm font-normal col-imp-divisa ${impDiv ? 'text-amber-700' : 'text-gray-400'}">${impDiv ? 'Sí' : 'No'}</td>`
+                            : '';
                         tbody.innerHTML += `
                             <tr class="hover:bg-blue-50 border-b border-gray-100 transition-colors">
-                                <td class="px-6 py-4 text-sm font-medium text-blue-700 whitespace-no-wrap">#${pago.id}</td>
-                                <td class="px-6 py-4 text-sm font-medium text-gray-900">${pago.nombre}</td>
-                                <td class="px-6 py-4 text-sm font-medium text-gray-600">
-                                    <span class="relative inline-block px-3 py-1 font-semibold ${pago.tipo_moneda === 'USD' ? 'text-green-900 bg-green-200' : 'text-blue-900 bg-blue-200'} rounded-full">
-                                        ${pago.tipo_moneda}
-                                    </span>
+                                <td class="px-6 py-4 text-sm font-normal text-slate-800 whitespace-nowrap">#${pago.id}</td>
+                                <td class="px-6 py-4 text-sm font-normal text-slate-800">${pago.nombre}</td>
+                                <td class="px-6 py-4 text-sm font-normal ${monedaClase}">
+                                    ${pago.tipo_moneda}
                                 </td>
-                                <td class="px-6 py-4 text-sm font-medium text-gray-600">
-                                    <span class="relative inline-block px-3 py-1 font-semibold ${natClase} rounded-full">
-                                        ${nat}
-                                    </span>
+                                <td class="px-6 py-4 text-sm font-normal ${natClase}">
+                                    ${nat}
                                 </td>
+                                <td class="px-6 py-4 text-sm font-normal ${reqRef ? 'text-blue-700' : 'text-gray-400'}">
+                                    ${reqRef ? 'Sí' : 'No'}
+                                </td>
+                                ${celdaImpDiv}
                                 <td class="px-6 py-4 text-right">
                                     <div class="flex flex-row gap-2 justify-end items-center">
-                                        <button onclick="window.abrirModalPago('${pago.id}')" class="bg-[#ffc107] hover:bg-[#e0a800] text-[#333] font-bold py-2 px-4 rounded text-xs transition-colors shadow-sm">
+                                        <button onclick="window.editarMetodoPago('${pago.id}')" class="bg-[#ffc107] hover:bg-[#e0a800] text-[#333] font-medium py-1.5 px-3 rounded text-xs transition-colors whitespace-nowrap">
                                             Editar
                                         </button>
-                                        <button onclick="window.eliminarMetodo('${pago.id}')" class="bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold py-2 px-4 rounded text-xs transition-colors shadow-sm">
+                                        <button onclick="window.eliminarMetodo('${pago.id}')" class="bg-[#dc2626] hover:bg-[#b91c1c] text-white font-medium py-1.5 px-3 rounded text-xs transition-colors whitespace-nowrap">
                                             Eliminar
                                         </button>
                                     </div>
@@ -180,42 +411,82 @@
             }
         };
 
-        window.abrirModalPago = function(id) {
-            const modal = document.getElementById('modal-pago');
-            const titulo = document.getElementById('modal-titulo');
+        window.editarMetodoPago = function(id) {
+            const titulo = document.getElementById('form-pago-titulo');
+            const btnGuardar = document.getElementById('btn-guardar-pago');
+            const btnCancelar = document.getElementById('btn-cancelar-pago');
             const inputId = document.getElementById('pago-id');
             const inputNombre = document.getElementById('pago-nombre');
-            const inputMoneda = document.getElementById('pago-moneda');
             const inputNaturaleza = document.getElementById('pago-naturaleza');
+            const optCashea = document.getElementById('opt-naturaleza-cashea');
+            const inputReqRef = document.getElementById('pago-requiere-referencia');
+            const inputImpDiv = document.getElementById('pago-aplica-impuesto-divisa');
+            const wrapIgtf = document.getElementById('wrap-aplica-impuesto-divisa');
 
-            if (id) {
-                const pago = window.metodosData.find(m => m.id === id);
-                if(titulo) titulo.innerHTML = '<span class="material-icons mr-2 text-blue-600">edit</span> Editar Método de Pago';
-                if(inputId) inputId.value = pago.id;
-                if(inputNombre) inputNombre.value = pago.nombre;
-                if(inputMoneda) inputMoneda.value = pago.tipo_moneda;
-                if(inputNaturaleza) inputNaturaleza.value = String(pago.naturaleza || 'CONTADO').toUpperCase();
-            } else {
-                if(titulo) titulo.innerHTML = '<span class="material-icons mr-2 text-blue-600">add_circle</span> Nuevo Método de Pago';
-                if(inputId) inputId.value = "";
-                if(inputNombre) inputNombre.value = "";
-                if(inputMoneda) inputMoneda.value = "BS";
-                if(inputNaturaleza) inputNaturaleza.value = "CONTADO";
+            const pago = window.metodosData.find(m => m.id === id);
+            if (!pago) return;
+
+            const perfil = obtenerPerfilSeguro();
+            const features = perfil.features || {};
+            const natActual = String(pago.naturaleza || 'CONTADO').toUpperCase();
+
+            if(titulo) titulo.textContent = `Editando: ${pago.nombre} (#${pago.id})`;
+            if(btnGuardar) btnGuardar.textContent = 'Guardar cambios';
+            if(btnCancelar) btnCancelar.classList.remove('hidden');
+            if(inputId) inputId.value = pago.id;
+            if(inputNombre) {
+                inputNombre.value = pago.nombre;
+                inputNombre.focus();
             }
-            if(modal) modal.classList.remove('hidden');
+            poblarSelectMonedas(pago.tipo_moneda);
+            if(optCashea) optCashea.classList.toggle('hidden', !Boolean(features.cashea) && natActual !== 'CASHEA');
+            if(inputNaturaleza) inputNaturaleza.value = natActual;
+            if(inputReqRef) inputReqRef.checked = Number(pago.requiere_referencia) === 1;
+            if(wrapIgtf) wrapIgtf.classList.toggle('hidden', !Boolean(features.igtf));
+            if(inputImpDiv) inputImpDiv.checked = Number(pago.aplica_impuesto_divisa) === 1;
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
-        window.cerrarModalPago = function() {
-            const modal = document.getElementById('modal-pago');
-            if(modal) modal.classList.add('hidden');
+        window.limpiarFormularioPago = function() {
+            const titulo = document.getElementById('form-pago-titulo');
+            const btnGuardar = document.getElementById('btn-guardar-pago');
+            const btnCancelar = document.getElementById('btn-cancelar-pago');
+            const inputId = document.getElementById('pago-id');
+            const inputNombre = document.getElementById('pago-nombre');
+            const inputNaturaleza = document.getElementById('pago-naturaleza');
+            const optCashea = document.getElementById('opt-naturaleza-cashea');
+            const inputReqRef = document.getElementById('pago-requiere-referencia');
+            const inputImpDiv = document.getElementById('pago-aplica-impuesto-divisa');
+            const wrapIgtf = document.getElementById('wrap-aplica-impuesto-divisa');
+
+            const perfil = obtenerPerfilSeguro();
+            const features = perfil.features || {};
+            const baseMoneda = obtenerCodigoMonedaGuardar((perfil.monedas || []).find(m => m.es_base) || { codigo: perfil.monedaBase });
+
+            if(titulo) titulo.textContent = 'Nuevo Método de Pago';
+            if(btnGuardar) btnGuardar.textContent = 'Agregar';
+            if(btnCancelar) btnCancelar.classList.add('hidden');
+            if(inputId) inputId.value = "";
+            if(inputNombre) inputNombre.value = "";
+            poblarSelectMonedas(baseMoneda);
+            if(optCashea) optCashea.classList.toggle('hidden', !Boolean(features.cashea));
+            if(inputNaturaleza) inputNaturaleza.value = "CONTADO";
+            if(inputReqRef) inputReqRef.checked = false;
+            if(wrapIgtf) wrapIgtf.classList.toggle('hidden', !Boolean(features.igtf));
+            if(inputImpDiv) inputImpDiv.checked = false;
         };
 
         window.guardarPago = async function(e) {
             e.preventDefault();
+            const perfil = obtenerPerfilSeguro();
+            const features = perfil.features || {};
             const inputId = document.getElementById('pago-id');
             const inputNombre = document.getElementById('pago-nombre');
             const inputMoneda = document.getElementById('pago-moneda');
             const inputNaturaleza = document.getElementById('pago-naturaleza');
+            const inputReqRef = document.getElementById('pago-requiere-referencia');
+            const inputImpDiv = document.getElementById('pago-aplica-impuesto-divisa');
             
             if(!inputNombre || !inputMoneda) return;
 
@@ -223,18 +494,34 @@
             const nombre = inputNombre.value.toUpperCase(); // Forzar mayúscula
             const moneda = inputMoneda.value;
             const naturaleza = inputNaturaleza ? String(inputNaturaleza.value || 'CONTADO').toUpperCase() : 'CONTADO';
+            const requiere_referencia = inputReqRef && inputReqRef.checked ? 1 : 0;
+            const pagoPrevio = id ? window.metodosData.find(m => m.id === id) : null;
+            // codigo_pais se asigna en segundo plano desde el perfil de la empresa (prefijo de ID)
+            const codigo_pais = (pagoPrevio && pagoPrevio.codigo_pais) ? String(pagoPrevio.codigo_pais).toUpperCase() : (perfil.iso || 'VE');
+            const aplica_impuesto_divisa = Boolean(features.igtf)
+                ? (inputImpDiv && inputImpDiv.checked ? 1 : 0)
+                : (pagoPrevio ? (Number(pagoPrevio.aplica_impuesto_divisa) === 1 ? 1 : 0) : 0);
 
             try {
                 const baseUrl = await getBaseUrlMaster();
                 const response = await fetch(`${baseUrl}/api/maestro/metodos-pago`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: id || undefined, nombre, tipo_moneda: moneda, naturaleza, activo: 1 })
+                    body: JSON.stringify({
+                        id: id || undefined,
+                        nombre,
+                        tipo_moneda: moneda,
+                        naturaleza,
+                        codigo_pais,
+                        requiere_referencia,
+                        aplica_impuesto_divisa,
+                        activo: 1
+                    })
                 });
                 
                 const result = await response.json();
                 if (result.exito) {
-                    window.cerrarModalPago();
+                    window.limpiarFormularioPago();
                     window.cargarMetodos();
                 } else {
                     alert("Error al guardar: " + result.error);
@@ -267,7 +554,11 @@
             document.getElementById('form-pago').onsubmit = window.guardarPago;
         }
 
-        window.cargarMetodos();
+        window.cargarMetodos().then(() => {
+            if (!document.getElementById('pago-id')?.value) {
+                window.limpiarFormularioPago();
+            }
+        });
     </script>
 </body>
 </html>

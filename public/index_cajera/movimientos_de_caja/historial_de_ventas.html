@@ -4,33 +4,152 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NEXUS POS - Historial de Ventas</title>
-    <link rel="icon" type="image/png" href="logo_nexus.png">
+    <link rel="icon" type="image/png" href="../../../assets/logo_nexus.png">
 
     
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.co"></script>
-    
-    <!-- Material Icons -->
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    
+
     <!-- Fuente Roboto -->
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 
     <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: #f3f4f6; /* gray-100 */
-            display: flex;
-            justify-content: center;
-            align-items: flex-start; /* Alineado arriba */
-            min-height: 100vh;
-            padding: 2rem;
+        @layer nexus-tokens, nexus-base;
+
+        @layer nexus-tokens {
+            :root {
+                --nx-bg: #ffffff;
+                --nx-surface-subtle: #f8fafc;
+                --nx-surface-muted: #f4f4f5;
+                --nx-ink: #0f172a;
+                --nx-ink-body: #1e293b;
+                --nx-ink-label: #334155;
+                --nx-ink-muted: #475569;
+                --nx-ink-th: #3f3f46;
+                --nx-border: #e4e4e7;
+                --nx-border-strong: #cbd5e1;
+                --nx-border-th-bottom: #d4d4d8;
+                --nx-border-td: #f0f0f2;
+                --nx-primary: #2563eb;
+                --nx-primary-hover: #1d4ed8;
+                --nx-success: #059669;
+                --nx-warning: #d97706;
+                --nx-danger: #dc2626;
+                --nx-font: 'Roboto', system-ui, -apple-system, sans-serif;
+                --nx-size-h1: clamp(1.4rem, 2.3vw, 1.75rem);
+                --nx-size-h3: 0.95rem;
+                --nx-size-body: 0.875rem;
+                --nx-size-meta: 0.75rem;
+                --nx-radius-control: 6px;
+            }
+        }
+
+        @layer nexus-base {
+            html, body {
+                font-family: var(--nx-font);
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                margin: 0;
+                padding: 0;
+                min-height: 100vh;
+            }
+        }
+
+        @scope (.nx-flat-module) {
+            :scope {
+                container-type: inline-size;
+                box-sizing: border-box;
+                display: grid;
+                gap: clamp(1.1rem, 2vw, 1.5rem);
+                align-content: start;
+                grid-auto-rows: max-content;
+                width: 100%;
+                max-width: 100%;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.25vw, 1.75rem);
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                font-family: var(--nx-font);
+                accent-color: var(--nx-primary);
+                scrollbar-gutter: stable;
+            }
+
+            .nx-header {
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--nx-border);
+            }
+
+            .nx-page-title {
+                margin: 0;
+                font-size: var(--nx-size-h1);
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                line-height: 1.2;
+                text-align: left;
+                color: var(--nx-ink);
+                text-wrap: balance;
+            }
+
+            .nx-table-wrap {
+                overflow-x: auto;
+                border: 1px solid var(--nx-border);
+                border-radius: 0;
+                background-color: var(--nx-bg);
+            }
+
+            .nx-table {
+                width: 100%;
+                border-collapse: collapse;
+                border-radius: 0;
+                background-color: var(--nx-bg);
+            }
+
+            .nx-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 10;
+                padding: 0.7rem 1rem;
+                background-color: var(--nx-surface-muted);
+                color: var(--nx-ink-th);
+                border: 1px solid var(--nx-border);
+                border-block-end: 1px solid var(--nx-border-th-bottom);
+                border-radius: 0;
+                font-size: var(--nx-size-meta);
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .nx-table tbody td {
+                padding: 0.7rem 1rem;
+                border: 1px solid var(--nx-border-td);
+                border-radius: 0;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink-body);
+                white-space: nowrap;
+            }
+
+            .nx-table tbody tr:hover td {
+                background-color: color-mix(in oklch, var(--nx-primary) 4%, transparent);
+            }
+
+            .nx-empty-cell {
+                text-align: center;
+                color: var(--nx-ink-muted);
+            }
+
+            .nx-num-cell {
+                font-variant-numeric: tabular-nums;
+            }
         }
 
         /* Estilos para el spinner de carga */
         .spinner {
             border: 4px solid rgba(0, 0, 0, 0.1);
-            border-left-color: #3b82f6; /* blue-500 */
+            border-left-color: #2563eb;
             border-radius: 50%;
             width: 24px;
             height: 24px;
@@ -43,19 +162,16 @@
 
         /* Estilos para el modal */
         .modal-overlay {
-            background-color: rgba(0, 0, 0, 0.7);
+            background-color: rgba(15, 23, 42, 0.55);
             display: flex;
             justify-content: center;
             align-items: center;
             z-index: 9999;
             opacity: 0;
             visibility: hidden;
-            transition: opacity 0.3s ease, visibility 0.3s ease;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
         }
 
         .modal-overlay.open {
@@ -64,15 +180,16 @@
         }
 
         .modal-content {
-            background-color: white;
-            padding: 2.5rem;
-            border-radius: 1rem;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            background-color: #ffffff;
+            padding: 2rem;
+            border: 1px solid #e4e4e7;
+            border-radius: 6px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
             width: 90%;
-            max-width: 500px;
+            max-width: 460px;
             position: relative;
-            transform: translateY(-20px);
-            transition: transform 0.3s ease;
+            transform: translateY(-12px);
+            transition: transform 0.2s ease;
         }
 
         .modal-overlay.open .modal-content {
@@ -81,79 +198,108 @@
 
         .modal-close-button {
             position: absolute;
-            top: 1rem;
-            right: 1rem;
+            top: 0.75rem;
+            right: 0.9rem;
             background: none;
             border: none;
             font-size: 1.5rem;
+            line-height: 1;
             cursor: pointer;
-            color: #4a5568;
-            transition: color 0.2s ease;
+            color: #475569;
+            transition: color 0.15s ease;
         }
 
         .modal-close-button:hover {
-            color: #1a202c;
+            color: #0f172a;
         }
+
+        .nx-modal-title {
+            margin: 0 0 0.75rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            text-align: center;
+            color: #0f172a;
+        }
+
+        .nx-modal-text {
+            margin: 0 0 1.5rem;
+            font-size: 0.875rem;
+            font-weight: 400;
+            line-height: 1.5;
+            text-align: center;
+            color: #334155;
+            white-space: pre-line;
+        }
+
+        .nx-modal-actions {
+            display: flex;
+            justify-content: center;
+        }
+
+        .nx-modal-ok {
+            padding: 0.55rem 1.15rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #ffffff;
+            background-color: #2563eb;
+            border: 1px solid #2563eb;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 150ms ease;
+        }
+
+        .nx-modal-ok:hover {
+            background-color: #1d4ed8;
+            border-color: #1d4ed8;
+        }
+
+        .text-orange-600 { color: #d97706; }
+        .text-red-600 { color: #dc2626; }
+        .text-blue-600 { color: #2563eb; }
+        .text-green-600 { color: #059669; }
+        .hidden { display: none; }
+        .modal-overlay.open.hidden { display: flex; }
     </style>
 </head>
-<body class="bg-gray-100">
-    <main class="main-content px-8 py-4 flex justify-center w-full"> 
-        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-5xl">
-            <h2 class="text-3xl font-bold mb-8 text-gray-800 text-center flex items-center justify-center">
-                <span class="material-icons text-green-600 mr-3 text-4xl">receipt_long</span>
-                Historial de Ventas
-            </h2>
+<body class="bg-white">
+    <main class="nx-flat-module">
+        <header class="nx-header">
+            <h1 class="nx-page-title">Historial de Ventas</h1>
+        </header>
 
-            <!-- Sección de Historial de Ventas -->
-            <div class="mb-8 p-6 border border-gray-200 rounded-lg shadow-sm">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">
-                                    Fecha/Hora
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    ID Venta
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Total (Bs)
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Artículos
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Método de Pago
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tr-lg">
-                                    Usuario
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody id="sales-history-list" class="bg-white divide-y divide-gray-200">
-                            <!-- El historial de ventas se cargará aquí dinámicamente -->
-                            <tr>
-                                <td colspan="6" class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                                    Cargando historial de ventas...
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        <!-- Sección de Historial de Ventas -->
+        <section class="nx-table-wrap">
+            <table class="nx-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha/Hora</th>
+                        <th scope="col">ID Venta</th>
+                        <th scope="col">Total (Bs)</th>
+                        <th scope="col">Artículos</th>
+                        <th scope="col">Método de Pago</th>
+                        <th scope="col">Usuario</th>
+                    </tr>
+                </thead>
+                <tbody id="sales-history-list">
+                    <!-- El historial de ventas se cargará aquí dinámicamente -->
+                    <tr>
+                        <td colspan="6" class="nx-empty-cell">
+                            Cargando historial de ventas...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
     </main>
 
     <!-- Custom Message Modal -->
     <div id="info-message-modal-overlay" class="modal-overlay hidden">
         <div class="modal-content">
-            <button id="close-info-message-modal" class="modal-close-button">
-                <span class="material-icons">close</span>
-            </button>
-            <h3 id="info-message-title" class="text-xl font-bold mb-4 text-gray-800 text-center"></h3>
-            <p id="info-message-text" class="text-gray-700 mb-6 text-center whitespace-pre-line"></p>
-            <div class="flex justify-center">
-                <button id="info-message-ok-btn" class="bg-[#2D3748] text-white py-2 px-4 rounded-md hover:bg-[#1A202C]">Aceptar</button>
+            <button id="close-info-message-modal" type="button" class="modal-close-button" aria-label="Cerrar">&times;</button>
+            <h3 id="info-message-title" class="nx-modal-title"></h3>
+            <p id="info-message-text" class="nx-modal-text"></p>
+            <div class="nx-modal-actions">
+                <button id="info-message-ok-btn" type="button" class="nx-modal-ok">Aceptar</button>
             </div>
         </div>
     </div>
@@ -269,7 +415,7 @@
                 if (snapshot.empty) {
                     salesHistoryList.innerHTML = `
                         <tr>
-                            <td colspan="6" class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                            <td colspan="6" class="nx-empty-cell">
                                 No hay ventas registradas.
                             </td>
                         </tr>
@@ -278,19 +424,19 @@
                     snapshot.forEach((doc) => {
                         const data = doc.data();
                         const date = data.timestamp ? new Date(data.timestamp.toDate()) : new Date();
-                        const formattedDate = date.toLocaleDateString('es-ES', { 
-                            year: 'numeric', month: 'short', day: 'numeric', 
-                            hour: '2-digit', minute: '2-digit' 
+                        const formattedDate = date.toLocaleDateString('es-ES', {
+                            year: 'numeric', month: 'short', day: 'numeric',
+                            hour: '2-digit', minute: '2-digit'
                         });
 
                         const row = `
-                            <tr class="hover:bg-gray-100">
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${formattedDate}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${doc.id}</td> <!-- Using doc.id as Sale ID -->
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs ${data.totalAmount ? data.totalAmount.toFixed(2) : '0.00'}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.itemCount || 0}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.paymentMethod || 'N/A'}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.recordedBy || 'Desconocido'}</td>
+                            <tr>
+                                <td class="nx-num-cell">${formattedDate}</td>
+                                <td>${doc.id}</td> <!-- Using doc.id as Sale ID -->
+                                <td class="nx-num-cell">Bs ${data.totalAmount ? data.totalAmount.toFixed(2) : '0.00'}</td>
+                                <td class="nx-num-cell">${data.itemCount || 0}</td>
+                                <td>${data.paymentMethod || 'N/A'}</td>
+                                <td>${data.recordedBy || 'Desconocido'}</td>
                             </tr>
                         `;
                         salesHistoryList.innerHTML += row;

@@ -6,26 +6,312 @@
     <title>NEXUS POS - Gestión de Gastos</title>
     <link rel="icon" type="image/png" href="https://placehold.co/16x16/000000/FFFFFF?text=NX">
     <script src="tailwindcss.js"></script>
-    <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
 
     <style>
-        body {
-    font-family: 'Roboto', sans-serif;
-    background-color: #ffffff;
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%; /* Ocupa el 100% del contenedor padre */
-    overflow: hidden; /* Evita el scroll doble en la página */
-}
+        @layer nexus-tokens, nexus-base;
+
+        @layer nexus-tokens {
+            :root {
+                --nx-bg: #ffffff;
+                --nx-surface-subtle: #f8fafc;
+                --nx-surface-muted: #f4f4f5;
+                --nx-ink: #0f172a;
+                --nx-ink-body: #1e293b;
+                --nx-ink-label: #334155;
+                --nx-ink-muted: #475569;
+                --nx-ink-th: #3f3f46;
+                --nx-border: #e4e4e7;
+                --nx-border-strong: #cbd5e1;
+                --nx-border-th-bottom: #d4d4d8;
+                --nx-border-td: #f0f0f2;
+                --nx-primary: #2563eb;
+                --nx-primary-hover: #1d4ed8;
+                --nx-success: #059669;
+                --nx-danger: #dc2626;
+                --nx-danger-bg: #fef2f2;
+                --nx-danger-border: #fecaca;
+                --nx-danger-ink: #991b1b;
+                --nx-font: 'Roboto', system-ui, -apple-system, sans-serif;
+                --nx-size-h1: clamp(1.4rem, 2.3vw, 1.75rem);
+                --nx-size-h2: clamp(1.05rem, 1.4vw, 1.15rem);
+                --nx-size-h3: 0.95rem;
+                --nx-size-body: 0.875rem;
+                --nx-size-meta: 0.75rem;
+                --nx-size-kpi: clamp(1.25rem, 1.8vw, 1.5rem);
+                --nx-radius-control: 6px;
+                --nx-radius-action: 4px;
+            }
+        }
+
+        @layer nexus-base {
+            html, body {
+                font-family: var(--nx-font);
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+            }
+        }
+
+        @scope (.nx-flat-module) {
+            :scope {
+                container-type: inline-size;
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                height: 100%;
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                font-family: var(--nx-font);
+                accent-color: var(--nx-primary);
+            }
+
+            .nx-top-band {
+                flex-shrink: 0;
+                padding-block: clamp(1rem, 2vw, 1.5rem) 0;
+                padding-inline: clamp(1rem, 2.25vw, 1.75rem);
+            }
+
+            .nx-header {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                align-items: flex-end;
+                gap: 1rem;
+                padding-block-end: 0.85rem;
+                margin-block-end: 1.25rem;
+                border-block-end: 1px solid var(--nx-border);
+            }
+
+            .nx-page-title {
+                margin: 0;
+                font-size: var(--nx-size-h1);
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                line-height: 1.2;
+                text-align: left;
+                color: var(--nx-ink);
+                text-wrap: balance;
+            }
+
+            .nx-kpi-block {
+                text-align: right;
+            }
+
+            .nx-kpi-label {
+                margin: 0;
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                color: var(--nx-ink-muted);
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+            }
+
+            .nx-kpi-value {
+                margin: 0.15rem 0 0;
+                font-size: var(--nx-size-kpi);
+                font-weight: 700;
+                line-height: 1.2;
+                color: var(--nx-danger);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .nx-form-section {
+                padding-block-end: 1.5rem;
+                margin-block-end: 1.25rem;
+                border-block-end: 1px solid var(--nx-border);
+            }
+
+            .nx-section-title {
+                margin: 0 0 1rem;
+                font-size: var(--nx-size-h2);
+                font-weight: 600;
+                letter-spacing: -0.01em;
+                text-align: left;
+                color: var(--nx-ink);
+                text-wrap: balance;
+            }
+
+            .nx-label {
+                display: block;
+                margin-block-end: 0.375rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                text-align: left;
+                color: var(--nx-ink-label);
+            }
+
+            .nx-control {
+                display: block;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 0.55rem 0.8rem;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink);
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: var(--nx-radius-control);
+                transition: border-color 150ms ease, box-shadow 150ms ease;
+            }
+
+            .nx-control:focus {
+                border-color: var(--nx-primary);
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 14%, transparent);
+                outline: none;
+            }
+
+            .nx-btn-primary {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                margin-block-start: 1.25rem;
+                padding: 0.65rem 1.1rem;
+                font-size: var(--nx-size-body);
+                font-weight: 500;
+                color: #ffffff;
+                background-color: var(--nx-primary);
+                border: 1px solid var(--nx-primary);
+                border-radius: var(--nx-radius-control);
+                cursor: pointer;
+                transition: background-color 150ms ease, border-color 150ms ease;
+            }
+
+            .nx-btn-primary:hover:not(:disabled) {
+                background-color: var(--nx-primary-hover);
+                border-color: var(--nx-primary-hover);
+            }
+
+            .nx-btn-primary:focus-visible {
+                outline: 2px solid var(--nx-primary);
+                outline-offset: 2px;
+            }
+
+            .nx-btn-primary:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+
+            .nx-history-band {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                padding-block: 0 clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.25vw, 1.75rem);
+                overflow: hidden;
+            }
+
+            .nx-history-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 1rem;
+                margin-block-end: 0.75rem;
+                flex-shrink: 0;
+            }
+
+            .nx-history-head .nx-section-title {
+                margin: 0;
+            }
+
+            .nx-meta-note {
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                color: var(--nx-ink-muted);
+            }
+
+            .nx-table-wrap {
+                flex: 1;
+                min-height: 0;
+                overflow: auto;
+                border: 1px solid var(--nx-border);
+                border-radius: 0;
+                background-color: var(--nx-bg);
+                scrollbar-gutter: stable;
+            }
+
+            .nx-table {
+                width: 100%;
+                border-collapse: collapse;
+                border-radius: 0;
+                background-color: var(--nx-bg);
+            }
+
+            .nx-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 10;
+                padding: 0.7rem 1rem;
+                background-color: var(--nx-surface-muted);
+                color: var(--nx-ink-th);
+                border: 1px solid var(--nx-border);
+                border-block-end: 1px solid var(--nx-border-th-bottom);
+                border-radius: 0;
+                font-size: var(--nx-size-meta);
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .nx-table thead th.nx-col-right {
+                text-align: right;
+            }
+
+            .nx-table tbody td {
+                padding: 0.7rem 1rem;
+                border: 1px solid var(--nx-border-td);
+                border-radius: 0;
+                font-size: var(--nx-size-body);
+                font-weight: 400;
+                color: var(--nx-ink-body);
+            }
+
+            .nx-table tbody tr:hover td {
+                background-color: color-mix(in oklch, var(--nx-primary) 4%, transparent);
+            }
+
+            .nx-amount-out {
+                color: var(--nx-danger);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .nx-amount-usd {
+                color: var(--nx-ink-body);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .nx-date-cell {
+                color: var(--nx-ink-muted);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .nx-row-tag {
+                display: inline-block;
+                padding: 0.125rem 0.5rem;
+                font-size: var(--nx-size-meta);
+                font-weight: 400;
+                color: var(--nx-danger-ink);
+                background-color: var(--nx-danger-bg);
+                border: 1px solid var(--nx-danger-border);
+                border-radius: var(--nx-radius-action);
+                white-space: nowrap;
+            }
+        }
 
         .spinner {
             border: 3px solid rgba(255, 255, 255, 0.3);
             border-left-color: #ffffff;
             border-radius: 50%;
-            width: 20px;
-            height: 20px;
+            width: 18px;
+            height: 18px;
             animation: spin 0.8s linear infinite;
             display: inline-block;
             vertical-align: middle;
@@ -37,19 +323,16 @@
         }
 
         .modal-overlay {
-            background-color: rgba(0, 0, 0, 0.7);
+            background-color: rgba(15, 23, 42, 0.55);
             display: flex;
             justify-content: center;
             align-items: center;
             z-index: 9999;
             opacity: 0;
             visibility: hidden;
-            transition: opacity 0.3s ease, visibility 0.3s ease;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
         }
 
         .modal-overlay.open {
@@ -58,15 +341,16 @@
         }
 
         .modal-content {
-            background-color: white;
-            padding: 2.5rem;
-            border-radius: 0;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            background-color: #ffffff;
+            padding: 2rem;
+            border: 1px solid #e4e4e7;
+            border-radius: 6px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
             width: 90%;
-            max-width: 500px;
+            max-width: 460px;
             position: relative;
-            transform: translateY(-20px);
-            transition: transform 0.3s ease;
+            transform: translateY(-12px);
+            transition: transform 0.2s ease;
         }
 
         .modal-overlay.open .modal-content {
@@ -75,145 +359,125 @@
 
         .modal-close-button {
             position: absolute;
-            top: 1rem;
-            right: 1rem;
+            top: 0.75rem;
+            right: 0.9rem;
             background: none;
             border: none;
             font-size: 1.5rem;
+            line-height: 1;
             cursor: pointer;
-            color: #4a5568;
-            transition: color 0.2s ease;
+            color: #475569;
+            transition: color 0.15s ease;
         }
 
         .modal-close-button:hover {
-            color: #1a202c;
+            color: #0f172a;
         }
-        
-        .user-info-display {
-            font-size: 1.125rem;
+
+        .nx-modal-ok {
+            padding: 0.55rem 1.15rem;
+            font-size: 0.875rem;
             font-weight: 500;
-            line-height: 1.75;
-            color: #1f2937;
+            color: #ffffff;
+            background-color: #2563eb;
+            border: 1px solid #2563eb;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 150ms ease;
         }
-        .user-info-display .label {
-            font-weight: normal;
-        }
-        .user-info-display .value {
-            font-weight: bold;
+
+        .nx-modal-ok:hover {
+            background-color: #1d4ed8;
+            border-color: #1d4ed8;
         }
     </style>
 </head>
-<body class="bg-white w-full h-full m-0 p-0 overflow-hidden"> 
-    <main class="flex flex-col w-full h-full bg-white"> 
-        <div class="p-6 pb-2 shrink-0">
-            <div class="flex justify-between items-end mb-6">
-                <h1 class="text-3xl font-bold text-gray-800 flex items-center">
-                    <span class="material-icons text-red-600 mr-3 text-4xl">receipt_long</span>
-                    Gestión de Gastos
-                </h1>
-                <div class="text-right">
-                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Salidas Hoy</p>
-                    <p id="total-expense-display" class="text-3xl font-black text-red-600">Bs 0.00</p>
+<body class="bg-white w-full h-full m-0 p-0 overflow-hidden">
+    <main class="nx-flat-module">
+        <div class="nx-top-band">
+            <header class="nx-header">
+                <h1 class="nx-page-title">Gestión de Gastos</h1>
+                <div class="nx-kpi-block">
+                    <p class="nx-kpi-label">Total Salidas Hoy</p>
+                    <p id="total-expense-display" class="nx-kpi-value">Bs 0.00</p>
                 </div>
-            </div>
+            </header>
 
-            <div class="mb-8 p-6 border border-gray-200 rounded-none shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-700">Registrar Nuevo Gasto</h3>
+            <section class="nx-form-section">
+                <h2 class="nx-section-title">Registrar Nuevo Gasto</h2>
                 <div class="flex flex-wrap gap-4">
                     <div class="flex-1 min-w-[200px]">
-                        <label for="expense-description" class="block text-sm font-medium text-gray-700 mb-2">Descripción</label>
+                        <label for="expense-description" class="nx-label">Descripción</label>
                         <input type="text" id="expense-description"
-                               class="block w-full rounded-none border-gray-300 shadow-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 sm:text-base p-2.5"
+                               class="nx-control"
                                placeholder="Ej. Pago a proveedor">
                     </div>
                     <div class="flex-1 min-w-[150px]">
-                        <label for="expense-amount-bs" class="block text-sm font-medium text-gray-700 mb-2">Monto (Bs)</label>
+                        <label for="expense-amount-bs" class="nx-label">Monto (Bs)</label>
                         <input type="number" id="expense-amount-bs" step="0.01" min="0"
-                               class="block w-full rounded-none border-gray-300 shadow-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 sm:text-base p-2.5"
+                               class="nx-control"
                                placeholder="Ej. 75.00">
                     </div>
                     <div id="expense-method-bs-group" class="hidden flex-1 min-w-[180px]">
-                        <label for="expense-method-bs" class="block text-sm font-medium text-gray-700 mb-2">Método Egreso (Bs)</label>
-                        <select id="expense-method-bs"
-                                class="block w-full rounded-none border-gray-300 shadow-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 sm:text-base p-2.5">
+                        <label for="expense-method-bs" class="nx-label">Método Egreso (Bs)</label>
+                        <select id="expense-method-bs" class="nx-control">
                             <option value="">-- Seleccionar --</option>
                         </select>
                     </div>
                     <div class="flex-1 min-w-[150px]">
-                        <label for="expense-amount-usd" class="block text-sm font-medium text-gray-700 mb-2">Monto (Divisa)</label>
+                        <label for="expense-amount-usd" class="nx-label">Monto (Divisa)</label>
                         <input type="number" id="expense-amount-usd" step="0.01" min="0"
-                               class="block w-full rounded-none border-gray-300 shadow-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 sm:text-base p-2.5"
+                               class="nx-control"
                                placeholder="Ej. 2.50">
                     </div>
                     <div id="expense-method-usd-group" class="hidden flex-1 min-w-[180px]">
-                        <label for="expense-method-usd" class="block text-sm font-medium text-gray-700 mb-2">Método Egreso (Divisa)</label>
-                        <select id="expense-method-usd"
-                                class="block w-full rounded-none border-gray-300 shadow-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 sm:text-base p-2.5">
+                        <label for="expense-method-usd" class="nx-label">Método Egreso (Divisa)</label>
+                        <select id="expense-method-usd" class="nx-control">
                             <option value="">-- Seleccionar --</option>
                         </select>
                     </div>
                 </div>
-                <button id="add-expense-btn"
-                        class="mt-6 w-full bg-[#2D3748] text-white py-3 px-6 rounded-none hover:bg-[#1A202C] focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition duration-150 ease-in-out text-lg font-semibold shadow-md flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed">
-                    <span class="material-icons mr-2">remove_circle_outline</span>
-                    Agregar Gasto
-                </button>
+                <button id="add-expense-btn" class="nx-btn-primary">Agregar Gasto</button>
+            </section>
+        </div>
+
+        <section class="nx-history-band">
+            <div class="nx-history-head">
+                <h2 class="nx-section-title">Historial de Gastos</h2>
+                <span class="nx-meta-note">Pendientes de Cierre Z</span>
             </div>
 
-            </div> <div class="flex-1 overflow-hidden px-6 pb-6 flex flex-col">
-            <div class="flex-1 border border-gray-200 rounded-none shadow-sm flex flex-col overflow-hidden bg-white">
-                
-                <h3 class="text-xl font-semibold p-4 border-b border-gray-200 text-gray-700 flex items-center justify-between shrink-0">
-                    Historial de Gastos
-                    <span class="text-xs text-gray-400 font-normal uppercase italic tracking-widest">Pendientes de Cierre Z</span>
-                </h3>
-                
-                <div class="flex-1 overflow-y-auto">
-                    <table class="min-w-full divide-y divide-gray-200 relative">
-                        <thead class="bg-gray-50 sticky top-0 z-10"> 
-                            <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">
-                                    Descripción
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Monto (Bs)
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Método (Bs)
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Monto (Divisa)
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Fecha
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tr-lg">
-                                    Acciones
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody id="expense-list" class="bg-white divide-y divide-gray-200">
-                            <tr>
-                                <td colspan="6" class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                                    No hay gastos registrados.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="nx-table-wrap">
+                <table class="nx-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Descripción</th>
+                            <th scope="col">Monto (Bs)</th>
+                            <th scope="col">Método (Bs)</th>
+                            <th scope="col">Monto (Divisa)</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col" class="nx-col-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expense-list">
+                        <tr>
+                            <td colspan="6" class="text-center text-[#475569]">
+                                No hay gastos registrados.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-        </div>
+        </section>
     </main>
 
     <div id="info-message-modal-overlay" class="modal-overlay hidden">
         <div class="modal-content">
-            <button id="close-info-message-modal" class="modal-close-button">
-                <span class="material-icons">close</span>
-            </button>
-            <h3 id="info-message-title" class="text-xl font-bold mb-4 text-gray-800 text-center"></h3>
-            <p id="info-message-text" class="text-gray-700 mb-6 text-center whitespace-pre-line"></p>
+            <button id="close-info-message-modal" type="button" class="modal-close-button" aria-label="Cerrar">&times;</button>
+            <h3 id="info-message-title" class="text-[0.95rem] font-semibold mb-3 text-[#0f172a] text-center"></h3>
+            <p id="info-message-text" class="text-sm text-[#334155] mb-6 text-center whitespace-pre-line"></p>
             <div class="flex justify-center">
-                <button id="info-message-ok-btn" class="bg-[#2D3748] text-white py-2 px-4 rounded-none hover:bg-[#1A202C] transition duration-150">Aceptar</button>
+                <button id="info-message-ok-btn" type="button" class="nx-modal-ok">Aceptar</button>
             </div>
         </div>
     </div>
@@ -258,13 +522,13 @@
                         const cfg = JSON.parse(configRaw);
                         currentEmissionMode = cfg.tipo_emision || 'TICKET_NO_FISCAL';
                         puertoFiscalHKA = cfg.puerto_com_fiscal || '';
-                        console.log(`🖨️ [GASTOS] Modo de emisión detectado: ${currentEmissionMode}`);
+                        console.log(`[GASTOS] Modo de emisión detectado: ${currentEmissionMode}`);
                     }
                 } catch(e) {
-                    console.warn("⚠️ No se pudo leer modo de emisión. Usando ticket estándar.");
+                    console.warn("No se pudo leer modo de emisión. Usando ticket estándar.");
                 }
 
-                console.log("✅ Conexión establecida con el Cerebro Local (Gastos).");
+                console.log("Conexión establecida con el Cerebro Local (Gastos).");
                 try {
                     const ip = (window.nexusAPI && typeof window.nexusAPI.obtenerIpMaestro === 'function')
                         ? (await window.nexusAPI.obtenerIpMaestro() || '127.0.0.1')
@@ -393,7 +657,7 @@
             isProcessingExpense = false;
             addExpenseBtn.disabled = false;
             addExpenseBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-            addExpenseBtn.innerHTML = `<span class="material-icons mr-2">remove_circle_outline</span> Registrar Gasto`;
+            addExpenseBtn.innerHTML = `Registrar Gasto`;
         }
     }
 
@@ -412,7 +676,7 @@
             let html = '';
             
             if (!gastos || gastos.length === 0) {
-                html = `<tr><td colspan="6" class="px-6 py-4 text-sm text-gray-500 text-center">No hay gastos registrados en esta sesión.</td></tr>`;
+                html = `<tr><td colspan="6" class="text-center text-[#475569]">No hay gastos registrados en esta sesión.</td></tr>`;
             } else {
                 // Ordenar por fecha descendente
                 gastos.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
@@ -422,14 +686,14 @@
                     const fechaLocal = new Date(mov.fecha).toLocaleString('es-VE');
 
                     html += `
-                        <tr class="hover:bg-gray-50 transition duration-75">
-                            <td class="px-6 py-4 text-sm font-medium text-gray-900">${mov.concepto}</td>
-                            <td class="px-6 py-4 text-sm text-red-600 font-bold">${mov.monto.toFixed(2)} Bs</td>
-                            <td class="px-6 py-4 text-sm text-gray-700">${mov.metodo_pago}</td>
-                            <td class="px-6 py-4 text-sm text-red-800 font-semibold">${mov.monto_usd.toFixed(2)} USD</td>
-                            <td class="px-6 py-4 text-sm text-gray-500">${fechaLocal}</td>
-                            <td class="px-6 py-4 text-right">
-                                <span class="text-[10px] bg-red-100 text-red-700 px-2 py-1 rounded-none font-black uppercase">Local</span>
+                        <tr>
+                            <td>${mov.concepto}</td>
+                            <td class="nx-amount-out">${mov.monto.toFixed(2)} Bs</td>
+                            <td>${mov.metodo_pago}</td>
+                            <td class="nx-amount-usd">${mov.monto_usd.toFixed(2)} USD</td>
+                            <td class="nx-date-cell">${fechaLocal}</td>
+                            <td class="text-right">
+                                <span class="nx-row-tag">Local</span>
                             </td>
                         </tr>
                     `;
@@ -462,7 +726,7 @@
     modalTitle.textContent = title;
     modalText.textContent = message;
     // Si es error usamos un rojo más oscuro (red-800), si es éxito usamos el rojo estándar (red-600)
-    modalTitle.className = `text-xl font-bold mb-4 text-center ${isError ? 'text-red-800' : 'text-red-600'}`;
+    modalTitle.className = `text-[0.95rem] font-semibold mb-3 text-center ${isError ? 'text-[#dc2626]' : 'text-[#059669]'}`;
     modalOverlay.classList.add('open');
 }
 
@@ -515,7 +779,7 @@ async function imprimirReciboGasto(gastoData) {
         if (habRaw !== null && habRaw !== undefined && String(habRaw).trim() !== '') {
             const norm = String(habRaw).trim().toLowerCase();
             if (norm === 'false' || norm === '0') {
-                console.log("⏸️ [GASTOS] Impresión deshabilitada en Configuración General. Se omite recibo.");
+                console.log("[GASTOS] Impresión deshabilitada en Configuración General. Se omite recibo.");
                 return;
             }
         }
@@ -523,14 +787,14 @@ async function imprimirReciboGasto(gastoData) {
         if (configDataRaw) {
             const configFactura = JSON.parse(configDataRaw);
             if ((habRaw === null || habRaw === undefined || String(habRaw).trim() === '') && configFactura.enablePrinter === false) {
-                console.log("⏸️ [GASTOS] Impresión deshabilitada en config_factura. Se omite recibo.");
+                console.log("[GASTOS] Impresión deshabilitada en config_factura. Se omite recibo.");
                 return;
             }
             printerName = configFactura.impresoraSeleccionada;
             if(configFactura.tamañoImpresora) printerSize = configFactura.tamañoImpresora;
         }
     } catch (e) {
-        console.warn("⚠️ No se pudo leer la configuración de la impresora.");
+        console.warn("No se pudo leer la configuración de la impresora.");
     }
 
     if (!printerName) {
@@ -676,12 +940,12 @@ async function imprimirDocumentoMaquinaFiscal(gastoData) {
     try {
         const resultado = await window.nexusAPI.emitirTramasHKA(comandos, puertoFiscalHKA);
         if (resultado && resultado.success) {
-            console.log("✅ Recibo de gasto impreso por máquina fiscal (no fiscal).");
+            console.log("Recibo de gasto impreso por máquina fiscal (no fiscal).");
         } else {
-            console.error("❌ Error fiscal al imprimir recibo:", resultado?.msg);
+            console.error("Error fiscal al imprimir recibo:", resultado?.msg);
         }
     } catch (error) {
-        console.error("❌ Error enviando documento no fiscal:", error);
+        console.error("Error enviando documento no fiscal:", error);
     }
 }
 </script>

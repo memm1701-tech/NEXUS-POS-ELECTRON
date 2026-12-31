@@ -87,7 +87,7 @@ function crearGestorConexion({ getIpMaestro, esMaestro, escanear, ping, persisti
 
     function perdida(motivo) {
         if (!activo || estado === 'desconectado' || estado === 'buscando') return;
-        log('⚠️ Conexión perdida:', motivo);
+        log('Conexión perdida:', motivo);
         limpiarStream();
         publicar('desconectado', { motivo });
         recuperar();
@@ -125,11 +125,11 @@ function crearGestorConexion({ getIpMaestro, esMaestro, escanear, ping, persisti
                 if (ipEncontrada) {
                     const cambio = ipEncontrada !== ipGuardada;
                     if (cambio) {
-                        log(`🔀 Maestro encontrado en nueva IP ${ipEncontrada} (antes ${ipGuardada})`);
+                        log(`Maestro encontrado en nueva IP ${ipEncontrada} (antes ${ipGuardada})`);
                         try { await persistirIp(ipEncontrada); } catch (e) { log('No se pudo persistir IP:', e.message); }
                     }
                     if (await abrirStream(ipEncontrada)) {
-                        log(`✅ Reconectado a ${ipEncontrada}${cambio ? ' (IP actualizada)' : ''}`);
+                        log(`Reconectado a ${ipEncontrada}${cambio ? ' (IP actualizada)' : ''}`);
                         publicar('conectado', { cambioIp: cambio, ipAnterior: cambio ? ipGuardada : null });
                         break;
                     }
@@ -159,14 +159,14 @@ function crearGestorConexion({ getIpMaestro, esMaestro, escanear, ping, persisti
                 return recuperar();
             }
             abrirStream(ip).then((ok) => {
-                if (ok) { log('📡 Túnel con el maestro activo en', ip); publicar('conectado'); }
+                if (ok) { log('Túnel con el maestro activo en', ip); publicar('conectado'); }
                 else { publicar('desconectado', { motivo: 'no responde al arrancar' }); recuperar(); }
             });
         },
         // Fuerza reintento inmediato (resume del equipo, 'online', botón manual)
         reconectarAhora(motivo = 'manual') {
             if (esMaestro()) return;
-            log('🔄 Reconexión inmediata solicitada:', motivo);
+            log('Reconexión inmediata solicitada:', motivo);
             if (!activo) { this.iniciar(); return; }
             if (estado === 'conectado') {
                 // Tras suspensión el socket puede estar muerto sin avisar: se descarta y se revalida

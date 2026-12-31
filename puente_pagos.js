@@ -2016,19 +2016,19 @@ if (require.main === module) {
     const instancia = createPuentePagosApp({ port });
 
     const httpServer = instancia.app.listen(port, '0.0.0.0', () => {
-        console.log(`💳 [PUENTE-PAGOS] Motor de verificación escuchando en http://0.0.0.0:${port}`);
-        console.log(`💳 [PUENTE-PAGOS] IPs LAN disponibles: ${getLocalLanIps().join(', ') || '127.0.0.1'}`);
+        console.log(`[PUENTE-PAGOS] Motor de verificación escuchando en http://0.0.0.0:${port}`);
+        console.log(`[PUENTE-PAGOS] IPs LAN disponibles: ${getLocalLanIps().join(', ') || '127.0.0.1'}`);
         if (typeof process.send === 'function') {
             try { process.send({ tipo: 'puente-pagos-listo', port }); } catch (_) {}
         }
     });
 
     httpServer.on('error', (err) => {
-        console.error(`❌ [PUENTE-PAGOS] Error en servidor HTTP (puerto ${port}):`, err.message);
+        console.error(`[PUENTE-PAGOS] Error en servidor HTTP (puerto ${port}):`, err.message);
     });
 
     const shutdown = () => {
-        console.log('🛑 [PUENTE-PAGOS] Cerrando motor de verificación...');
+        console.log('[PUENTE-PAGOS] Cerrando motor de verificación...');
         try { httpServer.close(); } catch (_) {}
         instancia.cerrar();
         process.exit(0);

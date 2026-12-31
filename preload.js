@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     obtenerSesionLocal: () => ipcRenderer.invoke('obtener-sesion-local'),
     loginLocal: (email, password) => ipcRenderer.invoke('login-local', { email, password }),
     existeUsuarioLocal: (email) => ipcRenderer.invoke('existe-usuario-local', email),
+    esClienteRecurrente: () => ipcRenderer.invoke('es-cliente-recurrente'),
     cerrarSesionLocal: () => ipcRenderer.invoke('cerrar-sesion-local'),
     guardarClienteLocal: (cliente) => ipcRenderer.invoke('guardar-cliente-local', cliente),
 
@@ -81,6 +82,7 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     registrarRetencionVentaLocal: (datos) => ipcRenderer.invoke('registrar-retencion-venta-local', datos),
     obtenerLibroCompras: (filtros) => ipcRenderer.invoke('obtener-libro-compras', filtros),
     guardarCompraFiscalLocal: (datos) => ipcRenderer.invoke('guardar-compra-fiscal-local', datos),
+    obtenerKardexMovimientos: (filtros) => ipcRenderer.invoke('obtener-kardex-movimientos', filtros),
 
 
     obtenerClientesLocal: () => ipcRenderer.invoke('obtener-clientes-local'),
@@ -100,6 +102,8 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     obtenerConfiguracion: (key) => ipcRenderer.invoke('obtener-configuracion', key),
     obtenerConfiguracionMaestro: (key) => ipcRenderer.invoke('obtener-configuracion-maestro', key),
     guardarConfiguracion: (key, data) => ipcRenderer.invoke('guardar-configuracion', key, data),
+    obtenerPerfilPais: () => ipcRenderer.invoke('obtener-perfil-pais'),
+    guardarPerfilPais: (datos) => ipcRenderer.invoke('guardar-perfil-pais', datos),
     validarClaveFiscal: (clave) => ipcRenderer.invoke('validar-clave-fiscal', clave),
     obtenerConfiguracionFiscal: () => ipcRenderer.invoke('obtener-configuracion-fiscal'),
     guardarConfiguracionFiscal: (datos) => ipcRenderer.invoke('guardar-configuracion-fiscal', datos),
@@ -130,6 +134,8 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     obtenerVentaPorId: (id) => ipcRenderer.invoke('obtener-venta-por-id', id),
     onProductosCambiados: (callback) => {ipcRenderer.removeAllListeners('productos-actualizados'); ipcRenderer.on('productos-actualizados', () => callback());},
     onStockCambiado: (callback) => {ipcRenderer.removeAllListeners('stock-actualizado-global'); ipcRenderer.on('stock-actualizado-global', () => callback());},
+    onStockStandbyLiberado: (callback) => {ipcRenderer.removeAllListeners('stock-standby-liberado'); ipcRenderer.on('stock-standby-liberado', (_e, payload) => callback(payload));},
+    obtenerPendientesCajasHijas: (companyId) => ipcRenderer.invoke('obtener-pendientes-cajas-hijas', companyId),
     
     // MÓDULO EMPLEADOS & NÓMINA LOTTT
     guardarEmpleadoLocal: (empleado) => ipcRenderer.invoke('guardar-empleado-local', empleado),
@@ -321,4 +327,4 @@ contextBridge.exposeInMainWorld('nexusAPI', {
     onPuentePagosEvento: (cb) => { ipcRenderer.removeAllListeners('puente-pagos-evento'); ipcRenderer.on('puente-pagos-evento', (_e, p) => cb(p)); }
 });
 
-console.log('✅ Puente NexusAPI establecido correctamente.');
+console.log('Puente NexusAPI establecido correctamente.');

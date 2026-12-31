@@ -4,10 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NEXUS POS</title>
-    <link rel="icon" type="image/png" href="logo_nexus.png">
+    <link rel="icon" type="image/png" href="../assets/logo_nexus.png">
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <link href="../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
-    <link href="../node_modules/material-icons/iconfont/material-icons.css" rel="stylesheet">
+    <link href="../node_modules/@flaticon/flaticon-uicons/css/regular/rounded.css" rel="stylesheet">
     <script src="tailwindcss.js"></script>
     <script src="jsbarcode.all.min.js"></script>
     <script src="chart.umd.js"></script>
@@ -152,7 +151,7 @@
             display: flex;
             align-items: center;
             padding: 0.75rem 1rem;
-            color: #4A4A4A;
+            color: #000000;
             text-decoration: none;
             border-radius: 0.5rem;
             transition: background-color 0.2s ease, color 0.2s ease;
@@ -160,13 +159,31 @@
         }
 
         .sidebar-nav ul li a:hover { background-color: #E0F2F7; color: #0288D1; }
+        .sidebar-nav > ul > li.dropdown > a::after {
+            content: '';
+            width: 7px;
+            height: 7px;
+            margin-left: auto;
+            margin-right: 2px;
+            margin-top: -3px;
+            flex-shrink: 0;
+            border-right: 1.5px solid #cbd5e1;
+            border-bottom: 1.5px solid #cbd5e1;
+            transform: rotate(45deg);
+            transition: transform 0.22s ease, border-color 0.2s ease, margin-top 0.22s ease;
+        }
+        .sidebar-nav > ul > li.dropdown:not(.open) > a:hover::after {
+            border-color: color-mix(in oklch, currentColor 65%, transparent);
+        }
         .sidebar-nav .dropdown.open > a { background-color: #E0F2F7; color: #0288D1; }
-        .sidebar-nav .dropdown.open > a::before {
-            content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background-color: #0288D1;
+        .sidebar-nav > ul > li.dropdown.open > a::after {
+            border-color: currentColor;
+            transform: rotate(-135deg);
+            margin-top: 4px;
         }
 
         .sidebar-nav .dropdown > ul {
-            display: none; padding-left: 1.5rem; margin-top: 0.25rem; border-left: 2px solid rgba(0, 0, 0, 0.03); padding-bottom: 0.5rem;
+            display: none; padding-left: 1.5rem; margin-top: 0.25rem; padding-bottom: 0.5rem;
         }
         .sidebar-nav .dropdown.open > ul { display: block; }
         .sidebar-nav .dropdown ul li a { padding: 0.5rem 1rem; font-size: 0.95rem; color: #6B6B6B; }
@@ -223,14 +240,35 @@
             transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s; opacity: 1; transform: translateX(0); visibility: visible;
         }
 
-        .sidebar-nav ul li a i {
-            margin-right: 0.75rem;
-            font-size: 1.15rem;
-            width: 20px;
-            text-align: center;
+        .sidebar-toggle-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border-radius: 0.5rem;
+            font-size: 1.15rem;
+            line-height: 1;
+        }
+
+        .sidebar-toggle-btn i.fi {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            transition: opacity 0.15s ease, transform 0.2s ease;
+        }
+
+        /* Iconos de menú Flaticon: ocultos cuando el menú está desplegado, visibles únicamente al retraer */
+        .sidebar-nav > ul > li > a > i.fi {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            line-height: 1;
+            width: 24px;
+            height: 24px;
             flex-shrink: 0;
         }
 
@@ -253,8 +291,15 @@
         }
         .sidebar.collapsed .sidebar-header .contenedor-logo,
         .sidebar.collapsed .sidebar-header img { width: 45px !important; height: 45px !important; margin-top: 45px !important; transition: all 0.3s ease; }
-        .sidebar.collapsed .sidebar-nav ul li a { font-size: 0; justify-content: center; padding-left: 0; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
-        .sidebar.collapsed .sidebar-nav ul li a i { margin-right: 0; font-size: 22px; transition: transform 0.3s ease; }
+        .sidebar.collapsed .sidebar-nav .dropdown > ul { display: none !important; }
+        .sidebar.collapsed .sidebar-nav > ul > li > a {
+            font-size: 0;
+            justify-content: center;
+            padding: 0.75rem 0;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .sidebar.collapsed .sidebar-nav > ul > li > a::after { display: none !important; }
+        .sidebar.collapsed .sidebar-nav > ul > li > a > i.fi { display: inline-flex; }
         
         .main-content.expanded { margin-left: 80px; width: calc(100% - 80px); }
 
@@ -300,8 +345,13 @@
             }
 
             .sidebar:not(.open) .sidebar-nav .dropdown > ul { display: none !important; }
-            .sidebar:not(.open) .sidebar-nav ul li a { font-size: 0; justify-content: center; padding-left: 0; }
-            .sidebar:not(.open) .sidebar-nav ul li a i { margin-right: 0; font-size: 22px; }
+            .sidebar:not(.open) .sidebar-nav > ul > li > a {
+                font-size: 0;
+                justify-content: center;
+                padding: 0.75rem 0;
+            }
+            .sidebar:not(.open) .sidebar-nav > ul > li > a::after { display: none !important; }
+            .sidebar:not(.open) .sidebar-nav > ul > li > a > i.fi { display: inline-flex; }
             .sidebar:not(.open) .sidebar-header .contenedor-logo,
             .sidebar:not(.open) .sidebar-header img { width: 45px !important; height: 45px !important; margin-top: 30px !important; }
 
@@ -314,8 +364,9 @@
             }
             .sidebar.open .sidebar-header .contenedor-logo,
             .sidebar.open .sidebar-header img { width: 120px !important; height: 120px !important; margin-top: 0 !important; }
-            .sidebar.open .sidebar-nav ul li a { font-size: 1rem; justify-content: flex-start; padding-left: 1rem; }
-            .sidebar.open .sidebar-nav ul li a i { margin-right: 10px; }
+            .sidebar.open .sidebar-nav > ul > li > a { font-size: 1rem; justify-content: flex-start; padding: 0.75rem 1rem; }
+            .sidebar.open .sidebar-nav > ul > li > a > i.fi { display: none; }
+            .sidebar.open .sidebar-nav > ul > li.dropdown > a::after { display: block; }
         }
 
         /* =========================================
@@ -337,18 +388,18 @@
             text-align: center; max-width: 400px; width: 90%; position: relative;
         }
         .info-message-content .close-button {
-            position: absolute; top: 10px; right: 10px; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #9ca3af;
+            position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 0.875rem; font-weight: 600; cursor: pointer; color: #6b7280; padding: 0.25rem 0.5rem;
         }
-        .info-message-content .material-icons { font-size: 3rem; margin-bottom: 1rem; }
+        .info-message-content .close-button:hover { color: #111827; background: transparent; }
         .info-message-content h3 { font-size: 1.5rem; font-weight: bold; margin-bottom: 1rem; }
         .info-message-content p { margin-bottom: 1.5rem; color: #4b5563; }
-        .info-message-content button {
+        .info-message-content > button:not(.close-button) {
             background-color: #0288D1; color: white; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; transition: background-color 0.2s;
         }
-        .info-message-content button:hover { background-color: #0177BB; }
-        .info-message-content.success .material-icons { color: #10b981; }
-        .info-message-content.error .material-icons { color: #ef4444; }
-        .info-message-content.info .material-icons { color: #0288D1; }
+        .info-message-content > button:not(.close-button):hover { background-color: #0177BB; }
+        .info-message-content.success h3 { color: #059669; }
+        .info-message-content.error h3 { color: #dc2626; }
+        .info-message-content.info h3 { color: #0288D1; }
 
     </style>
 </head>
@@ -356,8 +407,8 @@
    <div class="app-container">
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
-                <button id="desktop-menu-toggle" class="sidebar-toggle-btn focus:outline-none">
-                    <i id="menu-icon-dynamic" class="material-icons">menu</i>
+                <button id="desktop-menu-toggle" class="sidebar-toggle-btn focus:outline-none" title="Retraer menú" aria-label="Retraer menú">
+                    <i id="menu-icon-dynamic" class="fi fi-rr-menu-burger"></i>
                 </button>
                 
                 <div class="contenedor-logo">
@@ -374,11 +425,10 @@
                     </div>
                 </div>
 
-                <div id="sidebar-company-card" class="sidebar-company-card flex items-center bg-white/90 border border-gray-200/90 rounded-xl px-3 py-2 shadow-sm text-left transition-all duration-300">
-                    <i class="fa-solid fa-store text-gray-400 text-lg mr-2.5 flex-shrink-0"></i>
+                <div id="sidebar-company-card" class="sidebar-company-card flex items-center bg-white/90 border border-gray-200/90 rounded px-3 py-2 shadow-sm text-left transition-all duration-300">
                     <div class="overflow-hidden min-w-0 flex-1">
                         <p class="text-xs text-gray-800 truncate m-0 leading-tight">
-                            <span id="sidebar-company-name" class="font-bold text-gray-800">Cargando...</span>
+                            <span id="sidebar-company-name" class="font-normal text-gray-800">Cargando...</span>
                         </p>
                     </div>
                 </div>
@@ -386,111 +436,110 @@
 
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="#" data-page="index_inicio_admin/inicio/house.html"><i class="fa-solid fa-house"></i> Inicio</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/inicio/house.html" title="Inicio"><i class="fi fi-rr-home"></i>Inicio</a></li>
                     
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-store"></i> Tienda online</a>
+                        <a href="#" title="Tienda online"><i class="fi fi-rr-shop"></i>Tienda online</a>
                         <ul>
-                            <li><a href="#" id="tienda-online-link"><i class="fa-solid fa-store"></i> Tienda</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/tienda_online/configuracion.html"><i class="fa-solid fa-gear"></i> Configuracion</a></li>
+                            <li><a href="#" id="tienda-online-link">Tienda</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/tienda_online/configuracion.html">Configuracion</a></li>
                         </ul>
                     </li>
 
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-chart-simple"></i> Estadísticas</a>
+                        <a href="#" title="Estadísticas"><i class="fi fi-rr-stats"></i>Estadísticas</a>
                         <ul>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/generales.html"><i class="fa-solid fa-chart-line"></i> Resumen y Flujo de Caja</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/tesoreria_cartera.html"><i class="fa-solid fa-wallet"></i> Tesorería, Liquidez y Cartera</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/especificas.html"><i class="fa-solid fa-chart-pie"></i> Tendencias y Sucursales</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/rentabilidad_costos.html"><i class="fa-solid fa-scale-balanced"></i> Rentabilidad y Costos</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/inteligencia_inventario.html"><i class="fa-solid fa-boxes-stacked"></i> Inteligencia de Inventario</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/proteccion_cambiaria.html"><i class="fa-solid fa-shield-halved"></i> Protección Cambiaria y Canales</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/estadisticas/inteligencia_comercial.html"><i class="fa-solid fa-users-viewfinder"></i> Inteligencia Comercial</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/generales.html">Resumen y Flujo de Caja</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/tesoreria_cartera.html">Tesorería, Liquidez y Cartera</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/especificas.html">Tendencias y Sucursales</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/rentabilidad_costos.html">Rentabilidad y Costos</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/inteligencia_inventario.html">Inteligencia de Inventario</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/proteccion_cambiaria.html">Protección Cambiaria y Canales</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/estadisticas/inteligencia_comercial.html">Inteligencia Comercial</a></li>
                         </ul>
                     </li>
 
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-briefcase"></i> Administración</a>
+                        <a href="#" title="Administración"><i class="fi fi-rr-briefcase"></i>Administración</a>
                         <ul>
-                            <li><a href="#" data-page="index_inicio_admin/administracion/cuentas_cobrar.html"><i class="fa-solid fa-file-invoice-dollar"></i> Cuentas por cobrar</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/administracion/cuentas_pagar.html"><i class="fa-solid fa-receipt"></i> Cuentas por pagar</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/administracion/libro_de_compras.html"><i class="fa-solid fa-book-bookmark"></i> Libro de compra</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/administracion/libro_de_ventas.html"><i class="fa-solid fa-book-open-reader"></i> Libro de venta</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/administracion/gestion_de_empleados.html"><i class="fa-solid fa-id-badge"></i> Gestión de Empleados</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/administracion/cuentas_cobrar.html">Cuentas por cobrar</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/administracion/cuentas_pagar.html">Cuentas por pagar</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/administracion/libro_de_compras.html">Libro de compra</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/administracion/libro_de_ventas.html">Libro de venta</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/administracion/kardex_registros.html">Kardex (registros)</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/administracion/gestion_de_empleados.html">Gestión de Empleados</a></li>
                         </ul>
                     </li>
 
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-box-open"></i> Gestión de inventario</a>
+                        <a href="#" title="Gestión de inventario"><i class="fi fi-rr-box-open"></i>Gestión de inventario</a>
                         <ul>
-                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/inventario.html"><i class="fa-solid fa-cube"></i> Inventario</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/entradas_de_inventario.html"><i class="fa-solid fa-arrow-right-to-bracket"></i> Entradas de inventario</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/salidas_de_inventario.html"><i class="fa-solid fa-arrow-right-from-bracket"></i> Salidas de inventario</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/traspasos_de_inventario.html"><i class="fa-solid fa-right-left"></i> Traspasos de inventario</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/integracion_de_inventario_por_excel.html"><i class="fa-solid fa-cloud-arrow-down"></i> Integración De Inventario Por Excel</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/inventario.html">Inventario</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/entradas_de_inventario.html">Entradas de inventario</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/salidas_de_inventario.html">Salidas de inventario</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/traspasos_de_inventario.html">Traspasos de inventario</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/gestion_de_inventario/integracion_de_inventario_por_excel.html">Integración De Inventario Por Excel</a></li>
                         </ul>
                     </li>
 
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-arrows-rotate"></i> Movimientos de caja</a>
+                        <a href="#" title="Movimientos de caja"><i class="fi fi-rr-exchange"></i>Movimientos de caja</a>
                         <ul>
-                            <li><a href="#" data-page="index_inicio_admin/movimientos_de_caja/historial_de_cierres.html"><i class="fa-solid fa-clock-rotate-left"></i> Historial de Cierres</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/movimientos_de_caja/historial_de_ventas.html"><i class="fa-solid fa-file-lines"></i> Historial de Ventas</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/movimientos_de_caja/historial_de_cierres.html">Historial de Cierres</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/movimientos_de_caja/historial_de_ventas.html">Historial de Ventas</a></li>
                         </ul>
                     </li>
 
                     <li>
-                        <a href="#" onclick="loadPageContent('index_inicio_admin/tasa_del_dia/cambiar_valor_global.html'); return false;">
-                            <i class="fa-solid fa-dollar-sign"></i> Tasa del dia
-                        </a>
+                        <a href="#" title="Gestión Multimoneda" onclick="loadPageContent('index_inicio_admin/tasa_del_dia/cambiar_valor_global.html'); return false;"><i class="fi fi-rr-dollar"></i>Gestión Multimoneda</a>
                     </li>
                     
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-database"></i> Datos básicos</a>
+                        <a href="#" title="Datos básicos"><i class="fi fi-rr-database"></i>Datos básicos</a>
                         <ul>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/usuarios.html"><i class="fa-solid fa-users-gear"></i> Gestión de Cajeras</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/gestion_de_clientes.html"><i class="fa-solid fa-user-group"></i> Gestión de Clientes</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/gestion_de_proveedores.html"><i class="fa-solid fa-truck-fast"></i> Gestión de Proveedores</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/metodos_de_pago.html"><i class="fa-solid fa-credit-card"></i> Métodos de Pago</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/categoria_de_productos.html"><i class="fa-solid fa-tags"></i> Categoria de producto</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/unidades_de_empaque.html"><i class="fa-solid fa-boxes-packing"></i> Unidades de Empaque</a></li>
-                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/sucursales.html"><i class="fa-solid fa-building"></i> Sucursales</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/usuarios.html">Gestión de Cajeras</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/gestion_de_clientes.html">Gestión de Clientes</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/gestion_de_proveedores.html">Gestión de Proveedores</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/metodos_de_pago.html">Métodos de Pago</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/categoria_de_productos.html">Categoria de producto</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/unidades_de_empaque.html">Unidades de Empaque</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/datos_basicos/sucursales.html">Sucursales</a></li>
                         </ul>
                     </li>
 
-                    <li><a href="#" data-page="index_inicio_admin/generador_de_claves/Generar_clave_de_administrador.html"><i class="fa-solid fa-key"></i> Generador De Claves</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/generador_de_claves/Generar_clave_de_administrador.html" title="Generador De Claves"><i class="fi fi-rr-key"></i>Generador De Claves</a></li>
 
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-floppy-disk"></i> Respaldo de datos</a>
+                        <a href="#" title="Respaldo de datos"><i class="fi fi-rr-disk"></i>Respaldo de datos</a>
                         <ul>
                             <li>
                                 <a href="#" data-page="index_inicio_admin/respaldo_de_datos/respaldo.html">
-                                    <i class="fa-solid fa-cloud-arrow-up"></i> Respaldar datos
+                                    Respaldar datos
                                 </a>
                             </li>
                             <li>
                                 <a href="#" data-page="index_inicio_admin/respaldo_de_datos/restaurar.html">
-                                    <i class="fa-solid fa-cloud-arrow-down"></i> Restaurar datos
+                                    Restaurar datos
                                 </a>
                             </li>
                         </ul>
                     </li>
-                    <li><a href="#" data-page="index_inicio_admin/cambios_masivos_de_precios/actualizar_precios.html"><i class="fa-solid fa-money-bill-trend-up"></i> Cambios masivos de precios</a></li>
-                    <li><a href="#" data-page="index_inicio_admin/generador_de_codigos_de_barra/generar_codigos.html"><i class="fa-solid fa-barcode"></i> Códigos de barra</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/cambios_masivos_de_precios/actualizar_precios.html" title="Cambios masivos de precios"><i class="fi fi-rr-tags"></i>Cambios masivos de precios</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/generador_de_codigos_de_barra/generar_codigos.html" title="Códigos de barra"><i class="fi fi-rr-barcode-read"></i>Códigos de barra</a></li>
 
                     <li class="dropdown">
-                        <a href="#"><i class="fa-solid fa-gear"></i> Configuración</a>
+                        <a href="#" title="Configuración"><i class="fi fi-rr-settings"></i>Configuración</a>
                         <ul>
-                            <li><a href="#" data-page="index_inicio_admin/configuracion/general_y_otros.html"><i class="fa-solid fa-sliders"></i> Configuración del Sistema</a></li>
-                            <li><a href="#" onclick="sessionStorage.setItem('pendingFiscalTarget', 'configuracion_fiscal.html')" data-page="index_inicio_admin/configuracion/login_fiscal.html"><i class="fa-solid fa-file-invoice"></i> Configuración Fiscal</a></li>
-                            <li><a href="#" onclick="sessionStorage.setItem('pendingFiscalTarget', 'auditoria_fiscal.html')" data-page="index_inicio_admin/configuracion/login_fiscal.html"><i class="fa-solid fa-shield-halved"></i> Auditoría Fiscal</a></li>
+                            <li><a href="#" data-page="index_inicio_admin/configuracion/general_y_otros.html">Configuración del Sistema</a></li>
+                            <li><a href="#" onclick="sessionStorage.setItem('pendingFiscalTarget', 'configuracion_fiscal.html')" data-page="index_inicio_admin/configuracion/login_fiscal.html">Configuración Fiscal</a></li>
+                            <li><a href="#" onclick="sessionStorage.setItem('pendingFiscalTarget', 'auditoria_fiscal.html')" data-page="index_inicio_admin/configuracion/login_fiscal.html">Auditoría Fiscal</a></li>
                         </ul>
                     </li>
-                    <li><a href="#" onclick="document.getElementById('zoom-modal').classList.remove('hidden'); return false;"><i class="fa-solid fa-display"></i> Apariencia</a></li>
+                    <li><a href="#" title="Apariencia" onclick="document.getElementById('zoom-modal').classList.remove('hidden'); return false;"><i class="fi fi-rr-screen"></i>Apariencia</a></li>
 
-                    <li><a href="#" data-page="index_inicio_admin/ayuda/ayuda.html"><i class="fa-solid fa-circle-question"></i> Ayuda</a></li>
-                    <li><a href="#" data-page="index_inicio_admin/acerca_de.html"><i class="fa-solid fa-circle-info"></i> Acerca de</a></li>
-                    <li id="logout-menu-item"><a href="#"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/ayuda/ayuda.html" title="Ayuda"><i class="fi fi-rr-interrogation"></i>Ayuda</a></li>
+                    <li><a href="#" data-page="index_inicio_admin/acerca_de.html" title="Acerca de"><i class="fi fi-rr-info"></i>Acerca de</a></li>
+                    <li id="logout-menu-item"><a href="#" title="Cerrar sesión"><i class="fi fi-rr-sign-out-alt"></i>Cerrar sesión</a></li>
                 </ul>
             </nav>
         </aside>
@@ -505,8 +554,7 @@
     
     <div id="info-message-modal" class="info-message-modal hidden">
         <div class="info-message-content rounded-lg p-6 relative">
-            <button class="close-button material-icons" id="close-info-message-modal">close</button>
-            <span id="info-message-icon" class="material-icons"></span>
+            <button class="close-button" id="close-info-message-modal" type="button">Cerrar</button>
             <h3 id="info-message-title" class="text-xl font-bold mb-3"></h3>
             <p id="info-message-text" class="text-gray-700 mb-4"></p>
             <button id="info-message-ok-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md">Aceptar</button>
@@ -529,11 +577,11 @@
     let db = null;
 
     // 🚨 ELIMINAMOS EL EVENTO DOMContentLoaded PARA EVITAR CHOQUES DE CONSULTAS SIMULTÁNEAS A SQLITE
-    console.log("🔌 Iniciando arranque del sistema...");
+    console.log("Iniciando arranque del sistema...");
     iniciarSesionLocal();
 
     async function iniciarSesionLocal() {
-        console.log("🔌 Iniciando Nexus POS Global con base de datos local...");
+        console.log("Iniciando Nexus POS Global con base de datos local...");
         
         try {
             // 1. Obtención de configuración
@@ -553,7 +601,7 @@
                 respaldoActivo = false;
                 SERVER_URL = null;
                 if (!window.esServidorLocal) {
-                    console.log("ℹ️ [ADMIN] Terminal hija (isServer=false): sincronización directa al VPS desactivada.");
+                    console.log("[ADMIN] Terminal hija (isServer=false): sincronización directa al VPS desactivada.");
                 }
             }
 
@@ -599,7 +647,7 @@
                     dynamicArea.innerHTML = ''; 
                 }
 
-                console.log("🚀 Cargando vista house.html...");
+                console.log("Cargando vista house.html...");
                 window.loadPageContent('index_inicio_admin/inicio/house.html'); 
 
                 // 3. ACTIVAR VIGILANTES EN SEGUNDO PLANO
@@ -608,10 +656,16 @@
 
                 // 4. HIDRATACION INICIAL (solo isServer === true) + RECONCILIACION INICIAL DE VENTAS + DESCARGA DELTA + DAEMONS GRUPO A
                 if (window.esServidorLocal && respaldoActivo && SERVER_URL && navigator.onLine) {
-                    hidratarDesdeVPS(sesion.companyId).finally(() => {
+                    hidratarDesdeVPS(sesion.companyId).finally(async () => {
                         descargarYValidarInventarioGlobal(sesion.companyId);
-                        descargarYValidarStockGlobal(sesion.companyId);
+                        await iniciarSincronizacionSilenciosa();
+                        const rehidratado = await verificarRehidratacionStockPostUpgrade(sesion.companyId);
+                        if (!rehidratado) {
+                            descargarYValidarStockGlobal(sesion.companyId);
+                        }
                         reconciliarYValidarVentasGlobal(sesion.companyId);
+                        setTimeout(() => verificarAuditoriaStockVps(sesion.companyId), 15000);
+                        setInterval(() => verificarAuditoriaStockVps(sesion.companyId), 6 * 60 * 60 * 1000);
                         const api = window.nexusAPI;
                         if (api) {
                             api.sincronizarCuentasCobrar?.(sesion.companyId).catch(() => {});
@@ -629,7 +683,7 @@
                 }
 
             } else {
-                console.warn("🚫 Sesión inválida o rol incorrecto para panel administrador. Volviendo al login.");
+                console.warn("Sesión inválida o rol incorrecto para panel administrador. Volviendo al login.");
                 localStorage.setItem('explicit_logout', 'true');
                 if (window.nexusAPI && typeof window.nexusAPI.cerrarYVolverAlLogin === 'function') {
                     window.nexusAPI.cerrarYVolverAlLogin();
@@ -639,7 +693,7 @@
             }
 
         } catch (err) {
-            console.error("❌ ERROR CRÍTICO EN EL ARRANQUE:", err);
+            console.error("ERROR CRÍTICO EN EL ARRANQUE:", err);
             hideLoadingSpinner(); 
             const dynamicArea = document.getElementById('dynamic-content-area');
             if (dynamicArea) {
@@ -708,8 +762,7 @@
         
         modalSaaS.innerHTML = `
             <div style="background: white; padding: 30px; border-radius: 15px; text-align: center; max-width: 420px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 1px solid rgba(239,68,68,0.2);">
-                <i class="material-icons" style="font-size: 55px; color: #ef4444;">error_outline</i>
-                <h2 style="font-size: 22px; color: #1f2937; margin: 15px 0 10px; font-weight: bold;">Servicio Suspendido</h2>
+                <h2 style="font-size: 22px; color: #1f2937; margin: 0 0 10px; font-weight: bold;">Servicio Suspendido</h2>
                 <p style="color: #4b5563; font-size: 15px; line-height: 1.5; margin-bottom: 15px;">
                     Nos entristece profundamente informarte que tu plan ha sido pausado por falta de pago.<br><br>
                     Nos duele mucho dejar de acompañarte. Para reactivarlo, por favor contacta a soporte y regulariza tu plan.
@@ -782,7 +835,7 @@
     async function activarVigilanteFirebase(companyId) {
         if (!navigator.onLine) return;
 
-        console.log("👁️ Intentando conectar con Firebase en segundo plano...");
+        console.log("Intentando conectar con Firebase en segundo plano...");
         try {
             // PING REAL: Comprobamos si hay internet de verdad antes de hacer el import.
             // Si no hay red, esto falla rápido y evita el error ERR_NAME_NOT_RESOLVED en la consola.
@@ -838,18 +891,18 @@
                         planLocalFresco.fecha_corte_fija !== planNube.fecha_corte_fija;
 
                     if (esPlanDistinto) {
-                        console.log("♻️ [NEXUS UPDATE] El plan cambió en la nube. Actualizando...");
+                        console.log("[NEXUS UPDATE] El plan cambió en la nube. Actualizando...");
                         await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                         aplicarRestriccionesSaaS(planNube);
                         mostrarModalReinicioPlan(planNube.nombre_plan);
                     } else if (cambioVigenciaOEstado) {
-                        console.log("🗓️ [NEXUS UPDATE] Vigencia o estado del plan actualizado localmente.");
+                        console.log("[NEXUS UPDATE] Vigencia o estado del plan actualizado localmente.");
                         await window.nexusAPI.guardarPlanLocal(datosParaGuardar);
                     }
                 }
             });
         } catch (error) {
-            console.warn("⚠️ Vigilante Firebase omitido (Sin conexión a internet real).");
+            console.warn("Vigilante Firebase omitido (Sin conexión a internet real).");
         }
     }
     function aplicarRestriccionesSaaS(plan) {
@@ -863,10 +916,12 @@
             enlace.removeAttribute('onclick');
             enlace.removeAttribute('data-page'); // Vital para submenús que cargan iframes
             
-            // 2. Modificamos el diseño (Gris + Candado + Tachado)
+            // 2. Modificamos el diseño (Gris + Tachado), conservando icono Flaticon si existe para modo retraído
+            const icono = enlace.querySelector('i.fi');
+            const iconoHtml = icono ? icono.outerHTML : '';
             enlace.style.color = "#9ca3af"; 
             enlace.style.backgroundColor = "transparent";
-            enlace.innerHTML = `<i class="material-icons" style="color:#9ca3af;">lock</i> <span style="text-decoration: line-through;">${nombreVisual}</span>`;
+            enlace.innerHTML = `${iconoHtml}<span style="text-decoration: line-through;">${nombreVisual}</span>`;
             
             // 3. Ocultamos el submenú a la fuerza por si era un botón desplegable
             const submenu = enlace.nextElementSibling;
@@ -1033,7 +1088,7 @@
         const tieneRespaldo = permisos.includes("Respaldo de datos");
         const valorRespaldoEnv = tieneRespaldo ? "true" : "false";
 
-        console.log(`🛡️ Permiso de Respaldo detectado como: ${valorRespaldoEnv}. Actualizando...`);
+        console.log(`Permiso de Respaldo detectado como: ${valorRespaldoEnv}. Actualizando...`);
         
         // Enviamos la orden al Cerebro (Node.js)
         if (window.nexusAPI && window.nexusAPI.editarArchivoEnvLocal) {
@@ -1053,8 +1108,7 @@
         
        modal.innerHTML = `
             <div style="background: white; padding: 30px; border-radius: 15px; text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
-                <i class="material-icons" style="font-size: 50px; color: #f59e0b;">workspace_premium</i>
-                <h2 style="font-size: 20px; color: #1f2937; margin: 15px 0 10px; font-weight: bold;">Función Premium</h2>
+                <h2 style="font-size: 20px; color: #1f2937; margin: 0 0 10px; font-weight: bold;">Función Premium</h2>
                 <p style="color: #4b5563; font-size: 15px; line-height: 1.5;">
                     Tu plan actual (<strong>${nombrePlan}</strong>) no incluye esta sección.<br><br>
                     ¡Cambia de plan para desbloquear esta función! Si tienes dudas, <strong>consulta con Soporte</strong>.
@@ -1081,7 +1135,6 @@
         
        modal.innerHTML = `
             <div style="background: white; padding: 40px 30px; border-radius: 15px; text-align: center; max-width: 450px; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
-                <i class="material-icons" style="font-size: 60px; color: #10b981; margin-bottom: 15px;">update</i>
                 <h2 style="font-size: 24px; color: #1f2937; margin: 0 0 15px; font-weight: bold;">¡Plan Actualizado!</h2>
                 <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 25px;">
                     Tu sistema se ha sincronizado exitosamente al <strong>${nombrePlan}</strong>.<br><br>
@@ -1106,7 +1159,7 @@
         'categorias': '/api/maestro/categorias/sincronizar',
         'sucursales': '/api/maestro/sucursales/sincronizar',
         'configuracion_tienda': '/api/maestro/configuracion_tienda/sincronizar',
-        'movimientos_stock': '/api/maestro/inventario/registrar-entrada',
+        'movimientos_stock': '/api/maestro/stock/actualizar',
         'ventas_descuento_vps': '/api/maestro/inventario/descontar-stock-venta',
         'unidades_empaque': '/api/maestro/empaque/sincronizar',
         'empaques': '/api/maestro/empaque/sincronizar',
@@ -1136,7 +1189,6 @@
 
     const infoMessageModal = document.getElementById('info-message-modal');
     const infoMessageContent = infoMessageModal ? infoMessageModal.querySelector('.info-message-content') : null;
-    const infoMessageIcon = document.getElementById('info-message-icon');
     const infoMessageTitle = document.getElementById('info-message-title');
     const infoMessageText = document.getElementById('info-message-text');
     const infoMessageOkBtn = document.getElementById('info-message-ok-btn');
@@ -1179,15 +1231,6 @@
         return new Promise((resolve) => {
             if (!infoMessageModal) { resolve(true); return; }
             infoMessageContent.className = 'info-message-content rounded-lg p-6 relative ' + type;
-            let iconName = '';
-            switch (type) {
-                case 'success': iconName = 'check_circle'; break;
-                case 'error': iconName = 'error'; break;
-                case 'info': iconName = 'info'; break;
-                case 'confirm': iconName = 'help_outline'; break;
-                default: iconName = 'info';
-            }
-            if (infoMessageIcon) infoMessageIcon.textContent = iconName;
             if (infoMessageTitle) infoMessageTitle.textContent = title;
             if (infoMessageText) infoMessageText.textContent = message;
 
@@ -1374,7 +1417,7 @@ async function iniciarSincronizacionSilenciosa() {
                     });
                 } catch (fetchError) {
                     // Si el internet está inestable y Google no responde en 3 segundos, cae aquí.
-                    console.warn("⏳ La red está conectada pero inestable. Reintentando en breve...");
+                    console.warn("La red está conectada pero inestable. Reintentando en breve...");
                     throw fetchError; // Forzamos la salida al bloque catch principal para soltar el candado
                 } finally {
                     clearTimeout(timeoutId); // Limpiamos el temporizador si Google sí respondió rápido
@@ -1399,7 +1442,7 @@ async function iniciarSincronizacionSilenciosa() {
                                 const rutaDelete = RUTAS_DELETE_VPS[registro.tabla];
                                 if (!rutaDelete || !idReal) {
                                     if (rutaDelete && !idReal) {
-                                        console.warn(`⚠️ [ADMIN SYNC] DELETE sin id_registro en cola (${registro.id}, ${registro.tabla}).`);
+                                        console.warn(`[ADMIN SYNC] DELETE sin id_registro en cola (${registro.id}, ${registro.tabla}).`);
                                     }
                                     continue;
                                 }
@@ -1425,7 +1468,7 @@ async function iniciarSincronizacionSilenciosa() {
                                         const errJson = await responseDel.json();
                                         if (errJson && errJson.error) errorTexto = responseDel.status + ': ' + errJson.error;
                                     } catch (_) {}
-                                    console.warn('⚠️ [ADMIN SYNC] DELETE ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
+                                    console.warn('[ADMIN SYNC] DELETE ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
                                     if (api && typeof api.registrarFalloCola === 'function') {
                                         await api.registrarFalloCola(registro.id, errorTexto, responseDel.status);
                                     }
@@ -1438,7 +1481,7 @@ async function iniciarSincronizacionSilenciosa() {
 
                             // 🛡️ PROTECCIÓN ANTI-BUCLE LOCAL: Si SERVER_URL apunta al servidor local o si es la máquina maestra sin VPS remoto
                             if ((registro.tabla === 'ventas_descuento_vps' || registro.tabla === 'movimientos_stock') && isLocalServerUrl) {
-                                console.log(`🛡️ [ADMIN SYNC] Registro ${registro.id} (${registro.tabla}) omitido: SERVER_URL es local y el movimiento ya fue aplicado directamente.`);
+                                console.log(`[ADMIN SYNC] Registro ${registro.id} (${registro.tabla}) omitido: SERVER_URL es local y el movimiento ya fue aplicado directamente.`);
                                 await api.eliminarDeCola(registro.id, { omitidoSinSubir: true });
                                 continue;
                             }
@@ -1448,7 +1491,7 @@ async function iniciarSincronizacionSilenciosa() {
                             if (registro.tabla === 'ventas_descuento_vps') {
                                 const refVenta = String(datosJSON.ventaId || datosJSON.factura_ref || datosJSON.numero_factura || registro.id_registro || '');
                                 if (refVenta && ventasProcesadasEnCiclo.has(refVenta)) {
-                                    console.log(`🛡️ [ADMIN SYNC] Registro duplicado ${registro.id} (${refVenta}) eliminado de sync_queue.`);
+                                    console.log(`[ADMIN SYNC] Registro duplicado ${registro.id} (${refVenta}) eliminado de sync_queue.`);
                                     await api.eliminarDeCola(registro.id, { omitidoSinSubir: true });
                                     continue;
                                 }
@@ -1463,36 +1506,78 @@ async function iniciarSincronizacionSilenciosa() {
                                     if (registro.tabla === 'movimientos_stock') {
                                         const cId = datosJSON.companyId || datosJSON.company_id || window.currentCompanyId;
                                         const sId = datosJSON.sucursalId || datosJSON.sucursal_id || 'principal';
+                                        const refRoot = datosJSON.referencia_id || datosJSON.referenciaId || null;
+                                        const tipoRoot = datosJSON.tipo_movimiento || datosJSON.tipoMovimiento || null;
 
                                         if (!datosJSON.items && (datosJSON.producto_id || datosJSON.id || datosJSON.productoId)) {
                                             const pId = datosJSON.id || datosJSON.producto_id || datosJSON.productoId;
+                                            const opLower = String(datosJSON.operacion || 'sumar').toLowerCase();
+                                            const cantNum = parseFloat(datosJSON.cantidad) || 0;
+                                            const refItem = refRoot || `QUEUE-${registro.id}-${pId}`;
+                                            const itemNorm = {
+                                                id: pId,
+                                                producto_id: pId,
+                                                company_id: cId,
+                                                sucursal_id: sId,
+                                                cantidad: cantNum,
+                                                operacion: opLower,
+                                                referencia_id: refItem,
+                                                ...(tipoRoot ? { tipo_movimiento: tipoRoot } : {}),
+                                                ...(datosJSON.stock_base !== undefined ? { stock_base: datosJSON.stock_base } : {}),
+                                                ...(datosJSON.stock_objetivo !== undefined ? { stock_objetivo: datosJSON.stock_objetivo } : {})
+                                            };
                                             return {
+                                                ...datosJSON,
+                                                company_id: cId,
                                                 companyId: cId,
+                                                sucursal_id: sId,
                                                 sucursalId: sId,
-                                                items: [{
-                                                    id: pId,
-                                                    producto_id: pId,
-                                                    cantidad: parseFloat(datosJSON.cantidad) || 0,
-                                                    operacion: (datosJSON.operacion || 'SUMAR').toUpperCase()
-                                                }]
+                                                producto_id: pId,
+                                                id: pId,
+                                                cantidad: cantNum,
+                                                operacion: opLower,
+                                                referencia_id: refItem,
+                                                ...(tipoRoot ? { tipo_movimiento: tipoRoot } : {}),
+                                                items: [itemNorm]
                                             };
                                         }
 
                                         if (Array.isArray(datosJSON.items)) {
+                                            const itemsNorm = datosJSON.items.map((it, idx) => {
+                                                const pId = it.id || it.producto_id || it.productoId || it.producto_ID;
+                                                const opLower = String(it.operacion || datosJSON.operacion || 'sumar').toLowerCase();
+                                                const cantNum = parseFloat(it.cantidad !== undefined ? it.cantidad : (it.cantidadFinal || 0)) || 0;
+                                                const refItem = it.referencia_id || it.referenciaId || (refRoot ? (datosJSON.items.length === 1 ? refRoot : `${refRoot}-${idx + 1}`) : `QUEUE-${registro.id}-${pId}-${idx + 1}`);
+                                                const tipoItem = it.tipo_movimiento || it.tipoMovimiento || tipoRoot || null;
+                                                return {
+                                                    ...it,
+                                                    id: pId,
+                                                    producto_id: pId,
+                                                    company_id: it.company_id || it.companyId || cId,
+                                                    sucursal_id: it.sucursal_id || it.sucursalId || sId,
+                                                    cantidad: cantNum,
+                                                    operacion: opLower,
+                                                    referencia_id: refItem,
+                                                    ...(tipoItem ? { tipo_movimiento: tipoItem } : {})
+                                                };
+                                            }).filter(it => Boolean(it.id));
+
+                                            const single = itemsNorm.length === 1 ? itemsNorm[0] : null;
                                             return {
                                                 ...datosJSON,
+                                                company_id: cId,
                                                 companyId: cId,
+                                                sucursal_id: sId,
                                                 sucursalId: sId,
-                                                items: datosJSON.items.map(it => {
-                                                    const pId = it.id || it.producto_id || it.productoId || it.producto_ID;
-                                                    return {
-                                                        ...it,
-                                                        id: pId,
-                                                        producto_id: pId,
-                                                        cantidad: parseFloat(it.cantidad || it.cantidadFinal || 0),
-                                                        operacion: (it.operacion || 'SUMAR').toUpperCase()
-                                                    };
-                                                }).filter(it => Boolean(it.id))
+                                                ...(single ? {
+                                                    producto_id: single.producto_id,
+                                                    id: single.id,
+                                                    cantidad: single.cantidad,
+                                                    operacion: single.operacion,
+                                                    referencia_id: single.referencia_id,
+                                                    ...(single.tipo_movimiento ? { tipo_movimiento: single.tipo_movimiento } : {})
+                                                } : {}),
+                                                items: itemsNorm
                                             };
                                         }
                                     }
@@ -1524,19 +1609,19 @@ async function iniciarSincronizacionSilenciosa() {
                                     const errJson = await response.json();
                                     if (errJson && errJson.error) errorTexto = response.status + ': ' + errJson.error;
                                 } catch (_) {}
-                                console.warn('⚠️ [ADMIN SYNC] Registro ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
+                                console.warn('[ADMIN SYNC] Registro ' + registro.id + ' (' + registro.tabla + ') falló: ' + errorTexto);
                                 if (api && typeof api.registrarFalloCola === 'function') {
                                     await api.registrarFalloCola(registro.id, errorTexto, response.status);
                                 }
                             }
                         } catch (uploadErr) {
-                            console.error(`❌ Falló la subida al VPS Xeon. Sincronización pausada:`, uploadErr && uploadErr.message ? uploadErr.message : '');
+                            console.error(`Falló la subida al VPS Xeon. Sincronización pausada:`, uploadErr && uploadErr.message ? uploadErr.message : '');
                             break; 
                         }
                     }
 
                     if (procesadosConExito > 0) {
-                        console.log(`✅ Sincronización exitosa: ${procesadosConExito} registros subidos a la nube y marcados como completados.`);
+                        console.log(`Sincronización exitosa: ${procesadosConExito} registros subidos a la nube y marcados como completados.`);
                     }
                 }
             }
@@ -1549,7 +1634,7 @@ async function iniciarSincronizacionSilenciosa() {
             if (resVentas && resVentas.redCaida) {
                 redVentasCaida = true;
             } else if (resVentas && (resVentas.sincronizadas > 0 || resVentas.erroresCount > 0)) {
-                console.log(`☁️ [ADMIN SYNC VENTAS] Subidas: ${resVentas.sincronizadas || 0}, Errores/Aisladas: ${resVentas.erroresCount || 0}, Restantes: ${resVentas.restantes || 0}`);
+                console.log(`[ADMIN SYNC VENTAS] Subidas: ${resVentas.sincronizadas || 0}, Errores/Aisladas: ${resVentas.erroresCount || 0}, Restantes: ${resVentas.restantes || 0}`);
             }
         }
         
@@ -1566,10 +1651,15 @@ async function iniciarSincronizacionSilenciosa() {
     } finally {
         // 🔥 VITAL: Soltamos el candado SIEMPRE, pase lo que pase
         sincronizando = false;
-        if (window.esServidorLocal && window.stockDescargaEnStandby && window.currentCompanyId) {
-            window.stockDescargaEnStandby = false;
-            console.log("▶️ [STANDBY ADMIN] Pendientes procesados. Ejecutando aplicación de stock en standby...");
-            descargarYValidarStockGlobal(window.currentCompanyId);
+        if (window.esServidorLocal && window.currentCompanyId) {
+            const flagRehid = `nexus_stock_rehidratacion_v2_${window.currentCompanyId}`;
+            if (localStorage.getItem(flagRehid) !== 'done') {
+                verificarRehidratacionStockPostUpgrade(window.currentCompanyId).catch(() => {});
+            } else if (window.stockDescargaEnStandby) {
+                window.stockDescargaEnStandby = false;
+                console.log("[STANDBY ADMIN] Pendientes procesados. Ejecutando aplicación de stock en standby...");
+                descargarYValidarStockGlobal(window.currentCompanyId);
+            }
         }
         if (window.esServidorLocal && window.ventasReconciliacionEnStandby && window.currentCompanyId) {
             window.ventasReconciliacionEnStandby = false;
@@ -1666,9 +1756,6 @@ if (logoutBtn) {
         modal.className = 'fixed inset-0 bg-black bg-opacity-60 z-[9999] flex justify-center items-center backdrop-blur-sm transition-opacity';
         modal.innerHTML = `
             <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
-                <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-yellow-100 mb-4 border-4 border-yellow-50">
-                    <span class="material-icons text-4xl text-yellow-500">warning_amber</span>
-                </div>
                 <h3 class="text-xl font-bold text-gray-800 mb-2">Seguridad del Sistema</h3>
                 <p class="text-sm text-gray-600 mb-6">Atención: ¿Estás seguro de que deseas salir de la sesión de este equipo?</p>
                 <div class="flex justify-center gap-3">
@@ -1751,7 +1838,7 @@ if (logoutBtn) {
                 // Al apuntar a la raíz del subdominio, Nginx entregará el index.html (el puente) del Xeon
                 const urlTiendaSubdominio = `https://tienda.nexusposgobal.com/?company=${idEmpresa}`;
                 
-                console.log("🚀 Abriendo puente de tienda en subdominio:", urlTiendaSubdominio);
+                console.log("Abriendo puente de tienda en subdominio:", urlTiendaSubdominio);
                 window.open(urlTiendaSubdominio, '_blank'); 
             });
         }
@@ -1854,7 +1941,7 @@ async function descargarYValidarTasaGlobal(companyId) {
                     const tasaServidor = parseFloat(dataTasa.tasa);
                     const tasaLocal = parseFloat(await window.nexusAPI.obtenerConfiguracion('TASA_BCV') || 0);
                     if (Math.abs(tasaServidor - tasaLocal) > 0.0001) {
-                        console.log(`🔄 [INICIO SYNC] Tasa actualizada desde VPS/Maestro: ${tasaServidor}`);
+                        console.log(`[INICIO SYNC] Tasa actualizada desde VPS/Maestro: ${tasaServidor}`);
                         await window.nexusAPI.guardarConfiguracion('TASA_BCV', tasaServidor.toString());
                         if (window.nexusAPI && window.nexusAPI.guardarTasaBCV) {
                             await window.nexusAPI.guardarTasaBCV(tasaServidor, isAuto);
@@ -1982,7 +2069,7 @@ async function descargarYValidarInventarioGlobal(companyId) {
                 }
             }
             if (cambiosReales > 0) {
-                console.log(`📥 [DOWNLOAD GLOBAL] ${cambiosReales} productos NUEVOS/MODIFICADOS inyectados.`);
+                console.log(`[DOWNLOAD GLOBAL] ${cambiosReales} productos NUEVOS/MODIFICADOS inyectados.`);
             }
         }
 
@@ -2034,7 +2121,7 @@ async function reconciliarYValidarVentasGlobal(companyId) {
         window.reconciliacionVentasHecha = true;
         const totalCambios = (res.insertadas || 0) + (res.actualizadas || 0);
         if (totalCambios > 0) {
-            console.log(`🔍 [RECONCILIACION VENTAS GLOBAL] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Errores: ${res.erroresCount || 0}`);
+            console.log(`[RECONCILIACION VENTAS GLOBAL] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Errores: ${res.erroresCount || 0}`);
             window.dispatchEvent(new CustomEvent('ventas-actualizadas-vps', { detail: res }));
         }
 
@@ -2086,7 +2173,7 @@ async function descargarYValidarVentasGlobal(companyId) {
 
         const totalCambios = (res.insertadas || 0) + (res.actualizadas || 0);
         if (totalCambios > 0) {
-            console.log(`📥 [DOWNLOAD VENTAS GLOBAL] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Rechazadas: ${res.erroresCount || 0}`);
+            console.log(`[DOWNLOAD VENTAS GLOBAL] Insertadas: ${res.insertadas || 0}, Actualizadas: ${res.actualizadas || 0}, Escudo local: ${res.omitidasEscudo || 0}, Rechazadas: ${res.erroresCount || 0}`);
             window.dispatchEvent(new CustomEvent('ventas-actualizadas-vps', { detail: res }));
         }
 
@@ -2115,7 +2202,7 @@ async function descargarYValidarStockGlobal(companyId) {
             const tieneMovsPendientes = Array.isArray(colaActual) && colaActual.some(r => r.tabla === 'ventas_descuento_vps' || r.tabla === 'movimientos_stock');
             if (tieneMovsPendientes) {
                 window.stockDescargaEnStandby = true;
-                console.log("⏸️ [STANDBY ADMIN] Descarga de stock en standby mientras se suben los pendientes al VPS...");
+                console.log("[STANDBY ADMIN] Descarga de stock en standby mientras se suben los pendientes al VPS...");
                 window.descargandoStockFondo = false;
                 await iniciarSincronizacionSilenciosa();
                 return;
@@ -2196,19 +2283,19 @@ async function descargarYValidarStockGlobal(companyId) {
             }
 
             if (todasOk && !huboEnStandby) {
-                localStorage.setItem(claveStorage, ahoraCaracas);
+                localStorage.setItem(claveStorage, new Date().toISOString());
             } else if (huboEnStandby) {
                 window.stockDescargaEnStandby = true;
             }
             if (cambiosReales > 0) {
-                console.log(`📥 [DOWNLOAD STOCK GLOBAL] ${cambiosReales} stocks actualizados desde VPS.`);
+                console.log(`[DOWNLOAD STOCK GLOBAL] ${cambiosReales} stocks actualizados desde VPS.`);
                 window.dispatchEvent(new CustomEvent('stock-actualizado-vps', { detail: { cantidad: cambiosReales } }));
             }
             return;
         }
 
-        // 2. Sincronización delta: solo descargar stocks modificados desde ultimaRevision
-        const response = await fetch(`${SERVER_URL}/api/maestro/stock/sincronizar?company_id=${companyId}&desde=${encodeURIComponent(ultimaRevision)}`, {
+        // 2. Sincronización delta: solo descargar stocks modificados desde ultimaRevision (usando cursor UTC del servidor)
+        const response = await fetch(`${SERVER_URL}/api/maestro/stock/sincronizar?company_id=${companyId}&desde=${encodeURIComponent(ultimaRevision)}&formato=envelope`, {
             signal: AbortSignal.timeout(15000) 
         });
         
@@ -2217,10 +2304,13 @@ async function descargarYValidarStockGlobal(companyId) {
         }
         
         const rawDelta = await response.json();
+        const cursorServidor = (rawDelta && !Array.isArray(rawDelta) && rawDelta.server_time)
+            || response.headers.get('X-Server-Time')
+            || new Date().toISOString();
         const stockServidor = Array.isArray(rawDelta) ? rawDelta : (rawDelta && (rawDelta.items || rawDelta.data) || []);
         
         if (!Array.isArray(stockServidor) || stockServidor.length === 0) {
-            localStorage.setItem(claveStorage, ahoraCaracas);
+            localStorage.setItem(claveStorage, cursorServidor);
             return; 
         }
 
@@ -2260,11 +2350,11 @@ async function descargarYValidarStockGlobal(companyId) {
         }
 
         if (cambiosReales > 0) {
-            console.log(`📥 [DOWNLOAD STOCK GLOBAL] ${cambiosReales} stocks actualizados desde VPS.`);
+            console.log(`[DOWNLOAD STOCK GLOBAL] ${cambiosReales} stocks actualizados desde VPS.`);
             window.dispatchEvent(new CustomEvent('stock-actualizado-vps', { detail: { cantidad: cambiosReales } }));
         }
         if (!huboEnStandby) {
-            localStorage.setItem(claveStorage, ahoraCaracas);
+            localStorage.setItem(claveStorage, cursorServidor);
         } else {
             window.stockDescargaEnStandby = true;
         }
@@ -2274,6 +2364,80 @@ async function descargarYValidarStockGlobal(companyId) {
     } finally {
         window.descargandoStockFondo = false;
     }
+}
+
+let __rehidratandoPostUpgradeAdmin = false;
+async function verificarRehidratacionStockPostUpgrade(companyId) {
+    if (!window.esServidorLocal || !respaldoActivo || !SERVER_URL || !navigator.onLine || !companyId || __rehidratandoPostUpgradeAdmin) return false;
+    const flagKey = `nexus_stock_rehidratacion_v2_${companyId}`;
+    if (localStorage.getItem(flagKey) === 'done') return false;
+    __rehidratandoPostUpgradeAdmin = true;
+    try {
+        const api = window.nexusAPI;
+        if (api && typeof api.obtenerColaSincronizacion === 'function') {
+            const cola = await api.obtenerColaSincronizacion();
+            const hayStockPendiente = Array.isArray(cola) && cola.some(r => r.tabla === 'ventas_descuento_vps' || r.tabla === 'movimientos_stock');
+            if (hayStockPendiente) return false;
+        }
+        if (api && typeof api.obtenerPendientesCajasHijas === 'function') {
+            const hijas = await api.obtenerPendientesCajasHijas(companyId);
+            if (hijas && hijas.hay_pendientes) return false;
+        }
+        const claveCursor = `last_sync_stock_${companyId}`;
+        localStorage.removeItem(claveCursor);
+        await descargarYValidarStockGlobal(companyId);
+        if (localStorage.getItem(claveCursor)) {
+            localStorage.setItem(flagKey, 'done');
+            console.log('[UPGRADE STOCK v2] Colas vacías y re-hidratación limpia desde VPS completada (cursor UTC activo).');
+            return true;
+        }
+        return false;
+    } catch (_) {
+        return false;
+    } finally {
+        __rehidratandoPostUpgradeAdmin = false;
+    }
+}
+
+async function verificarAuditoriaStockVps(companyId) {
+    if (!window.esServidorLocal || !respaldoActivo || !SERVER_URL || !navigator.onLine || !companyId) return null;
+    try {
+        const res = await fetch(`${SERVER_URL}/api/maestro/stock/auditoria?company_id=${encodeURIComponent(companyId)}&solo_descuadrados=true`, {
+            signal: AbortSignal.timeout(10000)
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        window.__ultimaAuditoriaStockVps = data;
+        const desc = Number(data?.resumen?.total_descuadrados ?? (Array.isArray(data?.items) ? data.items.length : 0));
+        if (desc === 0) {
+            console.log('[AUDITORÍA STOCK VPS] Cuadre 100% exacto (0 productos descuadrados).');
+        } else {
+            console.warn(`[AUDITORÍA STOCK VPS] ${desc} producto(s) descuadrado(s) detectado(s) en PostgreSQL.`);
+        }
+        return data;
+    } catch (_) {
+        return null;
+    }
+}
+
+let __timerStandbyLiberadoAdmin = null;
+if (window.nexusAPI && typeof window.nexusAPI.onStockStandbyLiberado === 'function') {
+    window.nexusAPI.onStockStandbyLiberado(() => {
+        if (!window.esServidorLocal || !window.currentCompanyId) return;
+        if (sincronizando) {
+            window.stockDescargaEnStandby = true;
+            return;
+        }
+        if (__timerStandbyLiberadoAdmin) clearTimeout(__timerStandbyLiberadoAdmin);
+        __timerStandbyLiberadoAdmin = setTimeout(() => {
+            __timerStandbyLiberadoAdmin = null;
+            if (sincronizando) {
+                window.stockDescargaEnStandby = true;
+                return;
+            }
+            descargarYValidarStockGlobal(window.currentCompanyId);
+        }, 400);
+    });
 }
 
 // HIDRATACION INICIAL: baja del VPS los datos base que no dependen de abrir cada pantalla
@@ -2484,7 +2648,16 @@ async function hidratarDesdeVPS(companyId) {
             const menuToggle = document.getElementById('desktop-menu-toggle');
             const menuIconDynamic = document.getElementById('menu-icon-dynamic');
 
-            // 1. Lógica Inteligente del Botón Hamburguesa
+            // 1. Lógica Inteligente del Botón Hamburguesa (Flaticon UIcons)
+            const setToggleIcon = (isCollapsedOrClosed, label) => {
+                if (!menuIconDynamic) return;
+                menuIconDynamic.className = isCollapsedOrClosed ? 'fi fi-rr-angle-right' : 'fi fi-rr-menu-burger';
+                if (menuToggle) {
+                    menuToggle.setAttribute('title', label);
+                    menuToggle.setAttribute('aria-label', label);
+                }
+            };
+
             if (menuToggle && sidebar && mainContent) {
                 menuToggle.onclick = (e) => {
                     e.preventDefault();
@@ -2493,13 +2666,18 @@ async function hidratarDesdeVPS(companyId) {
                         // MODO MÓVIL: Usamos la clase 'open' para flotar por ENCIMA del contenido
                         sidebar.classList.toggle('open');
                         
-                        // Cambiamos el icono para dar feedback
+                        const abierta = sidebar.classList.contains('open');
                         if (menuIconDynamic) {
-                            menuIconDynamic.textContent = sidebar.classList.contains('open') ? 'chevron_left' : 'menu';
+                            menuIconDynamic.className = abierta ? 'fi fi-rr-angle-left' : 'fi fi-rr-menu-burger';
+                        }
+                        if (menuToggle) {
+                            const lbl = abierta ? 'Retraer menú' : 'Desplegar menú';
+                            menuToggle.setAttribute('title', lbl);
+                            menuToggle.setAttribute('aria-label', lbl);
                         }
                         
                         // Si recogemos el menú, cerramos cualquier submenú abierto
-                        if (!sidebar.classList.contains('open')) {
+                        if (!abierta) {
                             document.querySelectorAll(".sidebar-nav .dropdown.open").forEach(el => el.classList.remove('open'));
                         }
                     } else {
@@ -2507,15 +2685,16 @@ async function hidratarDesdeVPS(companyId) {
                         sidebar.classList.toggle('collapsed');
                         mainContent.classList.toggle('expanded');
                         
+                        const colapsada = sidebar.classList.contains('collapsed');
                         if (menuIconDynamic) {
                             menuIconDynamic.style.opacity = '0';
                             setTimeout(() => {
-                                menuIconDynamic.textContent = sidebar.classList.contains('collapsed') ? 'chevron_right' : 'menu';
+                                setToggleIcon(colapsada, colapsada ? 'Desplegar menú' : 'Retraer menú');
                                 menuIconDynamic.style.opacity = '1';
                             }, 150);
                         }
                         
-                        if (sidebar.classList.contains('collapsed')) {
+                        if (colapsada) {
                             document.querySelectorAll(".sidebar-nav .dropdown.open").forEach(el => el.classList.remove('open'));
                         }
                     }
@@ -2532,17 +2711,21 @@ async function hidratarDesdeVPS(companyId) {
                     if (!esMenuDesplegable) {
                         if (window.innerWidth <= 1024 && sidebar && sidebar.classList.contains('open')) {
                             sidebar.classList.remove('open');
-                            if (menuIconDynamic) menuIconDynamic.textContent = 'menu';
+                            setToggleIcon(false, 'Desplegar menú');
                         }
                     } else {
                         // Si le damos clic a un MENÚ DESPLEGABLE estando minimizado, lo forzamos a abrir
                         if (window.innerWidth > 1024 && sidebar.classList.contains('collapsed')) {
                             sidebar.classList.remove('collapsed');
                             mainContent.classList.remove('expanded');
-                            if (menuIconDynamic) menuIconDynamic.textContent = 'menu';
+                            setToggleIcon(false, 'Retraer menú');
                         } else if (window.innerWidth <= 1024 && !sidebar.classList.contains('open')) {
                             sidebar.classList.add('open');
-                            if (menuIconDynamic) menuIconDynamic.textContent = 'chevron_left';
+                            if (menuIconDynamic) menuIconDynamic.className = 'fi fi-rr-angle-left';
+                            if (menuToggle) {
+                                menuToggle.setAttribute('title', 'Retraer menú');
+                                menuToggle.setAttribute('aria-label', 'Retraer menú');
+                            }
                         }
                     }
                 });
@@ -2580,12 +2763,8 @@ async function hidratarDesdeVPS(companyId) {
 <!-- MODAL DE APARIENCIA (ZOOM) -->
 <div id="zoom-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
     <div class="bg-white rounded-lg p-6 shadow-xl w-80 relative">
-        <button onclick="document.getElementById('zoom-modal').classList.add('hidden')" class="absolute top-3 right-3 text-gray-500 hover:text-gray-700">
-            <i class="material-icons">close</i>
-        </button>
-        <h3 class="text-xl font-bold mb-4 text-gray-800 flex items-center">
-            <i class="material-icons mr-2">aspect_ratio</i> Apariencia
-        </h3>
+        <button onclick="document.getElementById('zoom-modal').classList.add('hidden')" class="absolute top-3 right-3 text-sm font-semibold text-gray-500 hover:text-gray-700" type="button">Cerrar</button>
+        <h3 class="text-xl font-bold mb-4 text-gray-800">Apariencia</h3>
         <p class="text-sm text-gray-600 mb-4">Ajusta el tamaño de la interfaz de toda la aplicación.</p>
         
         <div class="flex items-center justify-between mb-2">
@@ -2646,21 +2825,17 @@ async function hidratarDesdeVPS(companyId) {
 <!-- MODAL DE ACTUALIZACIÓN GLOBAL (Estilo Bloqueo de Plan) -->
 <div id="global-update-modal" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 9999; backdrop-filter: blur(4px);">
     <div style="background: white; padding: 28px 24px; border-radius: 16px; text-align: center; max-width: 440px; width: 90%; box-shadow: 0 15px 35px rgba(0,0,0,0.25);">
-        <i class="material-icons" style="font-size: 48px; color: #2563eb;">system_update</i>
-        <h2 style="font-size: 20px; color: #1f2937; margin: 12px 0 8px; font-weight: bold;">Actualización Disponible</h2>
+        <h2 style="font-size: 20px; color: #1f2937; margin: 0 0 8px; font-weight: bold;">Actualización Disponible</h2>
         <p style="color: #4b5563; font-size: 14px; line-height: 1.5; margin-bottom: 16px;">
             Hay una nueva versión disponible de <b>NEXUS POS</b> lista para instalar.
         </p>
         
         <!-- Recuadro de Advertencia de Cierre de Caja -->
-        <div style="background: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid #f59e0b; border-radius: 10px; padding: 12px 14px; text-align: left; margin-bottom: 18px;">
-            <div style="display: flex; align-items: flex-start; gap: 10px;">
-                <i class="material-icons" style="font-size: 24px; color: #d97706; flex-shrink: 0; margin-top: 1px;">warning</i>
-                <div style="font-size: 13px; color: #92400e; line-height: 1.45;">
-                    <strong style="color: #78350f; display: block; margin-bottom: 4px; font-size: 13.5px;">Importante antes de actualizar:</strong>
-                    Si esta computadora tiene una sesión de venta activa o pendiente (caja abierta con ventas por cerrar), <strong>no actualice en este momento</strong>.<br><br>
-                    Lo recomendable y el procedimiento correcto es <strong>esperar a realizar el cierre de caja</strong> y, una vez la sesión de caja chica quede en cero, proceder con la actualización del sistema.
-                </div>
+        <div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 10px; padding: 12px 14px; text-align: left; margin-bottom: 18px;">
+            <div style="font-size: 13px; color: #92400e; line-height: 1.45;">
+                <strong style="color: #78350f; display: block; margin-bottom: 4px; font-size: 13.5px;">Importante antes de actualizar:</strong>
+                Si esta computadora tiene una sesión de venta activa o pendiente (caja abierta con ventas por cerrar), <strong>no actualice en este momento</strong>.<br><br>
+                Lo recomendable y el procedimiento correcto es <strong>esperar a realizar el cierre de caja</strong> y, una vez la sesión de caja chica quede en cero, proceder con la actualización del sistema.
             </div>
         </div>
 
@@ -2687,6 +2862,7 @@ async function hidratarDesdeVPS(companyId) {
         }, 8000);
     });
 </script>
+<script src="validacion_stock.js"></script>
 <script src="estado_maestro.js"></script>
 <script src="seguridad_consola.js"></script>
 </body>

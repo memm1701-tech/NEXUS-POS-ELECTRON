@@ -1,236 +1,778 @@
-<div class="w-full min-h-screen bg-white p-6 md:p-10 flex justify-center items-start">
-    <div class="w-full space-y-8 text-center">
-        <h1 class="text-3xl font-bold text-gray-800">Configuración de Factura y Hardware</h1>
+<div class="nx-cajera-config w-full min-h-screen bg-white">
+    <style>
+        @scope (.nx-cajera-config) {
+            :scope {
+                --nx-bg: #ffffff;
+                --nx-surface-subtle: #f8fafc;
+                --nx-surface-muted: #f4f4f5;
+                --nx-ink: #0f172a;
+                --nx-ink-body: #1e293b;
+                --nx-ink-label: #334155;
+                --nx-ink-muted: #475569;
+                --nx-border: #e4e4e7;
+                --nx-border-strong: #cbd5e1;
+                --nx-primary: #2563eb;
+                --nx-primary-hover: #1d4ed8;
+                --nx-success: #059669;
+                --nx-warning: #d97706;
+                --nx-warning-hover: #b45309;
+                --nx-danger: #dc2626;
+                --nx-info-bg: #eff6ff;
+                --nx-info-border: #dbeafe;
+                --nx-info-ink: #1e40af;
+                --nx-success-bg: #ecfdf5;
+                --nx-success-border: #a7f3d0;
+                --nx-success-ink: #065f46;
+                --nx-danger-bg: #fef2f2;
+                --nx-danger-border: #fecaca;
+                --nx-danger-ink: #991b1b;
+                --nx-font: 'Roboto', system-ui, -apple-system, sans-serif;
 
-        <div class="space-y-4 text-left p-6 border border-gray-200 bg-white rounded-none">
-            <h2 class="text-lg font-semibold text-gray-800">Encabezado de Factura (Normativa SENIAT)</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="space-y-2">
-                    <label for="configLine1" class="block text-sm font-medium text-gray-700">Línea 1 (Razón Social):</label>
-                    <input type="text" id="configLine1" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-2.5 border" placeholder="Ej: Inversiones Nexus C.A.">
+                box-sizing: border-box;
+                display: block;
+                width: 100%;
+                max-width: 100%;
+                min-height: 100vh;
+                padding-block: clamp(1rem, 2vw, 1.5rem);
+                padding-inline: clamp(1rem, 2.25vw, 1.75rem);
+                background-color: var(--nx-bg);
+                color: var(--nx-ink);
+                font-family: var(--nx-font);
+                text-align: left;
+                accent-color: var(--nx-primary);
+                scrollbar-gutter: stable;
+            }
+
+            .nx-module-inner {
+                container-type: inline-size;
+                display: grid;
+                gap: clamp(1.25rem, 2vw, 1.5rem);
+                align-content: start;
+                grid-auto-rows: max-content;
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .nx-header {
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--nx-border);
+
+                & h1 {
+                    margin: 0;
+                    font-size: clamp(1.4rem, 2.3vw, 1.75rem);
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    line-height: 1.2;
+                    text-align: left;
+                    color: var(--nx-ink);
+                    text-wrap: balance;
+                }
+            }
+
+            .nx-section {
+                display: grid;
+                gap: 1rem;
+                align-content: start;
+                grid-auto-rows: max-content;
+                padding-block-end: 1.5rem;
+                border-block-end: 1px solid var(--nx-border);
+                text-align: left;
+            }
+
+            .nx-section-compact {
+                padding-block: 1rem;
+                border-block-end: 1px solid var(--nx-border);
+                text-align: left;
+            }
+
+            .nx-section-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem 1rem;
+                padding-block-end: 0.75rem;
+                border-block-end: 1px solid var(--nx-border);
+            }
+
+            & h2 {
+                margin: 0;
+                font-size: 0.95rem;
+                font-weight: 600;
+                letter-spacing: -0.005em;
+                line-height: 1.35;
+                text-align: left;
+                color: var(--nx-ink-body);
+                text-wrap: balance;
+            }
+
+            & h3 {
+                margin: 0;
+                font-size: 0.875rem;
+                font-weight: 400;
+                line-height: 1.4;
+                text-align: left;
+                color: var(--nx-ink-label);
+            }
+
+            .nx-subtitle {
+                margin: 0.25rem 0 0;
+                font-size: 0.84rem;
+                font-weight: 400;
+                line-height: 1.45;
+                color: var(--nx-ink-muted);
+                text-wrap: pretty;
+            }
+
+            .nx-help {
+                margin: 0.2rem 0 0;
+                font-size: 0.75rem;
+                font-weight: 400;
+                line-height: 1.45;
+                color: var(--nx-ink-muted);
+            }
+
+            .nx-grid-2 {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 1rem 1.5rem;
+                align-content: start;
+                grid-auto-rows: max-content;
+            }
+
+            @container (min-width: 700px) {
+                .nx-grid-2 {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            & label {
+                font-size: 0.875rem;
+                font-weight: 400;
+                color: var(--nx-ink-label);
+                line-height: 1.4;
+            }
+
+            .nx-input,
+            .nx-select {
+                box-sizing: border-box;
+                width: 100%;
+                font-family: var(--nx-font);
+                font-size: 0.875rem;
+                font-weight: 400;
+                line-height: 1.4;
+                color: var(--nx-ink);
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: 6px;
+                padding: 0.55rem 0.8rem;
+                transition: border-color 150ms ease, box-shadow 150ms ease;
+
+                &:focus {
+                    border-color: var(--nx-primary);
+                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 14%, transparent);
+                    outline: none;
+                }
+
+                &:disabled {
+                    background-color: var(--nx-surface-muted);
+                    color: var(--nx-ink-muted);
+                    cursor: not-allowed;
+                }
+            }
+
+            .nx-ip-wrapper {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                min-height: 2.5rem;
+                padding: 0.4rem 0.8rem;
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: 6px;
+                transition: background-color 150ms ease, border-color 150ms ease;
+
+                &:focus-within {
+                    border-color: var(--nx-primary);
+                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 14%, transparent);
+                }
+
+                & input {
+                    font-size: 0.875rem;
+                    font-weight: 400;
+                    font-variant-numeric: tabular-nums;
+                    color: var(--nx-ink);
+                    background: transparent;
+                    border: 0;
+                    outline: none;
+                    text-align: center;
+                }
+            }
+
+            .nx-checkbox {
+                width: 1.15rem;
+                height: 1.15rem;
+                flex-shrink: 0;
+                accent-color: var(--nx-primary);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: 4px;
+                cursor: pointer;
+            }
+
+            .nx-toggle-box {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                padding: 0.85rem 1rem;
+                background-color: var(--nx-surface-subtle);
+                border: 1px solid var(--nx-border);
+                border-radius: 6px;
+            }
+
+            .nx-toggle-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.6rem;
+                padding: 0.45rem 0.8rem;
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 0.875rem;
+                font-weight: 400;
+                color: var(--nx-ink-label);
+                white-space: nowrap;
+            }
+
+            .nx-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.4rem;
+                font-family: var(--nx-font);
+                font-size: 0.875rem;
+                font-weight: 500;
+                line-height: 1.25;
+                padding: 0.55rem 1rem;
+                border-radius: 6px;
+                border: 1px solid transparent;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+
+                &:focus-visible {
+                    outline: 2px solid var(--nx-primary);
+                    outline-offset: 2px;
+                }
+
+                &:disabled {
+                    opacity: 0.45;
+                    cursor: not-allowed;
+                }
+            }
+
+            .nx-btn-primary {
+                background-color: var(--nx-primary);
+                border-color: var(--nx-primary);
+                color: #ffffff;
+
+                &:hover:not(:disabled) {
+                    background-color: var(--nx-primary-hover);
+                    border-color: var(--nx-primary-hover);
+                }
+            }
+
+            .nx-btn-secondary {
+                background-color: var(--nx-bg);
+                border-color: var(--nx-border-strong);
+                color: var(--nx-ink-body);
+
+                &:hover:not(:disabled) {
+                    background-color: var(--nx-surface-subtle);
+                    border-color: #94a3b8;
+                }
+            }
+
+            .nx-btn-warning {
+                background-color: var(--nx-warning);
+                border-color: var(--nx-warning);
+                color: #ffffff;
+
+                &:hover:not(:disabled) {
+                    background-color: var(--nx-warning-hover);
+                    border-color: var(--nx-warning-hover);
+                }
+            }
+
+            .nx-btn-danger-soft {
+                background-color: var(--nx-danger-bg);
+                border-color: var(--nx-danger-border);
+                color: var(--nx-danger-ink);
+
+                &:hover:not(:disabled) {
+                    background-color: #fee2e2;
+                }
+            }
+
+            .nx-btn-action {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-family: var(--nx-font);
+                font-size: 0.75rem;
+                font-weight: 500;
+                line-height: 1.2;
+                padding: 0.35rem 0.65rem;
+                border-radius: 4px;
+                border: 1px solid var(--nx-danger-border);
+                background-color: var(--nx-danger-bg);
+                color: var(--nx-danger-ink);
+                white-space: nowrap;
+                cursor: pointer;
+                transition: background-color 150ms ease;
+
+                &:hover {
+                    background-color: #fee2e2;
+                }
+            }
+
+            .nx-segmented {
+                display: inline-flex;
+                flex-wrap: wrap;
+                gap: 0.25rem;
+                padding: 0.25rem;
+                background-color: var(--nx-surface-muted);
+                border: 1px solid var(--nx-border);
+                border-radius: 6px;
+            }
+
+            .nx-tab {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0.45rem 0.85rem;
+                font-family: var(--nx-font);
+                font-size: 0.875rem;
+                font-weight: 500;
+                line-height: 1.25;
+                border-radius: 4px;
+                border: 1px solid transparent;
+                color: var(--nx-ink-muted);
+                background: transparent;
+                cursor: pointer;
+                transition: background-color 150ms ease, color 150ms ease;
+
+                &:hover {
+                    color: var(--nx-ink);
+                }
+            }
+
+            .nx-tab--active {
+                background-color: var(--nx-primary);
+                color: #ffffff;
+
+                &:hover {
+                    background-color: var(--nx-primary-hover);
+                    color: #ffffff;
+                }
+            }
+
+            .nx-badge-info {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.25rem 0.65rem;
+                font-size: 0.75rem;
+                font-weight: 500;
+                border-radius: 4px;
+                background-color: var(--nx-info-bg);
+                border: 1px solid var(--nx-info-border);
+                color: var(--nx-info-ink);
+                white-space: nowrap;
+            }
+
+            .nx-badge-success {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.25rem 0.65rem;
+                font-size: 0.75rem;
+                font-weight: 500;
+                border-radius: 4px;
+                background-color: var(--nx-success-bg);
+                border: 1px solid var(--nx-success-border);
+                color: var(--nx-success-ink);
+                white-space: nowrap;
+            }
+
+            .nx-logo-frame {
+                position: relative;
+                width: 9rem;
+                height: 6rem;
+                border: 1px dashed var(--nx-border-strong);
+                border-radius: 6px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                background-image:
+                    linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+                    linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+                    linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+                    linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+                background-size: 16px 16px;
+                background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            }
+
+            .nx-dropdown {
+                position: absolute;
+                inset-inline: 0;
+                z-index: 100;
+                margin-block-start: 0.25rem;
+                max-height: 15rem;
+                overflow-y: auto;
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border-strong);
+                border-radius: 6px;
+                box-shadow: 0 4px 12px color-mix(in srgb, #0f172a 8%, transparent);
+            }
+
+            .nx-dropdown-item {
+                padding: 0.65rem 0.85rem;
+                font-size: 0.875rem;
+                font-weight: 400;
+                color: var(--nx-ink-body);
+                border-block-end: 1px solid #f0f0f2;
+                cursor: pointer;
+
+                &:last-child {
+                    border-block-end: 0;
+                }
+
+                &:hover {
+                    background-color: color-mix(in oklch, var(--nx-primary) 5%, transparent);
+                }
+            }
+
+            .nx-auto-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem 1rem;
+                padding: 0.65rem 0.9rem;
+                background-color: var(--nx-bg);
+                border: 1px solid var(--nx-border);
+                border-radius: 6px;
+            }
+
+            .nx-footer-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.75rem 1.25rem;
+                padding-block: 0.5rem 2rem;
+            }
+        }
+
+        @scope (.nx-cajera-config-modal) {
+            :scope {
+                font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+            }
+
+            .nx-modal-card {
+                width: 100%;
+                max-width: 28rem;
+                margin-inline: 1rem;
+                padding: 1.5rem;
+                background-color: #ffffff;
+                border: 1px solid #e4e4e7;
+                border-radius: 6px;
+                box-shadow: 0 10px 25px color-mix(in srgb, #0f172a 14%, transparent);
+                text-align: left;
+            }
+
+            & h3 {
+                margin: 0 0 0.5rem;
+                font-size: 0.95rem;
+                font-weight: 600;
+                color: #0f172a;
+            }
+
+            & p {
+                margin: 0 0 1.25rem;
+                font-size: 0.875rem;
+                font-weight: 400;
+                line-height: 1.5;
+                color: #475569;
+            }
+
+            .nx-modal-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+                font-size: 0.875rem;
+                font-weight: 500;
+                padding: 0.5rem 1rem;
+                border-radius: 6px;
+                border: 1px solid transparent;
+                cursor: pointer;
+                transition: background-color 150ms ease, border-color 150ms ease;
+            }
+
+            .nx-modal-btn-secondary {
+                background-color: #ffffff;
+                border-color: #cbd5e1;
+                color: #1e293b;
+
+                &:hover {
+                    background-color: #f8fafc;
+                }
+            }
+
+            .nx-modal-btn-primary {
+                background-color: #2563eb;
+                border-color: #2563eb;
+                color: #ffffff;
+
+                &:hover {
+                    background-color: #1d4ed8;
+                    border-color: #1d4ed8;
+                }
+            }
+        }
+    </style>
+
+    <div class="nx-module-inner">
+        <header class="nx-header">
+            <h1>Configuración de Factura y Hardware</h1>
+        </header>
+
+        <!-- Encabezado de Factura -->
+        <section class="nx-section">
+            <h2>Encabezado de Factura</h2>
+            <div class="nx-grid-2">
+                <div class="space-y-1.5">
+                    <label for="configLine1" class="block">Línea 1 (Razón Social):</label>
+                    <input type="text" id="configLine1" class="nx-input" placeholder="Ej: Inversiones Nexus C.A.">
                 </div>
-                <div class="space-y-2">
-                    <label for="configLine2" class="block text-sm font-medium text-gray-700">Línea 2 (Nombre Comercial):</label>
-                    <input type="text" id="configLine2" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-2.5 border" placeholder="Ej: Nexus POS Global">
+                <div class="space-y-1.5">
+                    <label for="configLine2" class="block">Línea 2 (Nombre Comercial):</label>
+                    <input type="text" id="configLine2" class="nx-input" placeholder="Ej: Nexus POS Global">
                 </div>
-                <div class="space-y-2">
-                    <label for="configLine3" class="block text-sm font-medium text-gray-700">Línea 3 (RIF / C.I.):</label>
-                    <input type="text" id="configLine3" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-2.5 border" placeholder="Ej: J-12345678-9">
+                <div class="space-y-1.5">
+                    <label for="configLine3" class="block">Línea 3 (RIF / C.I.):</label>
+                    <input type="text" id="configLine3" class="nx-input" placeholder="Ej: J-12345678-9">
                 </div>
-                <div class="space-y-2">
-                    <label for="configLine4" class="block text-sm font-medium text-gray-700">Línea 4 (Domicilio Fiscal):</label>
-                    <input type="text" id="configLine4" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-2.5 border" placeholder="Ej: Av. Bolívar, Local 4, Valencia">
+                <div class="space-y-1.5">
+                    <label for="configLine4" class="block">Línea 4 (Domicilio Fiscal):</label>
+                    <input type="text" id="configLine4" class="nx-input" placeholder="Ej: Av. Bolívar, Local 4, Valencia">
                 </div>
-                <div class="space-y-2">
-                    <label for="configLine5" class="block text-sm font-medium text-gray-700">Línea 5 (Teléfono / Correo):</label>
-                    <input type="text" id="configLine5" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-2.5 border" placeholder="Ej: 0414-1234567 / info@nexus.com">
+                <div class="space-y-1.5">
+                    <label for="configLine5" class="block">Línea 5 (Teléfono / Correo):</label>
+                    <input type="text" id="configLine5" class="nx-input" placeholder="Ej: 0414-1234567 / info@nexus.com">
                 </div>
-                <div class="space-y-2">
-                    <label for="configLine6" class="block text-sm font-medium text-gray-700">Línea 6 (Sucursal / Opcional):</label>
-                    <input type="text" id="configLine6" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-2.5 border" placeholder="Ej: Sucursal Centro">
+                <div class="space-y-1.5">
+                    <label for="configLine6" class="block">Línea 6 (Sucursal / Opcional):</label>
+                    <input type="text" id="configLine6" class="nx-input" placeholder="Ej: Sucursal Centro">
                 </div>
             </div>
-        </div>
-        
-        <div class="p-4 border-b border-gray-200 text-left">
-            <label for="config-multicurrency" class="flex items-center justify-between text-gray-700 font-medium cursor-pointer">
-                <span class="text-lg">Habilitar Factura Multimoneda (Bs / Divisa)</span>
-                <input type="checkbox" id="config-multicurrency" class="h-5 w-5 text-yellow-600 border-gray-300 rounded-none focus:ring-yellow-500">
-            </label>
-        </div>
+        </section>
 
-        <div class="p-4 border-b border-gray-200 text-left">
-            <label for="config-validar-eliminar" class="flex items-center justify-between text-gray-700 font-medium cursor-pointer">
-                <span class="text-lg">Validar clave antes de eliminar un producto del carrito</span>
-                <input type="checkbox" id="config-validar-eliminar" class="h-5 w-5 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
-            </label>
-        </div>
-
-        <div class="p-4 border-b border-gray-200 text-left">
-            <div class="flex items-center justify-between gap-4">
-                <label for="config-show-console" class="flex-1 text-gray-700 font-medium cursor-pointer">
-                    <span class="text-lg">Mostrar Inicialización con Consola del Sistema (CMD)</span>
-                    <p class="text-xs text-gray-500 font-normal mt-0.5">Mantiene abierta únicamente la consola de sistema (CMD) al navegar entre pantallas.</p>
+        <!-- Opciones generales -->
+        <section class="divide-y divide-[#e4e4e7] border-b border-[#e4e4e7]">
+            <div class="nx-section-compact border-b-0">
+                <label for="config-multicurrency" class="flex items-center justify-between gap-4 cursor-pointer">
+                    <span>Habilitar Factura Multimoneda (Bs / Divisa)</span>
+                    <input type="checkbox" id="config-multicurrency" class="nx-checkbox">
                 </label>
-                <div class="flex items-center gap-3">
-                    <button type="button" id="btn-reabrir-consolas-cajera" class="px-3 py-1.5 text-xs font-bold bg-gray-800 hover:bg-gray-900 text-white cursor-pointer">
-                        Reabrir Consola CMD
-                    </button>
-                    <input type="checkbox" id="config-show-console" class="h-5 w-5 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
+            </div>
+
+            <div class="nx-section-compact border-b-0">
+                <label for="config-validar-eliminar" class="flex items-center justify-between gap-4 cursor-pointer">
+                    <span>Validar clave antes de eliminar un producto del carrito</span>
+                    <input type="checkbox" id="config-validar-eliminar" class="nx-checkbox">
+                </label>
+            </div>
+
+            <div class="nx-section-compact border-b-0">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label for="config-show-console" class="flex-1 cursor-pointer">
+                        <span>Mostrar Inicialización con Consola del Sistema (CMD)</span>
+                        <p class="nx-help">Mantiene abierta únicamente la consola de sistema (CMD) al navegar entre pantallas.</p>
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="btn-reabrir-consolas-cajera" class="nx-btn nx-btn-secondary">
+                            Reabrir Consola CMD
+                        </button>
+                        <input type="checkbox" id="config-show-console" class="nx-checkbox">
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="p-4 border-b border-gray-200 text-left bg-gray-50">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <span class="text-sm font-bold text-gray-800">Registro Automático de Errores (.md → VPS cada 48h)</span>
-                    <p id="cajera-err-resumen" class="text-xs text-gray-500 mt-0.5">Cargando estado del registro...</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" id="btn-enviar-errores-cajera" class="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
-                        Enviar Ahora
-                    </button>
-                    <button type="button" id="btn-abrir-carpeta-errores-cajera" class="px-3 py-1.5 text-xs font-bold bg-gray-200 hover:bg-gray-300 text-gray-800 cursor-pointer">
-                        Abrir Carpeta
-                    </button>
+            <div class="nx-section-compact border-b-0">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3>Registro Automático de Errores (.md → VPS cada 48h)</h3>
+                        <p id="cajera-err-resumen" class="nx-help">Cargando estado del registro...</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-enviar-errores-cajera" class="nx-btn nx-btn-primary">
+                            Enviar Ahora
+                        </button>
+                        <button type="button" id="btn-abrir-carpeta-errores-cajera" class="nx-btn nx-btn-secondary">
+                            Abrir Carpeta
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- CONFIGURACIÓN DE RED LOCAL (MAESTRA / CAJA HIJA) -->
-        <div class="space-y-4 text-left p-6 border border-gray-200 bg-white rounded-none">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
+        <!-- Configuración de Red Local (Maestra / Caja Hija) -->
+        <section class="nx-section">
+            <div class="nx-section-head">
                 <div>
-                    <h2 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                        <i class="fas fa-network-wired text-indigo-600"></i> Configuración de Red Local (Servidor Maestro / Caja Hija)
-                    </h2>
-                    <p class="text-sm text-gray-500">Defina si este equipo actúa como Servidor Maestro o como Caja Hija conectándose a la Maestra.</p>
+                    <h2>Configuración de Red Local (Servidor Maestro / Caja Hija)</h2>
+                    <p class="nx-subtitle">Defina si este equipo actúa como Servidor Maestro o como Caja Hija conectándose a la Maestra.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span id="badge-rol-equipo" class="px-3 py-1 text-xs font-bold rounded-none bg-blue-100 text-blue-800 uppercase tracking-wider">
+                    <span id="badge-rol-equipo" class="nx-badge-info">
                         Cargando...
                     </span>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center pt-2">
+            <div class="nx-grid-2 items-start">
                 <!-- Checkbox Maestra -->
-                <div class="p-4 bg-gray-50 border border-gray-200 flex items-center justify-between">
-                    <div>
-                        <span class="font-bold text-gray-800 text-sm block">¿Esta PC es la Maestra (Servidor)?</span>
-                        <span class="text-xs text-gray-500 block mt-0.5">Marque esta opción si este computador aloja la base de datos principal de la tienda.</span>
-                    </div>
-                    <label class="relative inline-flex items-center cursor-pointer ml-3">
-                        <input type="checkbox" id="config-is-server" class="h-6 w-6 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500 cursor-pointer">
+                <div class="nx-toggle-box">
+                    <label for="config-is-server" class="cursor-pointer flex-1">
+                        <span class="block text-[#0f172a]">¿Esta PC es la Maestra (Servidor)?</span>
+                        <span class="block nx-help">Marque esta opción si este computador aloja la base de datos principal de la tienda.</span>
                     </label>
+                    <input type="checkbox" id="config-is-server" class="nx-checkbox">
                 </div>
 
                 <!-- Input IP Maestra -->
-                <div class="space-y-2">
-                    <div class="flex justify-between items-center">
-                        <div class="flex items-center gap-2">
-                            <label class="text-xs font-bold text-gray-600 uppercase tracking-wider">Dirección IP de la PC Maestra</label>
-                            <span id="ip-auto-detected-badge" class="text-xs font-bold text-green-600 hidden flex items-center gap-1">
-                                <i class="fas fa-check-circle"></i> En esta dirección se encontró el servidor
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="ip1">Dirección IP de la PC Maestra</label>
+                            <span id="ip-auto-detected-badge" class="text-xs font-medium text-[#059669] hidden">
+                                En esta dirección se encontró el servidor
                             </span>
                         </div>
-                        <span id="ip-status-hint" class="text-[11px] text-gray-400 italic">IP a la que se conectará la caja hija</span>
+                        <span id="ip-status-hint" class="text-xs text-[#475569]">IP a la que se conectará la caja hija</span>
                     </div>
-                    
-                    <div id="ip-wrapper" class="border border-gray-300 p-2.5 flex justify-between items-center text-base bg-white transition-colors">
-                        
+
+                    <div id="ip-wrapper" class="nx-ip-wrapper bg-white">
                         <div id="ip-boxes" class="flex w-full justify-between items-center">
-                            <input type="text" id="ip1" maxlength="3" class="w-12 text-center bg-transparent outline-none font-mono font-bold text-gray-800" placeholder="192">
-                            <span class="text-gray-400 font-bold select-none">.</span>
-                            <input type="text" id="ip2" maxlength="3" class="w-12 text-center bg-transparent outline-none font-mono font-bold text-gray-800" placeholder="168">
-                            <span class="text-gray-400 font-bold select-none">.</span>
-                            <input type="text" id="ip3" maxlength="3" class="w-12 text-center bg-transparent outline-none font-mono font-bold text-gray-800" placeholder="0">
-                            <span class="text-gray-400 font-bold select-none">.</span>
-                            <input type="text" id="ip4" maxlength="3" class="w-12 text-center bg-transparent outline-none font-mono font-bold text-gray-800" placeholder="100">
+                            <input type="text" id="ip1" maxlength="3" class="w-12 font-mono" placeholder="192">
+                            <span class="text-[#64748b] select-none">.</span>
+                            <input type="text" id="ip2" maxlength="3" class="w-12 font-mono" placeholder="168">
+                            <span class="text-[#64748b] select-none">.</span>
+                            <input type="text" id="ip3" maxlength="3" class="w-12 font-mono" placeholder="0">
+                            <span class="text-[#64748b] select-none">.</span>
+                            <input type="text" id="ip4" maxlength="3" class="w-12 font-mono" placeholder="100">
                         </div>
 
-                        <div id="ip-localhost" class="w-full text-center text-gray-600 font-mono font-bold hidden py-0.5">
+                        <div id="ip-localhost" class="w-full text-center text-sm text-[#475569] font-mono hidden py-0.5">
                             localhost (127.0.0.1) - Modo Maestro Activo
                         </div>
                     </div>
 
-                    <p class="text-[11px] text-gray-400 text-right">Si este equipo es Caja Hija, ingrese la IP de la computadora Maestra.</p>
+                    <p class="nx-help">Si este equipo es Caja Hija, ingrese la IP de la computadora Maestra.</p>
                 </div>
             </div>
 
             <!-- Identificador Automático de IP -->
-            <div class="pt-4 border-t border-gray-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="pt-4 border-t border-[#e4e4e7] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div class="flex-1">
-                    <span class="font-bold text-gray-800 text-sm block">Identificar automáticamente el servidor</span>
-                    <span class="text-xs text-gray-500 block mt-0.5">Escanea la red local (100 ms) para localizar la PC Maestra sin configuración manual.</span>
+                    <h3>Identificar automáticamente el servidor</h3>
+                    <p class="nx-help">Escanea la red local (100 ms) para localizar la PC Maestra sin configuración manual.</p>
                 </div>
-                <div class="flex items-center justify-center gap-2">
-                    <button type="button" id="btn-auto-detect-server" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm rounded-none">
-                        <i class="fas fa-search" id="icon-auto-detect"></i>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-auto-detect-server" class="nx-btn nx-btn-primary">
+                        <span id="icon-auto-detect" class="hidden" aria-hidden="true"></span>
                         <span id="text-btn-auto-detect">Identificar Automáticamente</span>
                     </button>
-                    <button type="button" id="btn-retry-1000ms" class="hidden px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-sm rounded-none">
-                        <i class="fas fa-redo"></i>
+                    <button type="button" id="btn-retry-1000ms" class="hidden nx-btn nx-btn-warning">
                         <span>Reintentar con 1000ms</span>
                     </button>
                 </div>
-                <div class="flex-1 text-right md:text-right">
-                    <span id="auto-detect-status" class="text-xs font-semibold text-gray-500">
+                <div class="flex-1 md:text-right">
+                    <span id="auto-detect-status" class="text-xs font-normal text-[#475569]">
                         Listo para identificar
                     </span>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="space-y-4 text-left p-6 border border-gray-200 bg-white rounded-none">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
+        <!-- Báscula / Balanza (Puerto COM) -->
+        <section class="nx-section">
+            <div class="nx-section-head">
                 <div>
-                    <h2 class="text-lg font-semibold text-gray-800">Báscula / Balanza (Puerto COM)</h2>
-                    <p class="text-sm text-gray-500">Conexión serial directa con el hardware de pesaje.</p>
+                    <h2>Báscula / Balanza (Puerto COM)</h2>
+                    <p class="nx-subtitle">Conexión serial directa con el hardware de pesaje.</p>
                 </div>
-                
-                <div class="flex items-center gap-4">
-                    <label for="config-enable-scale" class="flex items-center cursor-pointer bg-white border border-gray-200 px-4 py-2 rounded-none shadow-sm">
-                        <span class="mr-3 text-sm font-bold text-gray-700">Habilitar</span>
-                        <input type="checkbox" id="config-enable-scale" class="h-6 w-6 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
-                    </label>
-                </div>
-            </div>
-            
-            <div class="space-y-2 pt-2">
-                <label for="scaleVpsUrl" class="block text-sm font-medium text-gray-700">Seleccione el Puerto COM de la Balanza:</label>
-                <select id="scaleVpsUrl" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
-                    <option value="">Cargando puertos USB/COM...</option>
-                </select>
-            </div>
-            <div class="space-y-2 pt-2">
-                <label for="scaleBaudRate" class="block text-sm font-medium text-gray-700">Velocidad en Baudios (Baud Rate):</label>
-                <select id="scaleBaudRate" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
-                    <option value="9600">9600 baudios</option>
-                    <option value="115200">115200 baudios</option>
-                </select>
-            </div>
-        </div>
 
-        <div class="space-y-4 text-left p-6 border border-gray-200 bg-white rounded-none">
-            <!-- Header con título, conmutador tipo Translate / Tabs y Checkbox Habilitar -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                        <i class="fas fa-print text-indigo-600"></i> Impresora del Sistema (Windows / OS)
-                    </h2>
-                    <p class="text-sm text-gray-500">Seleccione el modo y dispositivo de impresión para sus comprobantes y facturas.</p>
+                <label for="config-enable-scale" class="nx-toggle-chip">
+                    <span>Habilitar</span>
+                    <input type="checkbox" id="config-enable-scale" class="nx-checkbox">
+                </label>
+            </div>
+
+            <div class="nx-grid-2">
+                <div class="space-y-1.5">
+                    <label for="scaleVpsUrl" class="block">Seleccione el Puerto COM de la Balanza:</label>
+                    <select id="scaleVpsUrl" class="nx-select">
+                        <option value="">Cargando puertos USB/COM...</option>
+                    </select>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-                    <!-- Botones tipo Translate / Segmented Control -->
-                    <div class="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
-                        <button type="button" id="tab-printer-thermal" class="px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 bg-[#2D3748] text-white shadow-sm flex items-center gap-2">
-                            <i class="fas fa-receipt"></i> Impresora Térmica (58/80 mm)
+                <div class="space-y-1.5">
+                    <label for="scaleBaudRate" class="block">Velocidad en Baudios (Baud Rate):</label>
+                    <select id="scaleBaudRate" class="nx-select">
+                        <option value="9600">9600 baudios</option>
+                        <option value="115200">115200 baudios</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Impresora del Sistema (Windows / OS) -->
+        <section class="nx-section">
+            <div class="nx-section-head">
+                <div>
+                    <h2>Impresora del Sistema (Windows / OS)</h2>
+                    <p class="nx-subtitle">Seleccione el modo y dispositivo de impresión para sus comprobantes y facturas.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="nx-segmented">
+                        <button type="button" id="tab-printer-thermal" class="nx-tab nx-tab--active">
+                            Impresora Térmica (58/80 mm)
                         </button>
-                        <button type="button" id="tab-printer-standard" class="px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 text-gray-600 hover:text-gray-900 flex items-center gap-2">
-                            <i class="fas fa-file-invoice"></i> Impresora Estándar (Carta / Oficio)
+                        <button type="button" id="tab-printer-standard" class="nx-tab">
+                            Impresora Estándar (Carta / Oficio)
                         </button>
                     </div>
-                    <label for="config-enable-printer" class="flex items-center cursor-pointer bg-white border border-gray-200 px-4 py-2 rounded-none shadow-sm">
-                        <span class="mr-3 text-sm font-bold text-gray-700">Habilitar</span>
-                        <input type="checkbox" id="config-enable-printer" checked class="h-6 w-6 text-indigo-600 border-gray-300 rounded-none focus:ring-indigo-500">
+                    <label for="config-enable-printer" class="nx-toggle-chip">
+                        <span>Habilitar</span>
+                        <input type="checkbox" id="config-enable-printer" checked class="nx-checkbox">
                     </label>
                 </div>
             </div>
 
             <!-- SUBPANEL 1: Impresora Térmica -->
-            <div id="panel-printer-thermal" class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="space-y-2">
-                        <label for="printer-select" class="block text-sm font-medium text-gray-700">Impresora Térmica:</label>
-                        <select id="printer-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
+            <div id="panel-printer-thermal">
+                <div class="nx-grid-2">
+                    <div class="space-y-1.5">
+                        <label for="printer-select" class="block">Impresora Térmica:</label>
+                        <select id="printer-select" class="nx-select">
                             <option value="">Cargando impresoras...</option>
                         </select>
                     </div>
-                    <div class="space-y-2">
-                        <label for="printer-size-select" class="block text-sm font-medium text-gray-700">Tamaño de Papel Térmico:</label>
-                        <select id="printer-size-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
+                    <div class="space-y-1.5">
+                        <label for="printer-size-select" class="block">Tamaño de Papel Térmico:</label>
+                        <select id="printer-size-select" class="nx-select">
                             <option value="58">58 mm (Tiquera Pequeña)</option>
                             <option value="80">80 mm (Tiquera Ancha)</option>
                         </select>
@@ -239,17 +781,17 @@
             </div>
 
             <!-- SUBPANEL 2: Impresora Estándar -->
-            <div id="panel-printer-standard" class="space-y-4 hidden">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="space-y-2">
-                        <label for="printer-standard-select" class="block text-sm font-medium text-gray-700">Impresora Estándar (Láser / Tinta / PDF):</label>
-                        <select id="printer-standard-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
+            <div id="panel-printer-standard" class="hidden">
+                <div class="nx-grid-2">
+                    <div class="space-y-1.5">
+                        <label for="printer-standard-select" class="block">Impresora Estándar (Láser / Tinta / PDF):</label>
+                        <select id="printer-standard-select" class="nx-select">
                             <option value="">Cargando impresoras...</option>
                         </select>
                     </div>
-                    <div class="space-y-2">
-                        <label for="printer-standard-paper-select" class="block text-sm font-medium text-gray-700">Formato de Hoja Estándar:</label>
-                        <select id="printer-standard-paper-select" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-none shadow-sm bg-white border">
+                    <div class="space-y-1.5">
+                        <label for="printer-standard-paper-select" class="block">Formato de Hoja Estándar:</label>
+                        <select id="printer-standard-paper-select" class="nx-select">
                             <option value="A4">Tamaño A4 (210 x 297 mm)</option>
                             <option value="CARTA">Tamaño Carta (Letter)</option>
                             <option value="OFICIO">Tamaño Oficio (Legal)</option>
@@ -260,63 +802,61 @@
             </div>
 
             <!-- SECCIÓN: Logotipo PNG sin fondo -->
-            <div class="pt-4 border-t border-gray-200">
-                <label class="block text-sm font-semibold text-gray-800 mb-1 flex items-center gap-2">
-                    <i class="fas fa-image text-indigo-500"></i> Logotipo de Factura / Ticket (PNG sin fondo)
-                </label>
-                <p class="text-xs text-gray-500 mb-3">Suba el logotipo oficial en formato PNG con transparencia. Se imprimirá en el encabezado de las impresoras de 80mm y en las facturas de hoja completa / PDF.</p>
-                
+            <div class="pt-4 border-t border-[#e4e4e7] space-y-3">
+                <div>
+                    <h3>Logotipo de Factura / Ticket (PNG sin fondo)</h3>
+                    <p class="nx-help">Suba el logotipo oficial en formato PNG con transparencia. Se imprimirá en el encabezado de las impresoras de 80mm y en las facturas de hoja completa / PDF.</p>
+                </div>
+
                 <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                    <!-- Contenedor con fondo cuadriculado de transparencia -->
-                    <div id="logo-preview-container" class="relative w-36 h-24 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden" 
-                         style="background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0px;">
+                    <div id="logo-preview-container" class="nx-logo-frame">
                         <img id="logo-preview-img" src="" alt="Vista previa logo" class="max-w-full max-h-full object-contain hidden" />
-                        <span id="logo-placeholder" class="text-xs text-gray-400 font-medium text-center px-2">Sin Logotipo</span>
+                        <span id="logo-placeholder" class="text-xs text-[#475569] font-normal text-center px-2">Sin Logotipo</span>
                     </div>
 
                     <div class="flex flex-col gap-2">
                         <input type="file" id="logo-file-input" accept="image/png" class="hidden" />
-                        <button type="button" id="btn-upload-logo" class="px-4 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs md:text-sm font-bold rounded-none flex items-center gap-2 transition">
-                            <i class="fas fa-upload"></i> Seleccionar Imagen PNG
+                        <button type="button" id="btn-upload-logo" class="nx-btn nx-btn-secondary">
+                            Seleccionar Imagen PNG
                         </button>
-                        <button type="button" id="btn-remove-logo" class="px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 text-xs md:text-sm font-bold rounded-none flex items-center gap-2 transition hidden">
-                            <i class="fas fa-trash-alt"></i> Eliminar Logotipo
+                        <button type="button" id="btn-remove-logo" class="nx-btn nx-btn-danger-soft hidden">
+                            Eliminar Logotipo
                         </button>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="space-y-4 text-left p-6 border border-gray-200 bg-white rounded-none mb-6 ">
-            <div class="mb-2">
-                <h2 class="text-lg font-semibold text-gray-800 flex items-center">Productos Automáticos (Nueva Venta)</h2>
-                <p class="text-sm text-gray-500">Seleccione los productos (ej. Bolsas) que se añadirán automáticamente al carrito al iniciar una factura vacía.</p>
+        <!-- Productos Automáticos (Nueva Venta) -->
+        <section class="nx-section">
+            <div>
+                <h2>Productos Automáticos (Nueva Venta)</h2>
+                <p class="nx-subtitle">Seleccione los productos (ej. Bolsas) que se añadirán automáticamente al carrito al iniciar una factura vacía.</p>
             </div>
             <div class="relative">
-                <input type="text" id="auto-product-search" class="mt-1 block w-full border-gray-300 rounded-none shadow-sm p-3 border focus:ring-green-500 focus:border-green-500" placeholder="Escriba para buscar un producto...">
-                <div id="auto-autocomplete-results" class="absolute z-[100] w-full bg-white border border-gray-200 shadow-xl rounded-none mt-1 hidden max-h-60 overflow-y-auto"></div>
+                <input type="text" id="auto-product-search" class="nx-input" placeholder="Escriba para buscar un producto...">
+                <div id="auto-autocomplete-results" class="nx-dropdown hidden"></div>
             </div>
-            <div id="auto-products-list" class="mt-4 space-y-2">
-                </div>
-        </div>
-        
-        <div class="pt-4 pb-10">
-            <button id="saveConfigBtn" class="w-full md:w-auto md:min-w-[300px] mx-auto block bg-[#2D3748] hover:bg-[#1A202C] text-white font-bold py-4 px-8 rounded-none shadow-lg transition duration-300 ease-in-out text-lg">
+            <div id="auto-products-list" class="space-y-2"></div>
+        </section>
+
+        <div class="nx-footer-actions">
+            <button id="saveConfigBtn" class="nx-btn nx-btn-primary md:min-w-[240px]">
                 Guardar Configuración
             </button>
-            <p id="messageBox" class="text-center mt-6 font-semibold text-lg"></p>
+            <p id="messageBox" class="text-sm font-normal"></p>
         </div>
     </div>
 </div>
 
 <!-- Modal genérico para alertas y confirmaciones -->
-<div id="custom-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center hidden z-50">
-    <div class="bg-white rounded-none shadow-xl p-6 w-full max-w-md mx-4">
-        <h3 id="custom-modal-title" class="text-lg font-bold text-gray-800 mb-2">Mensaje</h3>
-        <p id="custom-modal-message" class="text-gray-600 mb-6 whitespace-pre-line"></p>
-        <div class="flex justify-end gap-3">
-            <button id="custom-modal-cancel" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-none hover:bg-gray-300 hidden">Cancelar</button>
-            <button id="custom-modal-ok" class="px-4 py-2 bg-[#2D3748] text-white rounded-none hover:bg-[#1A202C]">Aceptar</button>
+<div id="custom-modal" class="nx-cajera-config-modal fixed inset-0 bg-slate-900/50 flex items-center justify-center hidden z-50">
+    <div class="nx-modal-card">
+        <h3 id="custom-modal-title">Mensaje</h3>
+        <p id="custom-modal-message" class="whitespace-pre-line"></p>
+        <div class="flex justify-end gap-2">
+            <button id="custom-modal-cancel" class="nx-modal-btn nx-modal-btn-secondary hidden">Cancelar</button>
+            <button id="custom-modal-ok" class="nx-modal-btn nx-modal-btn-primary">Aceptar</button>
         </div>
     </div>
 </div>
@@ -421,12 +961,12 @@
             if (ipBoxes) ipBoxes.classList.add('hidden');
             if (ipLocalhost) ipLocalhost.classList.remove('hidden');
             if (ipWrapper) {
-                ipWrapper.classList.add('bg-gray-100');
+                ipWrapper.classList.add('bg-[#f4f4f5]');
                 ipWrapper.classList.remove('bg-white');
             }
             if (badgeRolEquipo) {
                 badgeRolEquipo.textContent = "PC Maestra (Servidor)";
-                badgeRolEquipo.className = "px-3 py-1 text-xs font-bold rounded-none bg-green-100 text-green-800 uppercase tracking-wider";
+                badgeRolEquipo.className = "nx-badge-success";
             }
             if (ipStatusHint) {
                 ipStatusHint.textContent = "Servidor local (127.0.0.1)";
@@ -437,7 +977,7 @@
             }
             if (autoDetectStatus) {
                 autoDetectStatus.textContent = "Deshabilitado (Modo Maestro)";
-                autoDetectStatus.className = "text-xs font-semibold text-gray-400";
+                autoDetectStatus.className = "text-xs font-normal text-[#475569]";
             }
             if (ipAutoDetectedBadge) {
                 ipAutoDetectedBadge.classList.add('hidden');
@@ -446,12 +986,12 @@
             if (ipBoxes) ipBoxes.classList.remove('hidden');
             if (ipLocalhost) ipLocalhost.classList.add('hidden');
             if (ipWrapper) {
-                ipWrapper.classList.remove('bg-gray-100');
+                ipWrapper.classList.remove('bg-[#f4f4f5]');
                 ipWrapper.classList.add('bg-white');
             }
             if (badgeRolEquipo) {
                 badgeRolEquipo.textContent = "Caja Hija (Terminal Esclava)";
-                badgeRolEquipo.className = "px-3 py-1 text-xs font-bold rounded-none bg-blue-100 text-blue-800 uppercase tracking-wider";
+                badgeRolEquipo.className = "nx-badge-info";
             }
             if (ipStatusHint) {
                 ipStatusHint.textContent = "IP de la Maestra a conectar";
@@ -462,7 +1002,7 @@
             }
             if (autoDetectStatus && autoDetectStatus.textContent.includes("Modo Maestro")) {
                 autoDetectStatus.textContent = "Listo para identificar";
-                autoDetectStatus.className = "text-xs font-semibold text-gray-500";
+                autoDetectStatus.className = "text-xs font-normal text-[#475569]";
             }
         }
     }
@@ -520,14 +1060,14 @@
         if (btnRetry1000ms) {
             btnRetry1000ms.disabled = true;
             if (timeoutMs >= 1000) {
-                btnRetry1000ms.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reintentando (1000ms)...';
+                btnRetry1000ms.textContent = 'Reintentando (1000ms)...';
             }
         }
-        if (iconAutoDetect) iconAutoDetect.className = "fas fa-spinner fa-spin";
+        if (iconAutoDetect) iconAutoDetect.className = "hidden";
         if (textBtnAutoDetect) textBtnAutoDetect.textContent = timeoutMs >= 1000 ? "Buscando (1000ms)..." : "Buscando (100ms)...";
         if (autoDetectStatus) {
-            autoDetectStatus.className = "text-xs font-semibold text-blue-600";
-            autoDetectStatus.innerHTML = `<i class="fas fa-satellite-dish mr-1"></i> Escaneando red (<${timeoutMs} ms)...`;
+            autoDetectStatus.className = "text-xs font-normal text-[#2563eb]";
+            autoDetectStatus.textContent = `Escaneando red (<${timeoutMs} ms)...`;
         }
         if (ipAutoDetectedBadge) ipAutoDetectedBadge.classList.add('hidden');
 
@@ -542,26 +1082,26 @@
                 if (ipAutoDetectedBadge) ipAutoDetectedBadge.classList.remove('hidden');
                 if (btnRetry1000ms) btnRetry1000ms.classList.add('hidden');
                 if (autoDetectStatus) {
-                    autoDetectStatus.className = "text-xs font-bold text-green-600";
-                    autoDetectStatus.innerHTML = `<i class="fas fa-check-circle mr-1"></i> Servidor en ${res.ip} (${res.latency || '<'+timeoutMs} ms)`;
+                    autoDetectStatus.className = "text-xs font-medium text-[#059669]";
+                    autoDetectStatus.textContent = `Servidor en ${res.ip} (${res.latency || '<'+timeoutMs} ms)`;
                 }
-                showMessage(`✅ Servidor Maestro identificado en ${res.ip} (${res.latency || '<'+timeoutMs} ms). Guarde la configuración.`, 'green');
+                showMessage(`Servidor Maestro identificado en ${res.ip} (${res.latency || '<'+timeoutMs} ms). Guarde la configuración.`, '#059669');
             } else {
                 if (ipAutoDetectedBadge) ipAutoDetectedBadge.classList.add('hidden');
                 if (autoDetectStatus) {
-                    autoDetectStatus.className = "text-xs font-bold text-red-600";
-                    autoDetectStatus.innerHTML = '<i class="fas fa-times-circle mr-1"></i> No se encontró el servidor';
+                    autoDetectStatus.className = "text-xs font-medium text-[#dc2626]";
+                    autoDetectStatus.textContent = 'No se encontró el servidor';
                 }
 
                 if (btnRetry1000ms) {
                     btnRetry1000ms.classList.remove('hidden');
                     btnRetry1000ms.disabled = false;
-                    btnRetry1000ms.innerHTML = '<i class="fas fa-redo"></i> Reintentar con 1000ms';
+                    btnRetry1000ms.textContent = 'Reintentar con 1000ms';
                 }
 
                 if (timeoutMs < 1000) {
                     const quiereReintentar = await window.showCustomConfirm(
-                        "⚠️ No se encontró ningún servidor NEXUS POS activo en las otras computadoras de la red local que responda en menos de 100 ms.\n\nVerifique que la PC Maestra esté encendida, con el sistema abierto y conectada a la misma red local.\n\n¿Desea reintentar con 1000 ms (1 segundo) para conexiones Wi-Fi o routers con mayor latencia?",
+                        "No se encontró ningún servidor NEXUS POS activo en las otras computadoras de la red local que responda en menos de 100 ms.\n\nVerifique que la PC Maestra esté encendida, con el sistema abierto y conectada a la misma red local.\n\n¿Desea reintentar con 1000 ms (1 segundo) para conexiones Wi-Fi o routers con mayor latencia?",
                         "Servidor No Detectado (100 ms)",
                         "Reintentar con 1000ms",
                         "Cancelar"
@@ -571,7 +1111,7 @@
                     }
                 } else {
                     await window.showCustomAlert(
-                        "⚠️ No se encontró ningún servidor NEXUS POS activo tras escanear con 1000 ms.\n\nPor favor revise en la PC Maestra (Laptop):\n1. Que NEXUS POS esté abierto y en ejecución.\n2. Que ambos equipos estén conectados a la misma red Wi-Fi o router local.\n3. Que el Firewall de Windows en la laptop permita conexiones entrantes al puerto 3000.",
+                        "No se encontró ningún servidor NEXUS POS activo tras escanear con 1000 ms.\n\nPor favor revise en la PC Maestra (Laptop):\n1. Que NEXUS POS esté abierto y en ejecución.\n2. Que ambos equipos estén conectados a la misma red Wi-Fi o router local.\n3. Que el Firewall de Windows en la laptop permita conexiones entrantes al puerto 3000.",
                         "Sin Respuesta en 1000 ms"
                     );
                 }
@@ -580,12 +1120,12 @@
             console.error("Error en detección automática de servidor:", err);
             if (ipAutoDetectedBadge) ipAutoDetectedBadge.classList.add('hidden');
             if (autoDetectStatus) {
-                autoDetectStatus.className = "text-xs font-bold text-red-600";
-                autoDetectStatus.innerHTML = '<i class="fas fa-exclamation-triangle mr-1"></i> Error en escaneo';
+                autoDetectStatus.className = "text-xs font-medium text-[#dc2626]";
+                autoDetectStatus.textContent = 'Error en escaneo';
             }
             await window.showCustomAlert(`Ocurrió un error al escanear la red: ${err.message}`, "Error de Escaneo");
         } finally {
-            if (iconAutoDetect) iconAutoDetect.className = "fas fa-search";
+            if (iconAutoDetect) iconAutoDetect.className = "hidden";
             if (textBtnAutoDetect) textBtnAutoDetect.textContent = "Identificar Automáticamente";
             if (btnRetry1000ms) {
                 btnRetry1000ms.disabled = false;
@@ -599,8 +1139,8 @@
     }
     if (btnRetry1000ms) {
         btnRetry1000ms.addEventListener('click', () => ejecutarIdentificacionServidor(1000));
-    }
-
+    }
+
     // Configuración estándar por defecto: Pesos Importados
     function switchBalanzaTab() {
         currentActiveBalanzaType = 'IMPORTADO';
@@ -610,21 +1150,13 @@
     function switchPrinterTab(type) {
         currentActivePrinterType = type;
         if (type === 'TERMICA') {
-            if (tabPrinterThermal) {
-                tabPrinterThermal.className = "px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 bg-indigo-600 text-white shadow-sm flex items-center gap-2";
-            }
-            if (tabPrinterStandard) {
-                tabPrinterStandard.className = "px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 text-gray-600 hover:text-gray-900 flex items-center gap-2";
-            }
+            if (tabPrinterThermal) tabPrinterThermal.className = "nx-tab nx-tab--active";
+            if (tabPrinterStandard) tabPrinterStandard.className = "nx-tab";
             if (panelPrinterThermal) panelPrinterThermal.classList.remove('hidden');
             if (panelPrinterStandard) panelPrinterStandard.classList.add('hidden');
         } else {
-            if (tabPrinterStandard) {
-                tabPrinterStandard.className = "px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 bg-indigo-600 text-white shadow-sm flex items-center gap-2";
-            }
-            if (tabPrinterThermal) {
-                tabPrinterThermal.className = "px-4 py-2 text-xs md:text-sm font-bold rounded-md transition-all duration-200 text-gray-600 hover:text-gray-900 flex items-center gap-2";
-            }
+            if (tabPrinterStandard) tabPrinterStandard.className = "nx-tab nx-tab--active";
+            if (tabPrinterThermal) tabPrinterThermal.className = "nx-tab";
             if (panelPrinterStandard) panelPrinterStandard.classList.remove('hidden');
             if (panelPrinterThermal) panelPrinterThermal.classList.add('hidden');
         }
@@ -640,7 +1172,7 @@
             }
             if (logoPlaceholder) logoPlaceholder.classList.add('hidden');
             if (btnRemoveLogo) btnRemoveLogo.classList.remove('hidden');
-            if (btnUploadLogo) btnUploadLogo.innerHTML = '<i class="fas fa-sync-alt"></i> Cambiar Imagen PNG';
+            if (btnUploadLogo) btnUploadLogo.textContent = 'Cambiar Imagen PNG';
         } else {
             if (logoPreviewImg) {
                 logoPreviewImg.src = '';
@@ -648,7 +1180,7 @@
             }
             if (logoPlaceholder) logoPlaceholder.classList.remove('hidden');
             if (btnRemoveLogo) btnRemoveLogo.classList.add('hidden');
-            if (btnUploadLogo) btnUploadLogo.innerHTML = '<i class="fas fa-upload"></i> Seleccionar Imagen PNG';
+            if (btnUploadLogo) btnUploadLogo.textContent = 'Seleccionar Imagen PNG';
             if (logoFileInput) logoFileInput.value = '';
         }
     }
@@ -659,13 +1191,13 @@
         if (!file) return;
 
         if (file.type !== 'image/png' && !file.name.toLowerCase().endsWith('.png')) {
-            showCustomAlert("⚠️ El logotipo debe ser una imagen en formato PNG (con o sin transparencia).", "Formato no válido");
+            showCustomAlert("El logotipo debe ser una imagen en formato PNG (con o sin transparencia).", "Formato no válido");
             if (logoFileInput) logoFileInput.value = '';
             return;
         }
 
         if (file.size > 2 * 1024 * 1024) {
-            showCustomAlert("⚠️ La imagen seleccionada es demasiado pesada. El tamaño máximo permitido es de 2 MB.", "Imagen muy pesada");
+            showCustomAlert("La imagen seleccionada es demasiado pesada. El tamaño máximo permitido es de 2 MB.", "Imagen muy pesada");
             if (logoFileInput) logoFileInput.value = '';
             return;
         }
@@ -674,7 +1206,7 @@
         reader.onload = (loadEvt) => {
             const base64 = loadEvt.target.result;
             updateLogoUI(base64);
-            showMessage("Logotipo cargado en memoria. Presione 'Guardar Configuración' para aplicar.", 'blue');
+            showMessage("Logotipo cargado en memoria. Presione 'Guardar Configuración' para aplicar.", '#2563eb');
         };
         reader.onerror = (err) => {
             console.error("Error leyendo archivo de logo:", err);
@@ -690,7 +1222,7 @@
     if (logoFileInput) logoFileInput.addEventListener('change', handleLogoUpload);
     if (btnRemoveLogo) btnRemoveLogo.addEventListener('click', () => {
         updateLogoUI('');
-        showMessage("Logotipo eliminado. Presione 'Guardar Configuración' para aplicar.", 'orange');
+        showMessage("Logotipo eliminado. Presione 'Guardar Configuración' para aplicar.", '#d97706');
     });
 
     window.showCustomConfirm = function(message, title = "Atención", textOk = "Reintentar con 1000ms", textCancel = "Cancelar") {
@@ -701,7 +1233,7 @@
             const btnCancel = document.getElementById('custom-modal-cancel');
             const btnOk = document.getElementById('custom-modal-ok');
             if (btnCancel) {
-                btnCancel.style.display = 'block';
+                btnCancel.style.display = 'inline-flex';
                 btnCancel.textContent = textCancel;
                 btnCancel.onclick = () => {
                     modal.classList.add('hidden');
@@ -806,7 +1338,7 @@
     
     async function loadAllConfigs(puertosCOMValidos, impresorasValidas) {
         if (!companyId || !branchId || !cashierId) {
-            showMessage("Error de sesión. No se puede cargar la configuración.", 'red');
+            showMessage("Error de sesión. No se puede cargar la configuración.", '#dc2626');
             return;
         }
 
@@ -979,9 +1511,9 @@
         }
         
         if (facturaLoaded || basculaLoaded || redLoaded) {
-            showMessage(`✅ Configuración cargada correctamente.`, 'green');
+            showMessage('Configuración cargada correctamente.', '#059669');
         } else {
-            showMessage("Ajuste los parámetros y presione Guardar.", 'blue');
+            showMessage("Ajuste los parámetros y presione Guardar.", '#2563eb');
         }
     }
  
@@ -993,7 +1525,7 @@
             branchId = (sesion && sesion.branchId) ? sesion.branchId : 'principal';
             cashierId = (sesion && sesion.uid) ? sesion.uid : 'admin-local';
 
-            showMessage("Escaneando hardware e inventario...", 'blue');
+            showMessage("Escaneando hardware e inventario...", '#2563eb');
             if (sesion && sesion.companyId) {
                 window.allProductsConfig = await window.nexusAPI.obtenerProductosLocal(companyId) || [];
             } else {
@@ -1014,7 +1546,7 @@
             }
         } catch (error) {
             console.error("Error de sesión:", error);
-            showMessage("Error de lectura local. Revisa la consola.", 'red');
+            showMessage("Error de lectura local. Revisa la consola.", '#dc2626');
         }
     }
 
@@ -1063,7 +1595,7 @@
             await window.nexusAPI.guardarConfiguracion('config_factura', JSON.stringify(facturaData));
             await window.nexusAPI.guardarConfiguracion('habilitar_impresion', enablePrinterState ? 'true' : 'false');
             await window.nexusAPI.guardarConfiguracion('config_auto_productos', JSON.stringify(window.autoProductsSelected));
-            console.log("💾 [CONFIG] Productos automáticos guardados en SQLite:", window.autoProductsSelected);
+            console.log("[CONFIG] Productos automáticos guardados en SQLite:", window.autoProductsSelected);
             if (showConsoleCheckbox) {
                 await window.nexusAPI.guardarConfiguracion('showConsole', showConsoleCheckbox.checked);
             }
@@ -1125,20 +1657,20 @@
 
     async function saveConfiguration() {
         if (!userId || !companyId || !branchId || !cashierId) {
-            showMessage("Error: Sesión no válida, no se puede guardar.", 'red');
+            showMessage("Error: Sesión no válida, no se puede guardar.", '#dc2626');
             return;
         }
 
-        showMessage("Guardando configuración...", 'blue');
+        showMessage("Guardando configuración...", '#2563eb');
         let facturaSuccess = await saveFacturaConfiguration();
         let basculaSuccess = await saveBasculaConfiguration();
         let redSuccess = await saveRedConfiguration();
 
         if (facturaSuccess && basculaSuccess && redSuccess) {
-            showMessage("✅ Configuración guardada correctamente en el equipo.", 'green');
-            await window.showCustomAlert("✅ Configuración guardada correctamente.\n\nSi modificó la dirección IP o el rol del equipo (Maestra / Hija), reinicie la aplicación para aplicar todos los cambios de red en el sistema.", "Configuración Guardada");
+            showMessage('Configuración guardada correctamente en el equipo.', '#059669');
+            await window.showCustomAlert("Configuración guardada correctamente.\n\nSi modificó la dirección IP o el rol del equipo (Maestra / Hija), reinicie la aplicación para aplicar todos los cambios de red en el sistema.", "Configuración Guardada");
         } else {
-            showMessage("❌ Hubo un problema al guardar. Revisa la consola.", 'red');
+            showMessage('Hubo un problema al guardar. Revisa la consola.', '#dc2626');
         }
     }
 
@@ -1156,14 +1688,14 @@
     if (btnEnviarErrCajera) {
         btnEnviarErrCajera.addEventListener('click', async () => {
             const resumenEl = document.getElementById('cajera-err-resumen');
-            if (resumenEl) resumenEl.textContent = '⏳ Sellando y enviando reporte .md...';
+            if (resumenEl) resumenEl.textContent = 'Sellando y enviando reporte .md...';
             try {
                 const res = await window.nexusAPI.enviarErroresAhora();
                 const r = res && res.resumen ? res.resumen : {};
                 const sub = res && res.resultado ? res.resultado.subidos || 0 : 0;
-                if (resumenEl) resumenEl.textContent = `✅ Subidos: ${sub} | Pendientes: ${r.pendientesCount || 0} | Último envío: ${r.ultimoEnvio || 'Nunca'}`;
+                if (resumenEl) resumenEl.textContent = `Subidos: ${sub} | Pendientes: ${r.pendientesCount || 0} | Último envío: ${r.ultimoEnvio || 'Nunca'}`;
             } catch (e) {
-                if (resumenEl) resumenEl.textContent = `❌ Error: ${e.message}`;
+                if (resumenEl) resumenEl.textContent = `Error: ${e.message}`;
             }
         });
     }
@@ -1191,12 +1723,12 @@
             
             resultsDiv.innerHTML = '';
             if (filtered.length === 0) {
-                resultsDiv.innerHTML = '<div class="p-3 text-gray-500 text-sm">No se encontraron productos</div>';
+                resultsDiv.innerHTML = '<div class="p-3 text-[#475569] text-sm">No se encontraron productos</div>';
             } else {
                 filtered.forEach(p => {
                     const div = document.createElement('div');
-                    div.className = 'p-3 border-b cursor-pointer hover:bg-green-50 text-sm';
-                    div.innerHTML = `<strong>${p.nombre}</strong> <span class="text-gray-500 text-xs ml-2">(${p.codigo || 'S/C'})</span>`;
+                    div.className = 'nx-dropdown-item';
+                    div.innerHTML = `<span class="text-[#1e293b]">${p.nombre}</span> <span class="text-[#475569] text-xs ml-2">(${p.codigo || 'S/C'})</span>`;
                     div.onclick = () => {
                         window.addAutoProduct(p);
                         searchInput.value = '';
@@ -1254,15 +1786,15 @@
         list.innerHTML = '';
         window.autoProductsSelected.forEach(p => {
             list.innerHTML += `
-                <div class="flex justify-between items-center bg-white p-3 border rounded-none shadow-sm mb-2">
-                    <span class="font-medium text-gray-700">${p.nombre}</span>
-                    <div class="flex items-center space-x-4">
-                        <div class="flex items-center">
-                            <label class="text-xs text-gray-500 mr-2">Cant:</label>
-                            <input type="number" min="1" value="${p.cantidad}" onchange="window.updateAutoQty('${p.id}', this.value)" class="w-16 border border-gray-300 rounded-none p-1 text-center text-sm outline-none focus:border-green-500">
+                <div class="nx-auto-row">
+                    <span class="text-sm font-normal text-[#1e293b]">${p.nombre}</span>
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-normal text-[#334155]">Cant:</label>
+                            <input type="number" min="1" value="${p.cantidad}" onchange="window.updateAutoQty('${p.id}', this.value)" class="nx-input w-20 text-center py-1 px-2">
                         </div>
-                        <button onclick="window.removeAutoProduct('${p.id}')" class="text-red-600 hover:text-red-900 flex items-center justify-center" title="Eliminar">
-                            <span class="material-icons text-xl">delete</span>
+                        <button type="button" onclick="window.removeAutoProduct('${p.id}')" class="nx-btn-action" title="Eliminar">
+                            Eliminar
                         </button>
                     </div>
                 </div>
@@ -1270,5 +1802,4 @@
         });
     };
 
-
-    </script>
+</script>

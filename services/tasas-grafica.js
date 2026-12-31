@@ -195,7 +195,7 @@ function insertarFilasEnConexiones(conns, filas, { overwrite = false } = {}) {
             const cnt = tx(filas);
             if (totalInsertadas === 0) totalInsertadas = cnt;
         } catch (err) {
-            console.warn(`⚠️ [GRAFICA TASAS] Error escribiendo en DB:`, err.message);
+            console.warn(`[GRAFICA TASAS] Error escribiendo en DB:`, err.message);
         }
     }
     return totalInsertadas;
@@ -296,7 +296,7 @@ async function completarMultimonedaHistorica({ db, masterDbDirect, apiUrl } = {}
             return { executed: false, reason: 'already_complete' };
         }
 
-        console.log(`🌐 [GRAFICA TASAS] Completando histórico multimoneda (EUR, CNY, TRY, RUB) para ${pendientes.length} días...`);
+        console.log(`[GRAFICA TASAS] Completando histórico multimoneda (EUR, CNY, TRY, RUB) para ${pendientes.length} días...`);
         const [eurHist, fallbackRatios] = await Promise.all([
             obtenerHistoricoDolarApiPorUrl(DOLARAPI_HISTORICOS_EUR_URL).catch(() => ({ ordenados: [], mapa: new Map() })),
             obtenerRatiosFallbackNexus(apiUrl)
@@ -361,15 +361,15 @@ async function completarMultimonedaHistorica({ db, masterDbDirect, apiUrl } = {}
                     }
                 })(updates);
             } catch (err) {
-                console.warn('⚠️ [GRAFICA TASAS] Error actualizando multimoneda en DB:', err.message);
+                console.warn('[GRAFICA TASAS] Error actualizando multimoneda en DB:', err.message);
             }
         }
 
         guardarFlagConfig([db, masterDbDirect], CONFIG_KEY_MULTIMONEDA);
-        console.log(`✅ [GRAFICA TASAS] Multimoneda histórica completada (${updates.length} días).`);
+        console.log(`[GRAFICA TASAS] Multimoneda histórica completada (${updates.length} días).`);
         return { executed: true, updated: updates.length };
     } catch (err) {
-        console.warn('⚠️ [GRAFICA TASAS] Error en completarMultimonedaHistorica:', err.message);
+        console.warn('[GRAFICA TASAS] Error en completarMultimonedaHistorica:', err.message);
         return { executed: false, error: err.message };
     }
 }
@@ -407,7 +407,7 @@ async function inicializarGraficaTasasTresMeses({ db, masterDbDirect } = {}) {
     }
 
     try {
-        console.log('🌱 [GRAFICA TASAS] Primera inicialización detectada. Descargando 3 meses históricos multimoneda...');
+        console.log('[GRAFICA TASAS] Primera inicialización detectada. Descargando 3 meses históricos multimoneda...');
         const [usdHist, eurHist, fallbackRatios] = await Promise.all([
             obtenerHistoricoDolarApiPorUrl(DOLARAPI_HISTORICOS_URL),
             obtenerHistoricoDolarApiPorUrl(DOLARAPI_HISTORICOS_EUR_URL).catch(() => ({ ordenados: [], mapa: new Map() })),
@@ -512,7 +512,7 @@ async function inicializarGraficaTasasTresMeses({ db, masterDbDirect } = {}) {
         insertarFilasEnConexiones([db, masterDbDirect], filasAInsertar, { overwrite: false });
         marcarGraficaInicializada([db, masterDbDirect], { multimoneda: true });
 
-        console.log(`✅ [GRAFICA TASAS] Histórico inicial de 3 meses multimoneda guardado (${filasAInsertar.length} días: ${fechaCorte} -> ${hoy}).`);
+        console.log(`[GRAFICA TASAS] Histórico inicial de 3 meses multimoneda guardado (${filasAInsertar.length} días: ${fechaCorte} -> ${hoy}).`);
         return {
             executed: true,
             inserted: filasAInsertar.length,
@@ -520,7 +520,7 @@ async function inicializarGraficaTasasTresMeses({ db, masterDbDirect } = {}) {
             hasta: hoy
         };
     } catch (error) {
-        console.warn(`⚠️ [GRAFICA TASAS] No se pudo completar la carga inicial de 3 meses (se reintentará en el próximo arranque): ${error.message}`);
+        console.warn(`[GRAFICA TASAS] No se pudo completar la carga inicial de 3 meses (se reintentará en el próximo arranque): ${error.message}`);
         return { executed: false, reason: 'network_error', error: error.message };
     }
 }
@@ -569,11 +569,11 @@ function rellenarHuecosGraficaTasas({ db, masterDbDirect } = {}, hastaFechaISO =
 
         if (filas.length > 0) {
             insertarFilasEnConexiones([db, masterDbDirect], filas, { overwrite: false });
-            console.log(`📅 [GRAFICA TASAS] Rellenados ${filas.length} día(s) intermedio(s) hasta ${limite}.`);
+            console.log(`[GRAFICA TASAS] Rellenados ${filas.length} día(s) intermedio(s) hasta ${limite}.`);
         }
         return filas.length;
     } catch (err) {
-        console.warn('⚠️ [GRAFICA TASAS] Error rellenando huecos:', err.message);
+        console.warn('[GRAFICA TASAS] Error rellenando huecos:', err.message);
         return 0;
     }
 }
@@ -608,7 +608,7 @@ async function obtenerTasaActualApiNexus({ db, apiUrl } = {}) {
                 }
             }
         } catch (err) {
-            console.warn(`⚠️ [GRAFICA TASAS] API Nexus (${endpoint}) no disponible, intentando siguiente fuente: ${err.message}`);
+            console.warn(`[GRAFICA TASAS] API Nexus (${endpoint}) no disponible, intentando siguiente fuente: ${err.message}`);
         }
     }
 
@@ -711,7 +711,7 @@ async function ejecutarCapturaDiariaTasa({ db, masterDbDirect, forzarHoy = false
                 es_fin_de_semana: 1,
                 fecha_registro: ahora
             }], { overwrite: forzarHoy });
-            console.log(`📌 [GRAFICA TASAS] Fin de semana (${hoy}): tasa del viernes aplicada (${tasaViernes}).`);
+            console.log(`[GRAFICA TASAS] Fin de semana (${hoy}): tasa del viernes aplicada (${tasaViernes}).`);
             return { success: true, fecha: hoy, valor: tasaViernes, fuente: 'FIN_SEMANA_VIERNES', es_fin_de_semana: 1 };
         }
     }
@@ -742,7 +742,7 @@ async function ejecutarCapturaDiariaTasa({ db, masterDbDirect, forzarHoy = false
         fecha_registro: ahora
     }], { overwrite: true });
 
-    console.log(`✅ [GRAFICA TASAS] Tasa diaria guardada (${hoy}): USD=${resTasa.valor} [${resTasa.fuente}]`);
+    console.log(`[GRAFICA TASAS] Tasa diaria guardada (${hoy}): USD=${resTasa.valor} [${resTasa.fuente}]`);
     return { success: true, fecha: hoy, valor: resTasa.valor, fuente: resTasa.fuente, es_fin_de_semana: esFinDeSemana };
 }
 
@@ -790,7 +790,7 @@ function crearCronGraficaTasas({ getConns, autoBackupConfigFile, parseHoraRespal
                 forzarHoy
             });
         } catch (err) {
-            console.error('❌ [CRON GRAFICA TASAS] Error:', err.message);
+            console.error('[CRON GRAFICA TASAS] Error:', err.message);
             return { success: false, error: err.message };
         } finally {
             enEjecucion = false;
@@ -831,12 +831,12 @@ function crearCronGraficaTasas({ getConns, autoBackupConfigFile, parseHoraRespal
         const horasRestantes = (msParaEsperar / 3600000).toFixed(2);
 
         timer = setTimeout(async () => {
-            console.log(`⏰ [CRON GRAFICA TASAS] Hora programada alcanzada (${parsed.formatted}). Capturando tasa del día...`);
+            console.log(`[CRON GRAFICA TASAS] Hora programada alcanzada (${parsed.formatted}). Capturando tasa del día...`);
             await ejecutarSafe(true);
             reprogramar();
         }, msParaEsperar);
 
-        console.log(`📈 [CRON GRAFICA TASAS] Programado para las ${parsed.formatted} (en ${horasRestantes} horas).`);
+        console.log(`[CRON GRAFICA TASAS] Programado para las ${parsed.formatted} (en ${horasRestantes} horas).`);
     }
 
     async function iniciar() {
@@ -918,7 +918,7 @@ function obtenerDatosGraficaTasas(db, dias = 95) {
             ORDER BY fecha ASC
         `).all(desde);
     } catch (err) {
-        console.error('❌ [GRAFICA TASAS] Error consultando datos:', err.message);
+        console.error('[GRAFICA TASAS] Error consultando datos:', err.message);
         return [];
     }
 }

@@ -6,18 +6,22 @@
     <title>Historial de Ventas - Nexus POS</title>
     <script src="tailwindcss.js"></script>
     <link href="../node_modules/@fontsource/roboto/index.css" rel="stylesheet">
-    <link rel="stylesheet" href="../node_modules/@fortawesome/fontawesome-free/css/all.min.css">
     
     <style>
+        /* === [ESTRUCTURA-PLANA] INICIO === */
+        @layer base, components;
+
         body {
-            font-family: 'Roboto', sans-serif;
-            background-color: #f3f4f6;
+            font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
             margin: 0; 
             padding: 0;
         }
+        /* === [ESTRUCTURA-PLANA] FIN === */
 
         .inventory-form-container { 
-            background-color: transparent; 
+            background-color: #ffffff; 
             padding: 20px;
             border-radius: 0; 
             box-shadow: none; 
@@ -25,51 +29,70 @@
             max-width: 100%;    
             margin: 0;    
             box-sizing: border-box;
-            text-align: center;
+            text-align: left;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
 
         h1 {
-            color: #1f2937; 
-            margin-bottom: 20px; 
-            font-size: 2em; 
+            color: #0f172a; 
+            margin: 0 0 1.25rem 0;
+            padding-block-end: 0.85rem;
+            border-block-end: 1px solid #e4e4e7;
+            font-size: clamp(1.4rem, 2.3vw, 1.75rem); 
             font-weight: 700;
+            text-align: left;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+
+        h2 {
+            color: #0f172a;
+            font-size: clamp(1.05rem, 1.4vw, 1.15rem);
+            font-weight: 600;
+            text-align: left;
+            letter-spacing: -0.01em;
         }
 
         .selection-section {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
             gap: 20px;
-            margin-bottom: 30px;
+            margin-bottom: 20px;
             text-align: left;
         }
         .selection-section div {
             display: flex;
             flex-direction: column;
         }
-        .selection-section label {
-            font-weight: bold;
-            color: #4b5563; 
+        .selection-section label,
+        .date-filters label {
+            font-weight: 400;
+            color: #334155; 
             margin-bottom: 5px;
             font-size: 0.875rem; 
         }
         .selection-section select,
-        .date-filters input[type="date"] {
+        .date-filters input[type="date"],
+        #customer-search {
             width: 100%;
-            padding: 12px;
-            border: 1px solid #d1d5db; 
-            border-radius: 8px;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid #cbd5e1; 
+            border-radius: 6px;
             box-sizing: border-box;
-            font-size: 1em;
-            transition: border-color 0.3s;
+            font-size: 0.875rem;
+            font-weight: 400;
+            color: #0f172a;
+            background-color: #ffffff;
+            transition: border-color 0.2s;
         }
         .selection-section select:focus,
-        .date-filters input[type="date"]:focus {
-            border-color: #ef4444; 
+        .date-filters input[type="date"]:focus,
+        #customer-search:focus {
+            border-color: #2563eb; 
             outline: none;
-            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+            box-shadow: 0 0 0 3px color-mix(in srgb, #2563eb 14%, transparent);
         }
 
         .sales-view-wrapper {
@@ -93,13 +116,17 @@
 
         .sales-panel {
             background-color: #ffffff;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e4e4e7;
+            border-radius: 4px;
+            box-shadow: none;
             width: 100%; 
         }
         #sales-table-panel {
-            padding: 10px;
+            background-color: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 0;
             order: 1; 
             display: flex;
             flex-direction: column;
@@ -108,11 +135,12 @@
         #sale-detail-panel {
             order: 2; 
             background-color: #f8fafc; 
-            border-left: 5px solid #ef4444; 
+            border: 1px solid #e4e4e7;
+            border-radius: 4px;
+            box-shadow: none;
             padding: 20px;
             margin-top: 0; 
             text-align: left;
-            /* Nuevos estilos para fijar el panel derecho */
             position: sticky;
             top: 20px;
             align-self: start;
@@ -121,19 +149,21 @@
         }
 
         #sale-detail-content h3 {
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #1f2937;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #1e293b;
+            text-align: left;
             margin-top: 15px;
             margin-bottom: 8px;
         }
         #sale-detail-content p {
             margin: 6px 0;
             font-size: 0.875rem;
-            color: #4b5563;
+            color: #334155;
         }
         #sale-detail-content strong {
-            color: #374151;
+            color: #1e293b;
+            font-weight: 600;
             display: inline-block;
             min-width: 100px;
         }
@@ -141,26 +171,40 @@
         .table-section {
             width: 100%;
             border-collapse: collapse;
+            border: 1px solid #e4e4e7;
+            border-radius: 0;
+            background-color: #ffffff;
             min-width: 700px; 
         }
         
-        .table-section th, .table-section td {
-            border: 1px solid #e5e7eb; 
-            padding: 10px;
+        .table-section thead th {
+            border: 1px solid #e4e4e7;
+            border-bottom: 1px solid #d4d4d8;
+            border-radius: 0;
+            padding: 10px 12px;
             text-align: left;
-            font-size: 1.0em; 
-        }
-        .table-section th {
-            background-color: #f3f4f6; 
-            color: #4b5563; 
+            font-size: 0.75rem;
+            background-color: #f4f4f5; 
+            color: #3f3f46; 
             font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .table-section tbody td {
+            border: 1px solid #f0f0f2;
+            border-radius: 0;
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 0.875rem;
+            font-weight: 400;
+            color: #1e293b;
         }
         .sale-row {
             cursor: pointer;
-            transition: background-color 0.2s;
+            transition: background-color 0.15s;
         }
-        .sale-row:hover {
-            background-color: #f5f6f7;
+        .sale-row:hover td {
+            background-color: color-mix(in oklch, #2563eb 4%, transparent);
         }
         .sale-row.bg-red-50 {
             background-color: #fef2f2 !important; 
@@ -169,14 +213,17 @@
         .table-scroll-container {
             flex-grow: 1;
             min-height: 0;
-            max-height: 65vh; /* Limita la altura de la tabla para scroll interno */ 
+            max-height: 65vh;
             overflow-y: auto;
             overflow-x: auto; 
             margin-top: 1rem;
+            border-radius: 0;
+            scrollbar-gutter: stable;
         }
         
         .payment-summary li {
-            font-size: 0.9em; 
+            font-size: 0.8125rem;
+            font-weight: 400;
             margin-top: 1px;
         }
 
@@ -199,9 +246,9 @@
 </head>
 <body class="p-0"> 
     <div class="inventory-form-container">
-        <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-800 text-center mb-6">Historial de Ventas</h1> 
+        <h1 class="text-left">Historial de Ventas</h1> 
         
-        <div id="message-box" class="hidden mb-6 p-4 rounded-md text-sm text-center font-medium" role="alert"></div>
+        <div id="message-box" class="hidden mb-6 p-4 rounded-[4px] text-sm text-left font-normal" role="alert"></div>
         
         <div class="selection-section">
             <div>
@@ -220,38 +267,38 @@
             </div>
         </div>
 
-        <button id="btn-search-sales" class="w-full bg-red-500 text-white font-bold py-3 px-6 rounded-md hover:bg-red-600 transition-colors mt-4 mb-6">
+        <button id="btn-search-sales" class="w-full bg-[#2563eb] text-white font-medium text-sm py-2.5 px-5 rounded-[6px] hover:bg-[#1d4ed8] transition-colors mt-2 mb-6">
             Buscar Todas las Ventas
         </button>
         
-        <hr class="my-6 border-gray-300">
+        <hr class="my-4 border-[#e4e4e7]">
 
         <div class="sales-view-wrapper">
             
             <div id="sales-table-panel" class="sales-panel">
-                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center p-2 mb-2 gap-4 border-b border-gray-100 pb-4">
-                    <h2 class="text-xl font-bold text-gray-800 shrink-0">Historial de Ventas</h2>
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center py-2 mb-3 gap-4 border-b border-[#e4e4e7] pb-4">
+                    <h2 class="text-left font-semibold text-[#0f172a] shrink-0">Historial de Ventas</h2>
                     
                     <div class="filters-container flex flex-row items-center gap-4 w-full lg:w-auto">
                         <div class="date-filters flex flex-row items-center gap-2 text-sm w-full lg:w-auto">
-                            <label for="date-from" class="font-bold text-gray-600">Desde:</label>
-                            <input type="date" id="date-from" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm w-full lg:w-auto" onchange="window.onDateFilterChange()">
+                            <label for="date-from" class="font-normal text-[#334155] mb-0">Desde:</label>
+                            <input type="date" id="date-from" class="p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-blue-600 focus:border-blue-600 text-sm font-normal w-full lg:w-auto" onchange="window.onDateFilterChange()">
                             
-                            <label for="date-to" class="font-bold text-gray-600 ml-2 lg:ml-0">Hasta:</label>
-                            <input type="date" id="date-to" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm w-full lg:w-auto" onchange="window.onDateFilterChange()">
+                            <label for="date-to" class="font-normal text-[#334155] ml-2 lg:ml-0 mb-0">Hasta:</label>
+                            <input type="date" id="date-to" class="p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-blue-600 focus:border-blue-600 text-sm font-normal w-full lg:w-auto" onchange="window.onDateFilterChange()">
                         </div>
 
                         <div class="w-full lg:w-64 shrink-0">
                             <input type="text" id="customer-search" placeholder="Buscar Cliente o C.I./RIF..." 
-                                   class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-red-500 focus:border-red-500 text-sm"
+                                   class="w-full p-2 border border-[#cbd5e1] rounded-[6px] focus:ring-blue-600 focus:border-blue-600 text-sm font-normal"
                                    onkeyup="window.filterSalesTable()">
                         </div>
                     </div>
                 </div>
 
                 <div id="sales-log" class="table-scroll-container mt-0">
-                    <table class="table-section w-full text-sm text-left text-gray-500">
-                        <thead class="text-xs text-gray-700 uppercase sticky top-0 bg-gray-50 shadow-sm">
+                    <table class="table-section w-full text-sm text-left">
+                        <thead class="text-xs uppercase sticky top-0 bg-[#f4f4f5]">
                             <tr>
                                 <th>Cliente / ID</th>
                                 <th>Cajera</th>
@@ -261,32 +308,31 @@
                             </tr>
                         </thead>
                         <tbody id="sales-history-body">
-                            <tr><td colspan="5" class="text-center p-4 text-gray-500" id="log-status">Seleccione sucursal y luego presione "Buscar".</td></tr>
+                            <tr><td colspan="5" class="text-center p-4 text-[#475569]" id="log-status">Seleccione sucursal y luego presione "Buscar".</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="flex justify-center p-4 border-t border-gray-100 hidden" id="load-more-container">
-                    <button id="btn-load-more" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2 px-6 rounded-md transition-colors text-sm w-full lg:w-auto" onclick="window.loadMoreSales()">
-                        Ver más ventas <i class="fas fa-chevron-down ml-2"></i>
-                    </button>
+                <div class="flex justify-center p-4 border-t border-[#e4e4e7] hidden" id="load-more-container">
+                    <button id="btn-load-more" class="bg-gray-100 hover:bg-gray-200 text-[#1e293b] border border-[#cbd5e1] font-medium py-2 px-6 rounded-[6px] transition-colors text-sm w-full lg:w-auto" onclick="window.loadMoreSales()">
+                        Ver más ventas </button>
                 </div>
             </div>
 
             <div id="sale-detail-panel" class="sales-panel">
-                <h2 class="text-lg font-bold text-gray-800 mb-3 text-center border-b pb-2 border-gray-200">
-                    Detalles de la Venta: <br><span id="sale-id-display" class="text-base font-normal text-red-600 mt-1 inline-block">No Seleccionada</span>
+                <h2 class="text-left font-semibold text-[#0f172a] mb-3 border-b pb-2 border-[#e4e4e7]">
+                    Detalles de la Venta: <br><span id="sale-id-display" class="text-sm font-normal text-[#dc2626] mt-1 inline-block">No Seleccionada</span>
                 </h2>
                 <div id="sale-detail-content">
-                    <p class="text-gray-500 text-center mt-6 text-sm">Haz clic en una venta de la tabla para ver sus detalles aquí.</p>
+                    <p class="text-[#475569] text-left mt-4 text-sm">Haz clic en una venta de la tabla para ver sus detalles aquí.</p>
                 </div>
-                <button id="close-details-btn" class="w-full bg-gray-600 text-white font-bold py-2 px-4 rounded-md hover:bg-gray-700 transition-colors mt-6" onclick="window.hideSaleDetails()">Limpiar Selección</button>
+                <button id="close-details-btn" class="w-full bg-gray-600 text-white font-medium text-sm py-2 px-4 rounded-[6px] hover:bg-gray-700 transition-colors mt-6" onclick="window.hideSaleDetails()">Limpiar Selección</button>
             </div>
 
         </div>
     </div>
 
     <script type="module">
-        console.log("🚀 [INICIO] El script de historial_de_ventas.html se ha inyectado y está ejecutándose.");
+        console.log("[INICIO] El script de historial_de_ventas.html se ha inyectado y está ejecutándose.");
 
         // ===================================================================
         // --- ESTADO GLOBAL NEXUS ---
@@ -831,10 +877,10 @@
                             if (info.moneda === 'USD') {
                                 totalDolar -= numAmount;
                             }
-                            listaPagosItems.push(`<li class="text-amber-700 font-medium">${info.nombre}: ${info.symbol} ${numAmount.toFixed(2)}</li>`);
+                            listaPagosItems.push(`<li class="text-[#d97706]">${info.nombre}: ${info.symbol} ${numAmount.toFixed(2)}</li>`);
                         } else if (info.moneda === 'USD') {
                             totalDolar += numAmount;
-                            listaPagosItems.push(`<li class="text-green-600 font-bold">${info.nombre}: $${numAmount.toFixed(2)}</li>`);
+                            listaPagosItems.push(`<li class="text-[#059669]">${info.nombre}: $${numAmount.toFixed(2)}</li>`);
                         } else {
                             listaPagosItems.push(`<li>${info.nombre}: Bs ${numAmount.toFixed(2)}</li>`);
                         }
@@ -845,29 +891,29 @@
                 const cashierDisplay = traducirCajero(sale.cashier_id || sale.userId);
                 
                 tableHTML += `
-                    <tr id="sale-row-${saleId}" class="sale-row hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-200" onclick="window.displaySaleDetails('${saleId}')">
+                    <tr id="sale-row-${saleId}" class="sale-row cursor-pointer transition-colors" onclick="window.displaySaleDetails('${saleId}')">
                         <td class="p-3">
-                            <div class="font-bold text-gray-900">${sale.cliente_nombre || 'Anónimo'}</div>
-                            <div class="text-xs text-gray-500">${sale.cliente_rif || 'S/ID'}</div>
+                            <div class="text-[#1e293b]">${sale.cliente_nombre || 'Anónimo'}</div>
+                            <div class="text-xs text-[#475569]">${sale.cliente_rif || 'S/ID'}</div>
                         </td>
-                        <td class="p-3 text-gray-800 font-semibold">${cashierDisplay}</td>
+                        <td class="p-3 text-[#1e293b]">${cashierDisplay}</td>
                         <td class="p-3">
-                            <ul class="payment-summary text-xs space-y-0.5">
-                                ${listaPagosItems.length > 0 ? listaPagosItems.join('') : '<li class="text-gray-400 italic">S/D</li>'}
+                            <ul class="payment-summary text-[0.8125rem] space-y-0.5">
+                                ${listaPagosItems.length > 0 ? listaPagosItems.join('') : '<li class="text-[#475569] italic">S/D</li>'}
                             </ul>
                         </td>
-                        <td class="p-3 font-bold text-red-600">Bs ${parseFloat(sale.monto_total || 0).toFixed(2)}</td>
-                        <td class="p-3 font-bold text-green-600">$ ${totalDolar.toFixed(2)}</td>
+                        <td class="p-3 text-[#dc2626] tabular-nums">Bs ${parseFloat(sale.monto_total || 0).toFixed(2)}</td>
+                        <td class="p-3 text-[#059669] tabular-nums">$ ${totalDolar.toFixed(2)}</td>
                     </tr>
                 `;
             });
 
             historyBody.innerHTML = tableHTML;
-            console.log("✅ Tabla de ventas renderizada correctamente.");
+            console.log("Tabla de ventas renderizada correctamente.");
         }
         
         async function loadBranches(companyId, currentBranchId) {
-            console.log("📡 Cargando sucursales desde la Base de Datos Local...");
+            console.log("Cargando sucursales desde la Base de Datos Local...");
             try {
                 // 🛑 CORRECCIÓN AQUÍ: Se quitó la "s" al final y se le pasa el companyId
                 const sucursales = await window.nexusAPI.obtenerSucursalesLocal(companyId); 
@@ -890,7 +936,7 @@
                     await window.fetchSalesData();
                 }
             } catch (error) {
-                console.error("❌ Error cargando sucursales:", error);
+                console.error("Error cargando sucursales:", error);
                 showMessage("Error al cargar las sucursales.", "error");
             }
         }
@@ -909,7 +955,7 @@
                 if(historyBody) historyBody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-gray-500">Sincronizando con el Servidor Maestro (Puerto 3000)...</td></tr>`;
             } else if (btnLoadMore) {
                 btnLoadMore.disabled = true;
-                btnLoadMore.innerHTML = `Cargando... <i class="fas fa-spinner fa-spin ml-2"></i>`;
+                btnLoadMore.innerHTML = `Cargando... `;
             }
 
             try {
@@ -917,7 +963,7 @@
                 try {
                     ipMaestro = await window.nexusAPI.obtenerIpMaestro();
                 } catch (e) {
-                    console.warn("⚠️ No se pudo obtener IP del maestro:", e.message);
+                    console.warn("No se pudo obtener IP del maestro:", e.message);
                 }
                 if (!ipMaestro || ipMaestro === 'null' || ipMaestro.trim() === '') {
                     throw new Error('IP del servidor maestro no configurada. Ve a Configuración → IP del servidor.');
@@ -933,7 +979,7 @@
                 if (dateToVal) params.set('hasta', dateToVal);
 
                 const urlServidorMaestro = `http://${ipMaestro}:3000/api/maestro/ventas/${branchId}/${userCompanyId}?${params.toString()}`;
-                console.log("📡 Buscando ventas en:", urlServidorMaestro);
+                console.log("Buscando ventas en:", urlServidorMaestro);
                 
                 const response = await fetch(urlServidorMaestro);
 
@@ -942,7 +988,7 @@
                 }
 
                 const dataRecibida = await response.json();
-                console.log("📦 Ventas recibidas del maestro:", dataRecibida);
+                console.log("Ventas recibidas del maestro:", dataRecibida);
                 
                 const nuevasVentas = Array.isArray(dataRecibida) ? dataRecibida : (dataRecibida.ventas || dataRecibida.data || []);
                 
@@ -954,7 +1000,7 @@
 
                 if (btnLoadMore) {
                     btnLoadMore.disabled = false;
-                    btnLoadMore.innerHTML = `Ver más ventas <i class="fas fa-chevron-down ml-2"></i>`;
+                    btnLoadMore.innerHTML = `Ver más ventas `;
                 }
 
                 if (rawSalesData.length === 0) {
@@ -977,11 +1023,11 @@
                 window.renderSalesTable();
 
             } catch (error) {
-                console.error("❌ Error al cargar el historial desde el Servidor Maestro:", error);
+                console.error("Error al cargar el historial desde el Servidor Maestro:", error);
                 const btnLoadMore = document.getElementById('btn-load-more');
                 if (btnLoadMore) {
                     btnLoadMore.disabled = false;
-                    btnLoadMore.innerHTML = `Ver más ventas <i class="fas fa-chevron-down ml-2"></i>`;
+                    btnLoadMore.innerHTML = `Ver más ventas `;
                 }
                 if (currentOffset === 0) {
                     if(historyBody) historyBody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-red-500">Error conectando al Servidor Maestro: Verifica que el endpoint exista en server.js. (${error.message})</td></tr>`;
@@ -1015,10 +1061,10 @@
         };
         
         async function inicializarApp() {
-            console.log("⚡ Ejecutando inicializarApp()...");
+            console.log("Ejecutando inicializarApp()...");
             try {
                 const sesion = await window.nexusAPI.obtenerSesionLocal();
-                console.log("👤 Sesión obtenida:", sesion);
+                console.log("Sesión obtenida:", sesion);
                 if (sesion) {
                     userId = sesion.uid;
                     userCompanyId = sesion.companyId;
@@ -1034,7 +1080,7 @@
                     showMessage("Error: No se encontró una sesión activa.", "error");
                 }
             } catch (error) {
-                console.error("❌ Fallo crítico al arrancar Nexus:", error);
+                console.error("Fallo crítico al arrancar Nexus:", error);
             }
         }
 

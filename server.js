@@ -40,13 +40,13 @@ console.error = function (...args) {
 
 process.on('uncaughtException', (err) => {
     reportarErrorAlPadre('FATAL', 'MAESTRO', err);
-    _origServerConsoleError('❌ [FATAL MAESTRO uncaughtException]', err);
+    _origServerConsoleError('[FATAL MAESTRO uncaughtException]', err);
 });
 
 process.on('unhandledRejection', (reason) => {
     const errObj = reason instanceof Error ? reason : new Error(String(reason));
     reportarErrorAlPadre('ERROR', 'MAESTRO', errObj);
-    _origServerConsoleError('❌ [MAESTRO unhandledRejection]', errObj);
+    _origServerConsoleError('[MAESTRO unhandledRejection]', errObj);
 });
 const express = require('express');
 const cors = require('cors');
@@ -59,6 +59,7 @@ const cheerio = require('cheerio');
 const Database = require('better-sqlite3');
 const securityUtils = require('./services/security-utils');
 const syncResiliencia = require('./services/sync-resiliencia');
+const perfilPais = require('./services/perfil_pais');
 const {
     ESQUEMA_EMPLEADOS_Y_NOMINA,
     construirFiltroEmpresaEmpleados,
@@ -90,7 +91,7 @@ function getPosDb() {
             posDb.pragma('busy_timeout = 15000');
             posDb.pragma('synchronous = NORMAL');
         } catch(e) {
-            console.error("❌ Error abriendo nexus_pos.db en server.js:", e.message);
+            console.error("Error abriendo nexus_pos.db en server.js:", e.message);
         }
     }
     return posDb;
@@ -146,6 +147,21 @@ const axiosConfigBCV = {
 // 2. CARGA DE CONFIGURACIÓN
 let config = { isServer: false };
 let cajasEscuchando = [];
+const estadoCajasHijas = new Map();
+const MAX_MS_PENDIENTES_HIJA = 24 * 60 * 60 * 1000;
+const MAX_MS_CONECTADA_HIJA = 90 * 1000;
+const MAX_MS_LIMPIA_HIJA = 5 * 60 * 1000;
+
+function limpiarEstadoCajasHijas() {
+    const ahora = Date.now();
+    for (const [key, info] of estadoCajasHijas.entries()) {
+        const edad = ahora - (info.last_seen || 0);
+        if ((info.ventas_pendientes > 0 && edad > MAX_MS_PENDIENTES_HIJA) ||
+            (info.ventas_pendientes <= 0 && edad > MAX_MS_LIMPIA_HIJA)) {
+            estadoCajasHijas.delete(key);
+        }
+    }
+}
 if (fs.existsSync(configPath)) {
     try {
         config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
@@ -258,7 +274,7 @@ if (config.isServer) {
         presupuestos_locales: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_presupuesto: "TEXT UNIQUE", cliente_nombre: "TEXT", cliente_rif: "TEXT", cliente_direccion: "TEXT", cliente_telefono: "TEXT", subtotal: "REAL DEFAULT 0", monto_iva: "REAL DEFAULT 0", monto_total: "REAL DEFAULT 0", tasa_bcv: "REAL DEFAULT 1", moneda: "TEXT DEFAULT 'USD'", validez_dias: "INTEGER DEFAULT 1", estado: "TEXT DEFAULT 'EMITIDO'", fecha_emision: "DATETIME DEFAULT (datetime('now', '-4 hours'))", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0" },
         configuraciones_maestras: { clave: "TEXT PRIMARY KEY", valor: "TEXT" },
         auditoria_fiscal: { id: "TEXT PRIMARY KEY", usuario: "TEXT", accion: "TEXT", valores: "TEXT", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
-        metodos_pago_maestro: { id: "TEXT PRIMARY KEY", nombre: "TEXT NOT NULL", tecla: "TEXT", tipo_moneda: "TEXT DEFAULT 'BS'", naturaleza: "TEXT DEFAULT 'CONTADO'", activo: "INTEGER DEFAULT 1", flag_impresora: "TEXT DEFAULT '00'" },
+        metodos_pago_maestro: { id: "TEXT PRIMARY KEY", nombre: "TEXT NOT NULL", tecla: "TEXT", tipo_moneda: "TEXT DEFAULT 'BS'", naturaleza: "TEXT DEFAULT 'CONTADO'", activo: "INTEGER DEFAULT 1", flag_impresora: "TEXT DEFAULT '00'", codigo_pais: "TEXT DEFAULT 'VE'", requiere_referencia: "INTEGER DEFAULT 0", aplica_impuesto_divisa: "INTEGER DEFAULT 0" },
         claves_admin_maestras: { id: "TEXT PRIMARY KEY", ownerName: "TEXT", encryptedCode: "TEXT", company_id: "TEXT", created_by: "TEXT", updatedAt: "DATETIME DEFAULT (datetime('now', '-4 hours'))", permisos: "TEXT", is_master: "INTEGER DEFAULT 0", code_hash: "TEXT" },
         guia_despacho: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_guia: "TEXT", numero_control: "TEXT", cliente_nombre: "TEXT", cliente_rif: "TEXT", factura_asociada: "TEXT", fecha_emision: "DATETIME DEFAULT (datetime('now', '-4 hours'))", datos_json: "TEXT", estado_sync: "INTEGER DEFAULT 0" },
         guias_despacho: { id: "TEXT PRIMARY KEY", company_id: "TEXT", branch_id: "TEXT", cashier_id: "TEXT", numero_guia: "TEXT", numero_control: "TEXT", cliente_nombre: "TEXT", cliente_rif: "TEXT", factura_asociada: "TEXT", datos_json: "TEXT", fecha: "DATETIME DEFAULT (datetime('now', '-4 hours'))" },
@@ -355,6 +371,7 @@ if (config.isServer) {
             CREATE INDEX IF NOT EXISTS idx_notas_ajuste_comp ON notas_ajuste_cambiario(company_id, modulo, estado);
             CREATE INDEX IF NOT EXISTS idx_anticipos_comp ON anticipos_saldos_favor(company_id, modulo, tercero_rif);
             CREATE INDEX IF NOT EXISTS idx_metodos_pago_maestro_nat ON metodos_pago_maestro(naturaleza, activo);
+            CREATE INDEX IF NOT EXISTS idx_metodos_pago_maestro_pais ON metodos_pago_maestro(codigo_pais, activo);
             CREATE INDEX IF NOT EXISTS idx_productos_es_compuesto ON productos_locales(company_id, es_compuesto);
             CREATE INDEX IF NOT EXISTS idx_prod_comp_padre ON producto_componentes(producto_padre_id, status);
             CREATE INDEX IF NOT EXISTS idx_prod_comp_hijo ON producto_componentes(producto_hijo_id, status);
@@ -384,20 +401,20 @@ if (config.isServer) {
                 const row = activeDb.prepare("SELECT valor FROM configuracion WHERE clave IN ('TASA_BCV', 'dollarRate') ORDER BY fecha_actualizacion DESC LIMIT 1").get();
                 if (row && parseFloat(row.valor) > 0) return parseFloat(row.valor);
             } catch (eCfg) {
-                console.warn("⚠️ [TASA] Error leyendo configuracion en posDb:", eCfg.message);
+                console.warn("[TASA] Error leyendo configuracion en posDb:", eCfg.message);
             }
             try {
                 const rowHist = activeDb.prepare("SELECT valor FROM historial_tasas ORDER BY fecha DESC LIMIT 1").get();
                 if (rowHist && parseFloat(rowHist.valor) > 0) return parseFloat(rowHist.valor);
             } catch (eHist) {
-                console.warn("⚠️ [TASA] Error leyendo historial_tasas en posDb:", eHist.message);
+                console.warn("[TASA] Error leyendo historial_tasas en posDb:", eHist.message);
             }
         }
         try {
             const rowM = serverDb.prepare("SELECT valor FROM configuraciones_maestras WHERE clave IN ('TASA_BCV', 'dollarRate') LIMIT 1").get();
             if (rowM && parseFloat(rowM.valor) > 0) return parseFloat(rowM.valor);
         } catch (eM) {
-            console.warn("⚠️ [TASA] Error leyendo configuraciones_maestras:", eM.message);
+            console.warn("[TASA] Error leyendo configuraciones_maestras:", eM.message);
         }
         try {
             if (fs.existsSync(configPath)) {
@@ -405,7 +422,7 @@ if (config.isServer) {
                 if (cfg && parseFloat(cfg.tasa_bcv) > 0) return parseFloat(cfg.tasa_bcv);
             }
         } catch (eJson) {
-            console.warn("⚠️ [TASA] Error leyendo config.json:", eJson.message);
+            console.warn("[TASA] Error leyendo config.json:", eJson.message);
         }
         return 1;
     }
@@ -438,7 +455,7 @@ if (config.isServer) {
                 }
             }
         } catch (eFiltro) {
-            console.warn("⚠️ [CXC FILTRO] Aviso verificando multi-empresa:", eFiltro.message);
+            console.warn("[CXC FILTRO] Aviso verificando multi-empresa:", eFiltro.message);
         }
         return {
             clause: `(${prefix}company_id = ? OR ${prefix}company_id IS NULL OR ${prefix}company_id = '')`,
@@ -581,7 +598,7 @@ if (config.isServer) {
                 })();
             }
         } catch (eMig) {
-            console.warn("⚠️ [MIGRACION CXC] Aviso al reparar huérfanos:", eMig.message);
+            console.warn("[MIGRACION CXC] Aviso al reparar huérfanos:", eMig.message);
         }
     }
 
@@ -622,23 +639,70 @@ if (config.isServer) {
 
 const checkCorr = serverDb.prepare("SELECT COUNT(*) as count FROM correlativos_maestros").get();
 
-const checkPagos = serverDb.prepare("SELECT COUNT(*) as count FROM metodos_pago_maestro").get();
-if (checkPagos.count === 0) {
-    console.log("⚠️ Inicializando métodos de pago por defecto...");
-    const defaultMethods = [
-        { id: '1000001', nombre: 'Efectivo', tecla: 'F5', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '01' },
-        { id: '1000002', nombre: 'Débito', tecla: 'F6', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '12' },
-        { id: '1000003', nombre: 'Pago Móvil', tecla: 'F7', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '07' },
-        { id: '1000004', nombre: 'Biopago', tecla: 'F8', tipo_moneda: 'BS', naturaleza: 'CONTADO', activo: 1, flag_impresora: '08' },
-        { id: '1000005', nombre: 'Dólares Físicos', tecla: 'F9', tipo_moneda: 'USD', naturaleza: 'CONTADO', activo: 1, flag_impresora: '20' },
-        { id: '1000008', nombre: 'Crédito', tecla: 'F12', tipo_moneda: 'BS', naturaleza: 'CREDITO', activo: 1, flag_impresora: '08' }
-    ];
-    const stmtPagos = serverDb.prepare(`INSERT INTO metodos_pago_maestro (id, nombre, tecla, tipo_moneda, naturaleza, activo, flag_impresora) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+function leerConfigMaestroJson(clave, fallback = null) {
+    try {
+        const row = serverDb.prepare("SELECT valor FROM configuraciones_maestras WHERE clave = ?").get(clave);
+        if (!row || !row.valor) return fallback;
+        return JSON.parse(row.valor);
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function obtenerTasaBcvMaestro() {
+    try {
+        const row = serverDb.prepare("SELECT valor FROM configuraciones_maestras WHERE clave = 'TASA_BCV'").get();
+        const num = row && row.valor ? parseFloat(row.valor) : NaN;
+        return (Number.isFinite(num) && num > 0) ? num : 1;
+    } catch (_) {
+        return 1;
+    }
+}
+
+function obtenerPerfilPaisMaestro() {
+    const configGuardada = leerConfigMaestroJson('perfil_pais_config', null) || {};
+    const tasaBcv = obtenerTasaBcvMaestro();
+    return perfilPais.resolverPerfilEmpresa({
+        configPerfil: configGuardada,
+        tasas: { USD: tasaBcv }
+    });
+}
+
+function insertarMetodosPagoInicialesMaestro(perfil) {
+    const defaultMethods = perfilPais.obtenerMetodosPagoIniciales(perfil);
+    const stmtPagos = serverDb.prepare(`
+        INSERT INTO metodos_pago_maestro (
+            id, nombre, tecla, tipo_moneda, naturaleza, activo, flag_impresora,
+            codigo_pais, requiere_referencia, aplica_impuesto_divisa
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
     serverDb.transaction(() => {
         for (const m of defaultMethods) {
-            stmtPagos.run(m.id, m.nombre, m.tecla, m.tipo_moneda, m.naturaleza, m.activo, m.flag_impresora);
+            stmtPagos.run(
+                m.id,
+                m.nombre,
+                m.tecla || null,
+                m.tipo_moneda,
+                m.naturaleza || 'CONTADO',
+                m.activo !== undefined ? m.activo : 1,
+                m.flag_impresora || '00',
+                m.codigo_pais || perfil.iso || 'VE',
+                m.requiere_referencia ? 1 : 0,
+                m.aplica_impuesto_divisa ? 1 : 0
+            );
         }
     })();
+}
+
+const tienePerfilConfigInicial = Boolean(leerConfigMaestroJson('perfil_pais_config', null));
+const checkPagos = serverDb.prepare("SELECT COUNT(*) as count FROM metodos_pago_maestro").get();
+if (checkPagos.count === 0) {
+    const perfilInicial = obtenerPerfilPaisMaestro();
+    console.log(`Inicializando métodos de pago por defecto (${perfilInicial.iso})...`);
+    insertarMetodosPagoInicialesMaestro(perfilInicial);
+    if (!tienePerfilConfigInicial) {
+        serverDb.prepare("INSERT OR REPLACE INTO configuraciones_maestras (clave, valor) VALUES ('METODOS_PAGO_AUTO_SEED_PENDIENTE', '1')").run();
+    }
 }
 
 // Backfill único de naturaleza (CONTADO / CREDITO / CASHEA) para métodos de pago preexistentes
@@ -670,6 +734,42 @@ try {
     console.warn("Aviso migrando naturaleza de métodos de pago:", eMigNat.message);
 }
 
+// Backfill único de columnas internacionales (codigo_pais, requiere_referencia, aplica_impuesto_divisa) para empresas existentes (VE)
+try {
+    const yaMigradoPais = serverDb.prepare("SELECT valor FROM configuraciones_maestras WHERE clave = 'MIGRACION_PAIS_METODOS_V1'").get();
+    if (!yaMigradoPais) {
+        serverDb.transaction(() => {
+            serverDb.prepare(`
+                UPDATE metodos_pago_maestro
+                SET codigo_pais = 'VE'
+                WHERE codigo_pais IS NULL OR TRIM(codigo_pais) = ''
+            `).run();
+            serverDb.prepare(`
+                UPDATE metodos_pago_maestro
+                SET requiere_referencia = 1
+                WHERE COALESCE(requiere_referencia, 0) = 0
+                  AND (
+                      UPPER(COALESCE(nombre, '')) LIKE '%PAGO MOVIL%'
+                      OR UPPER(COALESCE(nombre, '')) LIKE '%PAGO MÓVIL%'
+                      OR UPPER(COALESCE(nombre, '')) LIKE '%TRANSFERENCIA%'
+                      OR UPPER(COALESCE(nombre, '')) LIKE '%ZELLE%'
+                      OR UPPER(COALESCE(nombre, '')) LIKE '%BINANCE%'
+                  )
+            `).run();
+            serverDb.prepare(`
+                UPDATE metodos_pago_maestro
+                SET aplica_impuesto_divisa = 1
+                WHERE COALESCE(aplica_impuesto_divisa, 0) = 0
+                  AND UPPER(COALESCE(codigo_pais, 'VE')) = 'VE'
+                  AND UPPER(COALESCE(tipo_moneda, '')) = 'USD'
+            `).run();
+            serverDb.prepare("INSERT OR REPLACE INTO configuraciones_maestras (clave, valor) VALUES ('MIGRACION_PAIS_METODOS_V1', '1')").run();
+        })();
+    }
+} catch (eMigPais) {
+    console.warn("Aviso migrando columnas de país en métodos de pago:", eMigPais.message);
+}
+
 if (checkCorr.count === 0) {
     const insertStmt = serverDb.prepare("INSERT INTO correlativos_maestros (tipo, prefijo, ultimo_numero, correlativo_nc_actual) VALUES (?, ?, ?, ?)");
     
@@ -680,7 +780,7 @@ if (checkCorr.count === 0) {
     insertStmt.run('ELECTRONICA', 'TFHKA-', 0, 0);
     insertStmt.run('GUIA_DESPACHO', 'GD-', 0, 0);
     
-    console.log("🌱 Correlativos maestros inicializados con soporte para Notas de Crédito.");
+    console.log("Correlativos maestros inicializados con soporte para Notas de Crédito.");
 }
 
 // Endpoint Maestro: Registrar Guía de Despacho
@@ -730,11 +830,11 @@ server.post('/api/maestro/registrar-guia-despacho', (req, res) => {
             datos_json: datos.datos_json
         });
 
-        console.log(`✅ [SERVER] Guía de Despacho recibida y guardada: ${datos.numero_guia}`);
+        console.log(`[SERVER] Guía de Despacho recibida y guardada: ${datos.numero_guia}`);
         res.status(200).json({ exito: true, id: datos.id });
 
     } catch (error) {
-        console.error("❌ [ERROR SERVER] Falló la inserción en nexus-local-server.db:", error);
+        console.error("[ERROR SERVER] Falló la inserción en nexus-local-server.db:", error);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -761,7 +861,7 @@ server.post('/api/maestro/guardar-clave-admin', (req, res) => {
             stmt.run(c.id, c.ownerName, c.encryptedCode || null, c.company_id, c.created_by, c.updatedAt, permisosStr, isMasterVal, c.code_hash || null);
             res.json({ exito: true });
         } catch (e) {
-            console.error("❌ Error guardando clave en Maestro:", e.message);
+            console.error("Error guardando clave en Maestro:", e.message);
             res.status(500).json({ exito: false, error: e.message });
         }
     });
@@ -841,7 +941,7 @@ server.post('/api/maestro/guardar-clave-admin', (req, res) => {
                 permisos: matched.permisos
             });
         } catch (e) {
-            console.error("❌ Error validando clave admin en Maestro:", e.message);
+            console.error("Error validando clave admin en Maestro:", e.message);
             res.status(500).json({ valid: false, authorized: false, error: e.message });
         }
     });
@@ -895,7 +995,7 @@ server.get('/api/maestro/buscar-factura/:criterio', (req, res) => {
 
         const url = 'https://www.bcv.org.ve/';
         try {
-            console.log("🌐 Master: Solicitando tasas al BCV (fallback)...");
+            console.log("Master: Solicitando tasas al BCV (fallback)...");
             const { data } = await axios.get(url, axiosConfigBCV);
             const $ = cheerio.load(data);
 
@@ -934,7 +1034,7 @@ server.get('/api/maestro/buscar-factura/:criterio', (req, res) => {
         stmt.run(clave, String(valor));
         res.json({ exito: true });
     } catch (error) {
-        console.error("❌ Error al guardar configuración maestra:", error.message);
+        console.error("Error al guardar configuración maestra:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -957,13 +1057,13 @@ server.get('/api/maestro/configuracion/:clave', (req, res) => {
                         valor = row.valor;
                     }
                 } catch (eCfg) {
-                    console.warn("⚠️ [CONFIG] Error leyendo configuracion en posDb:", eCfg.message);
+                    console.warn("[CONFIG] Error leyendo configuracion en posDb:", eCfg.message);
                 }
             }
         }
         res.json({ exito: true, valor: valor });
     } catch (error) {
-        console.error("❌ Error al leer configuración maestra:", error.message);
+        console.error("Error al leer configuración maestra:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -981,7 +1081,7 @@ server.get('/api/maestro/configuracion-pos/:clave', (req, res) => {
                     valor = row.valor;
                 }
             } catch (eCfg) {
-                console.warn("⚠️ [CONFIG-POS] Error leyendo configuracion en posDb:", eCfg.message);
+                console.warn("[CONFIG-POS] Error leyendo configuracion en posDb:", eCfg.message);
             }
         }
         if ((valor === null || valor === undefined) && fs.existsSync(configPath)) {
@@ -991,12 +1091,12 @@ server.get('/api/maestro/configuracion-pos/:clave', (req, res) => {
                     valor = cfgJson[clave];
                 }
             } catch (eJson) {
-                console.warn("⚠️ [CONFIG-POS] Error leyendo config.json:", eJson.message);
+                console.warn("[CONFIG-POS] Error leyendo config.json:", eJson.message);
             }
         }
         res.json({ exito: true, valor: valor });
     } catch (error) {
-        console.error("❌ Error al leer configuración POS maestra:", error.message);
+        console.error("Error al leer configuración POS maestra:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -1018,7 +1118,7 @@ server.post('/api/maestro/auditoria-fiscal', (req, res) => {
         );
         res.json({ exito: true });
     } catch (error) {
-        console.error("❌ Error al guardar auditoria fiscal:", error.message);
+        console.error("Error al guardar auditoria fiscal:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -1028,7 +1128,83 @@ server.get('/api/maestro/auditoria-fiscal', (req, res) => {
         const stmt = serverDb.prepare('SELECT * FROM auditoria_fiscal ORDER BY fecha DESC LIMIT 1000');
         res.json({ exito: true, data: stmt.all() });
     } catch (error) {
-        console.error("❌ Error al leer auditoria fiscal:", error.message);
+        console.error("Error al leer auditoria fiscal:", error.message);
+        res.status(500).json({ exito: false, error: error.message });
+    }
+});
+
+// --- PERFIL DE PAÍS Y MULTIMONEDA MAESTRO ---
+server.get('/api/maestro/perfil-pais', (req, res) => {
+    try {
+        const config = leerConfigMaestroJson('perfil_pais_config', null) || {};
+        const perfil = obtenerPerfilPaisMaestro();
+        res.json({
+            exito: true,
+            data: perfil,
+            config,
+            catalogoMonedas: perfilPais.listarCatalogoMonedas()
+        });
+    } catch (error) {
+        res.status(500).json({ exito: false, error: error.message });
+    }
+});
+
+server.post('/api/maestro/perfil-pais', (req, res) => {
+    try {
+        const entrante = (req.body && typeof req.body === 'object') ? req.body : {};
+        const actual = leerConfigMaestroJson('perfil_pais_config', null) || {};
+        const codigoPais = String(entrante.codigoPais || actual.codigoPais || 'VE').trim().toUpperCase();
+        const paisInfo = perfilPais.obtenerPaisPorIso(codigoPais);
+        const monedaBaseFija = actual.monedaBase || paisInfo.monedaBase;
+
+        const fusionado = {
+            ...actual,
+            ...entrante,
+            codigoPais: paisInfo.iso,
+            monedaBase: monedaBaseFija
+        };
+
+        if (entrante.monedas !== undefined) {
+            const validacion = perfilPais.validarMonedasCambio(entrante.monedas, monedaBaseFija);
+            if (!validacion.valido) {
+                return res.status(400).json({ exito: false, error: validacion.error });
+            }
+            fusionado.monedas = validacion.monedasNormalizadas;
+        }
+
+        serverDb.prepare("INSERT OR REPLACE INTO configuraciones_maestras (clave, valor) VALUES ('perfil_pais_config', ?)").run(JSON.stringify(fusionado));
+
+        const perfil = obtenerPerfilPaisMaestro();
+
+        // Si la BD arrancó nueva antes del primer login y ahora conocemos un país distinto a VE (sin ventas aún), resembrar sus métodos universales
+        const flagPend = serverDb.prepare("SELECT valor FROM configuraciones_maestras WHERE clave = 'METODOS_PAGO_AUTO_SEED_PENDIENTE'").get();
+        if (flagPend && flagPend.valor === '1') {
+            let totalVentas = 0;
+            try {
+                const rv = serverDb.prepare("SELECT COUNT(*) as count FROM ventas_locales").get();
+                totalVentas = rv ? (rv.count || 0) : 0;
+            } catch (_) {}
+
+            if (perfil.iso !== 'VE' && totalVentas === 0) {
+                serverDb.transaction(() => {
+                    serverDb.prepare("DELETE FROM metodos_pago_maestro WHERE codigo_pais = 'VE' AND id IN ('1000001','1000002','1000003','1000004','1000005','1000008')").run();
+                    const restantes = serverDb.prepare("SELECT COUNT(*) as count FROM metodos_pago_maestro").get();
+                    if (!restantes || restantes.count === 0) {
+                        insertarMetodosPagoInicialesMaestro(perfil);
+                    }
+                })();
+            }
+            serverDb.prepare("INSERT OR REPLACE INTO configuraciones_maestras (clave, valor) VALUES ('METODOS_PAGO_AUTO_SEED_PENDIENTE', '0')").run();
+        }
+
+        res.json({
+            exito: true,
+            data: perfil,
+            config: fusionado,
+            catalogoMonedas: perfilPais.listarCatalogoMonedas()
+        });
+    } catch (error) {
+        console.error("Error al guardar perfil de país maestro:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -1047,37 +1223,61 @@ server.get('/api/maestro/metodos-pago', (req, res) => {
         });
         res.json({ exito: true, data: rows });
     } catch (error) {
-        console.error("❌ Error al leer metodos de pago:", error.message);
+        console.error("Error al leer metodos de pago:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
 
 server.post('/api/maestro/metodos-pago', (req, res) => {
     try {
-        const { id, nombre, tecla, tipo_moneda, naturaleza, tipo_canal, activo, flag_impresora } = req.body;
-        // Generar un ID numérico aleatorio de 7 dígitos si no existe
-        const finalId = id || Math.floor(1000000 + Math.random() * 9000000).toString();
+        const {
+            id, nombre, tecla, tipo_moneda, naturaleza, tipo_canal,
+            activo, flag_impresora, codigo_pais, requiere_referencia, aplica_impuesto_divisa
+        } = req.body;
+        const perfilActual = obtenerPerfilPaisMaestro();
+        const paisInfo = perfilPais.obtenerPaisPorIso(codigo_pais || perfilActual.iso || 'VE');
+        const paisFinal = paisInfo.iso;
+
+        let finalId = id ? String(id).trim() : '';
+        if (!finalId) {
+            const existentes = serverDb.prepare('SELECT id FROM metodos_pago_maestro').all().map((r) => r.id);
+            finalId = perfilPais.generarIdMetodoPago(paisFinal, existentes);
+        }
+
         const rawNat = String(naturaleza || tipo_canal || '').trim().toUpperCase();
         const nomUp = String(nombre || '').toUpperCase();
         const natFinal = (rawNat === 'CONTADO' || rawNat === 'CREDITO' || rawNat === 'CASHEA')
             ? rawNat
             : (nomUp.includes('CASHEA') ? 'CASHEA' : ((nomUp.includes('CREDITO') || nomUp.includes('CRÉDITO')) ? 'CREDITO' : 'CONTADO'));
-        
+        const reqRefFinal = requiere_referencia ? 1 : 0;
+        const aplicaImpDivFinal = aplica_impuesto_divisa ? 1 : 0;
+        const monedaFinal = tipo_moneda || paisInfo.monedaBase || 'BS';
+
         const stmt = serverDb.prepare(`
-            INSERT INTO metodos_pago_maestro (id, nombre, tecla, tipo_moneda, naturaleza, activo, flag_impresora) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO metodos_pago_maestro (id, nombre, tecla, tipo_moneda, naturaleza, activo, flag_impresora, codigo_pais, requiere_referencia, aplica_impuesto_divisa) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET 
                 nombre = excluded.nombre,
                 tecla = excluded.tecla,
                 tipo_moneda = excluded.tipo_moneda,
                 naturaleza = excluded.naturaleza,
                 activo = excluded.activo,
-                flag_impresora = excluded.flag_impresora
+                flag_impresora = excluded.flag_impresora,
+                codigo_pais = excluded.codigo_pais,
+                requiere_referencia = excluded.requiere_referencia,
+                aplica_impuesto_divisa = excluded.aplica_impuesto_divisa
         `);
-        stmt.run(finalId, nombre, tecla || null, tipo_moneda || 'BS', natFinal, activo !== undefined ? activo : 1, flag_impresora || '00');
-        res.json({ exito: true, id: finalId, naturaleza: natFinal });
+        stmt.run(finalId, nombre, tecla || null, monedaFinal, natFinal, activo !== undefined ? activo : 1, flag_impresora || '00', paisFinal, reqRefFinal, aplicaImpDivFinal);
+        res.json({
+            exito: true,
+            id: finalId,
+            naturaleza: natFinal,
+            codigo_pais: paisFinal,
+            requiere_referencia: reqRefFinal,
+            aplica_impuesto_divisa: aplicaImpDivFinal
+        });
     } catch (error) {
-        console.error("❌ Error al guardar metodo de pago:", error.message);
+        console.error("Error al guardar metodo de pago:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -1089,7 +1289,7 @@ server.delete('/api/maestro/metodos-pago/:id', (req, res) => {
         stmt.run(id);
         res.json({ exito: true });
     } catch (error) {
-        console.error("❌ Error al eliminar metodo de pago:", error.message);
+        console.error("Error al eliminar metodo de pago:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -1102,7 +1302,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
         stmt.run(flag_impresora, id);
         res.json({ exito: true });
     } catch (error) {
-        console.error("❌ Error al actualizar flag de metodo de pago:", error.message);
+        console.error("Error al actualizar flag de metodo de pago:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -1133,7 +1333,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
             let row = serverDb.prepare('SELECT ultimo_numero, prefijo FROM correlativos_maestros WHERE tipo = ?').get(tipo);
 
             if (!row) {
-                console.log(`⚠️ Correlativo [${tipo}] no encontrado. Creándolo automáticamente...`);
+                console.log(`Correlativo [${tipo}] no encontrado. Creándolo automáticamente...`);
                 let prefijo = 'DOC-';
                 if (tipo === 'NOTA_CREDITO') prefijo = 'NC-';
                 else if (tipo === 'NOTA_DEBITO') prefijo = 'ND-'; 
@@ -1160,7 +1360,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
         
         res.json(resultado);
     } catch (e) { 
-        console.error("❌ Error en Maestro (obtener-correlativo):", e.message);
+        console.error("Error en Maestro (obtener-correlativo):", e.message);
         res.status(500).json({ error: e.message }); 
     }
 });
@@ -1231,7 +1431,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                     productosCompuestos.sincronizarComponentesProductoDb(serverDb, id, companyId, infoComp.esCompuesto, infoComp.componentes, prod.fecha_modificacion || null, 1);
                 }
             } catch (eCompSync) {
-                console.warn("⚠️ [COMPUESTOS] Error sincronizando producto_componentes en Maestro:", eCompSync.message);
+                console.warn("[COMPUESTOS] Error sincronizando producto_componentes en Maestro:", eCompSync.message);
             }
 
             // Notificar a cajas hijas conectadas por SSE (con debounce para evitar ráfagas en lotes)
@@ -1251,172 +1451,206 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
 
             res.json({ success: true, id: id });
         } catch (e) {
-            console.error("❌ Error en servidor Maestro (inventario/sincronizar):", e.message);
+            console.error("Error en servidor Maestro (inventario/sincronizar):", e.message);
             res.status(500).json({ error: e.message });
         }
     });
 
-    // 2. ENDPOINT: REGISTRAR ENTRADA / AJUSTES DE STOCK MASIVOS
+    // Helper compartido: valida, deduplica por referencia_id y aplica stock + Kardex en la misma transacción
+    function prepararItemsMovimientoStock(lista, { sIdGlobal = null, cIdGlobal = null, refGlobal = null, tipoGlobal = null } = {}) {
+        const normalizados = [];
+        for (const item of lista) {
+            const itemId = item && (item.id || item.producto_id || item.productoId);
+            if (!itemId) {
+                return { error: 'Cada ítem debe incluir id o producto_id.' };
+            }
+            const opUpper = String((item && item.operacion) || 'SUMAR').toUpperCase();
+            if (!['SUMAR', 'RESTAR', 'FIJAR'].includes(opUpper)) {
+                return { error: `Operación de stock inválida: ${opUpper}` };
+            }
+            const sId = sIdGlobal || item.sucursalId || item.sucursal_id || item.branchId || item.branch_id || 'principal';
+            const cId = cIdGlobal || item.companyId || item.company_id || 'DEFAULT';
+            const validacion = syncResiliencia.validarCantidadStock(item.cantidad, {
+                permitirCero: opUpper === 'FIJAR',
+                permitirNegativo: false
+            });
+            if (!validacion.valido) {
+                return { error: `Cantidad inválida para ${itemId}: ${validacion.error}` };
+            }
+            const refRaw = item.referencia_id || item.referenciaId || (lista.length === 1 ? refGlobal : null) || null;
+            const refMov = (refRaw && String(refRaw).trim() !== '') ? String(refRaw).trim() : null;
+            const tipoMovRaw = item.tipo_movimiento || item.tipoMovimiento || (lista.length === 1 ? tipoGlobal : null) || null;
+            const tipoMov = (tipoMovRaw && String(tipoMovRaw).trim() !== '') ? String(tipoMovRaw).trim().toUpperCase() : null;
+
+            normalizados.push({
+                itemId: String(itemId),
+                sId: String(sId),
+                cId: String(cId),
+                opUpper,
+                cant: validacion.valor,
+                refMov,
+                tipoMov
+            });
+        }
+        return { items: normalizados };
+    }
+
+    function aplicarItemMovimientoStockAtomico(item, origenRuta) {
+        const { itemId, sId, cId, opUpper, cant, refMov, tipoMov } = item;
+
+        const rowStock = serverDb.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ? AND sucursal_id = ?').get(itemId, sId);
+        const stockPrevio = rowStock ? (parseFloat(rowStock.cantidad_real) || 0) : 0;
+
+        let sql = '';
+        let valorParam = cant;
+        let diferencia = 0;
+        let tipoFinal = tipoMov;
+
+        if (opUpper === 'FIJAR') {
+            diferencia = Number((cant - stockPrevio).toFixed(4));
+            tipoFinal = tipoFinal || (diferencia >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO');
+        } else if (opUpper === 'RESTAR') {
+            valorParam = -Math.abs(cant);
+            diferencia = -Math.abs(cant);
+            tipoFinal = tipoFinal || 'SALIDA';
+        } else {
+            valorParam = Math.abs(cant);
+            diferencia = Math.abs(cant);
+            tipoFinal = tipoFinal || 'ENTRADA';
+        }
+
+        // Idempotencia estricta por (company_id, COALESCE(sucursal_id, ''), producto_id, tipo_movimiento, referencia_id)
+        if (refMov) {
+            const yaExiste = serverDb.prepare(`
+                SELECT id FROM movimientos_stock_maestro
+                WHERE company_id = ? AND COALESCE(sucursal_id, '') = ? AND producto_id = ? AND tipo_movimiento = ? AND referencia_id = ?
+                LIMIT 1
+            `).get(cId, sId || '', itemId, tipoFinal, refMov);
+            if (yaExiste) {
+                console.log(`[IDEMPOTENCIA ${origenRuta}] Movimiento ref=${refMov} prod=${itemId} tipo=${tipoFinal} ya aplicado. Omitiendo.`);
+                return { idempotente: true, diferencia: 0 };
+            }
+        }
+
+        if (opUpper === 'FIJAR') {
+            console.warn(`[DEPRECADO ${origenRuta}] Operación FIJAR recibida para producto=${itemId} sucursal=${sId} (previo=${stockPrevio}, objetivo=${cant}). Convirtiendo a delta en Kardex.`);
+            sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                company_id = COALESCE(NULLIF(excluded.company_id, ''), stock_maestro.company_id),
+                cantidad_real = excluded.cantidad_real,
+                ultima_sincronizacion = CURRENT_TIMESTAMP`;
+        } else {
+            sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                company_id = COALESCE(NULLIF(excluded.company_id, ''), stock_maestro.company_id),
+                cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
+                ultima_sincronizacion = CURRENT_TIMESTAMP`;
+        }
+
+        serverDb.prepare(sql).run(itemId, sId, cId, valorParam);
+
+        if (Math.abs(diferencia) > 0.0001) {
+            serverDb.prepare(`
+                INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id, estado_sync)
+                VALUES (?, ?, ?, ?, ?, ?, 0)
+            `).run(cId, sId, itemId, diferencia, tipoFinal, refMov);
+        }
+
+        return { idempotente: false, diferencia, tipoFinal };
+    }
+
+    // 2. ENDPOINT: REGISTRAR ENTRADA / AJUSTES DE STOCK MASIVOS (SUMAR, RESTAR y FIJAR deprecado)
     server.post(['/api/maestro/inventario/registrar-entrada', '/api/maestro/registrar-entrada'], (req, res) => {
-        const { items, sucursalId, sucursal_id, companyId, company_id } = req.body; 
+        const body = req.body || {};
+        const { items, sucursalId, sucursal_id, companyId, company_id } = body;
         const sIdGlobal = sucursalId || sucursal_id;
         const cIdGlobal = companyId || company_id;
+        const refGlobal = body.referencia_id || body.referenciaId || null;
+        const tipoGlobal = body.tipo_movimiento || body.tipoMovimiento || null;
 
         if (!items || !Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ exito: false, error: "Datos de entrada malformados" });
         }
 
-        console.log(`\n📦 [API MAESTRO] --- NUEVA PETICIÓN DE ALTERACIÓN DE STOCK ---`);
-        console.log(`➡️ Sucursal: ${sIdGlobal || 'No enviada'} | Empresa: ${cIdGlobal || 'No enviada'}`);
+        const prep = prepararItemsMovimientoStock(items, { sIdGlobal, cIdGlobal, refGlobal, tipoGlobal });
+        if (prep.error) {
+            return res.status(400).json({ exito: false, success: false, error: prep.error });
+        }
+
+        console.log(`\n[API MAESTRO] --- NUEVA PETICIÓN DE ALTERACIÓN DE STOCK (registrar-entrada) ---`);
+        console.log(`Sucursal: ${sIdGlobal || 'No enviada'} | Empresa: ${cIdGlobal || 'No enviada'} | Ítems: ${prep.items.length}`);
 
         try {
-            const transaccion = serverDb.transaction((productos) => {
-                for (const item of productos) {
-                    const sId = sIdGlobal || item.sucursalId || item.sucursal_id || 'principal';
-                    const cId = cIdGlobal || item.companyId || item.company_id || 'DEFAULT';
-                    const itemId = item.id || item.producto_id;
-                    const op = String(item.operacion || 'SUMAR').toUpperCase();
-
-                    // OBTENER STOCK PREVIO
-                    let stockPrevio = 0;
-                    const rowStock = serverDb.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ? AND sucursal_id = ?').get(itemId, sId);
-                    if (rowStock) stockPrevio = parseFloat(rowStock.cantidad_real || 0);
-
-                    const sql = (op === 'FIJAR') 
-                        ? `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-                        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                        ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-                        cantidad_real = excluded.cantidad_real,
-                        ultima_sincronizacion = CURRENT_TIMESTAMP`
-                        : `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-                        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                        ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-                        cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
-                        ultima_sincronizacion = CURRENT_TIMESTAMP`;
-
-                    serverDb.prepare(sql).run(itemId, sId, cId, item.cantidad);
-
-                    // REGISTRAR MOVIMIENTO KARDEX
-                    let diferencia = 0;
-                    let tipoMov = '';
-                    if (op === 'FIJAR') {
-                        diferencia = parseFloat(item.cantidad) - stockPrevio;
-                        tipoMov = diferencia >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
-                    } else {
-                        diferencia = parseFloat(item.cantidad);
-                        tipoMov = 'ENTRADA';
-                    }
-
-                    if (diferencia !== 0) {
-                        try {
-                            serverDb.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento) VALUES (?, ?, ?, ?, ?)`)
-                                    .run(cId, sId, itemId, diferencia, tipoMov);
-                        } catch(e) { console.error("Error guardando movimiento:", e.message); }
-                    }
-                    console.log(`✅ Base de datos actualizada para: ${itemId}`);
+            let omitidosIdempotentes = 0;
+            ejecutarTransaccionInmediata(serverDb, () => {
+                for (const item of prep.items) {
+                    const r = aplicarItemMovimientoStockAtomico(item, 'registrar-entrada');
+                    if (r.idempotente) omitidosIdempotentes++;
+                    else console.log(`[registrar-entrada] Item: ${item.itemId} | Op: ${item.opUpper} | Dif: ${r.diferencia} | Ref: ${item.refMov || 'N/A'}`);
                 }
             });
-            transaccion(items);
-            console.log(`🏁 Transacción de stock finalizada con éxito.\n`);
+            console.log(`Transacción de stock finalizada con éxito.\n`);
             if (process.send) {
                 try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
             }
-            res.json({ exito: true });
+            res.json({ exito: true, success: true, idempotente: omitidosIdempotentes === prep.items.length, omitidosIdempotentes });
         } catch (e) {
-            console.error("❌ Error en servidor Maestro (registrar-entrada):", e.message);
-            res.status(500).json({ exito: false, error: e.message });
+            console.error("Error en servidor Maestro (registrar-entrada):", e.message);
+            res.status(500).json({ exito: false, success: false, error: e.message });
         }
     });
 
-    // 2.1 ENDPOINT: ACTUALIZAR STOCK INDIVIDUAL O MASIVO (SUMAR, RESTAR O FIJAR)
+    // 2.1 ENDPOINT: ACTUALIZAR STOCK INDIVIDUAL O MASIVO (SUMAR, RESTAR O FIJAR deprecado)
     server.post(['/api/maestro/stock/actualizar', '/api/maestro/inventario/actualizar-stock'], (req, res) => {
         try {
-            const body = req.body;
+            const body = req.body || {};
+            const sIdGlobal = body.sucursal_id || body.sucursalId || body.branch_id || body.branchId || null;
+            const cIdGlobal = body.company_id || body.companyId || null;
+            const refGlobal = body.referencia_id || body.referenciaId || null;
+            const tipoGlobal = body.tipo_movimiento || body.tipoMovimiento || null;
             let items = [];
 
-            if (body.items && Array.isArray(body.items)) {
+            if (body.items && Array.isArray(body.items) && body.items.length > 0) {
                 items = body.items;
             } else if (body.producto_id || body.productoId || body.id) {
                 items = [{
                     producto_id: body.producto_id || body.productoId || body.id,
-                    sucursal_id: body.sucursal_id || body.sucursalId || body.branch_id || body.branchId || 'principal',
-                    company_id: body.company_id || body.companyId || 'DEFAULT',
+                    sucursal_id: sIdGlobal || 'principal',
+                    company_id: cIdGlobal || 'DEFAULT',
                     operacion: body.operacion || 'sumar',
-                    cantidad: parseFloat(body.cantidad) || 0
+                    cantidad: body.cantidad,
+                    referencia_id: refGlobal,
+                    tipo_movimiento: tipoGlobal
                 }];
             } else {
-                return res.status(400).json({ exito: false, error: "Payload incompleto" });
+                return res.status(400).json({ exito: false, success: false, error: "Payload incompleto" });
             }
 
-            console.log(`\n📦 [API MAESTRO] --- ACTUALIZACIÓN DE STOCK (stock/actualizar) ---`);
+            const prep = prepararItemsMovimientoStock(items, { sIdGlobal, cIdGlobal, refGlobal, tipoGlobal });
+            if (prep.error) {
+                return res.status(400).json({ exito: false, success: false, error: prep.error });
+            }
 
-            const transaccion = serverDb.transaction((lista) => {
-                for (const item of lista) {
-                    const itemId = item.producto_id || item.productoId || item.id;
-                    const sId = item.sucursal_id || item.sucursalId || item.branch_id || item.branchId || 'principal';
-                    const cId = item.company_id || item.companyId || 'DEFAULT';
-                    const op = String(item.operacion || 'sumar').toLowerCase();
-                    const cant = Math.abs(parseFloat(item.cantidad) || 0);
+            console.log(`\n[API MAESTRO] --- ACTUALIZACIÓN DE STOCK (stock/actualizar) --- Ítems: ${prep.items.length}`);
 
-                    // OBTENER STOCK PREVIO
-                    let stockPrevio = 0;
-                    const rowStock = serverDb.prepare('SELECT cantidad_real FROM stock_maestro WHERE producto_id = ? AND sucursal_id = ?').get(itemId, sId);
-                    if (rowStock) stockPrevio = parseFloat(rowStock.cantidad_real || 0);
-
-                    let sql = '';
-                    let diferencia = 0;
-                    let tipoMov = '';
-
-                    if (op === 'fijar') {
-                        sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-                            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                            ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-                            cantidad_real = excluded.cantidad_real,
-                            ultima_sincronizacion = CURRENT_TIMESTAMP`;
-                        serverDb.prepare(sql).run(itemId, sId, cId, cant);
-                        diferencia = cant - stockPrevio;
-                        tipoMov = diferencia >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
-                    } else if (op === 'restar') {
-                        sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-                            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                            ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-                            cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
-                            ultima_sincronizacion = CURRENT_TIMESTAMP`;
-                        serverDb.prepare(sql).run(itemId, sId, cId, -cant);
-                        diferencia = -cant;
-                        tipoMov = 'SALIDA';
-                    } else { // sumar
-                        sql = `INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
-                            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                            ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
-                            cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
-                            ultima_sincronizacion = CURRENT_TIMESTAMP`;
-                        serverDb.prepare(sql).run(itemId, sId, cId, cant);
-                        diferencia = cant;
-                        tipoMov = 'ENTRADA';
-                    }
-
-                    if (diferencia !== 0) {
-                        try {
-                            serverDb.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento) VALUES (?, ?, ?, ?, ?)`)
-                                    .run(cId, sId, itemId, diferencia, tipoMov);
-                        } catch (eMov) {
-                            console.warn("⚠️ [KARDEX] Error registrando movimiento en stock/actualizar:", eMov.message);
-                        }
-                    }
-                    console.log(`✅ [stock/actualizar] Item: ${itemId} | Op: ${op} | Cant: ${cant} | Dif: ${diferencia}`);
+            let omitidosIdempotentes = 0;
+            ejecutarTransaccionInmediata(serverDb, () => {
+                for (const item of prep.items) {
+                    const r = aplicarItemMovimientoStockAtomico(item, 'stock/actualizar');
+                    if (r.idempotente) omitidosIdempotentes++;
+                    else console.log(`[stock/actualizar] Item: ${item.itemId} | Op: ${item.opUpper} | Dif: ${r.diferencia} | Ref: ${item.refMov || 'N/A'}`);
                 }
             });
-
-            transaccion(items);
 
             if (process.send) {
                 try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
             }
 
-            return res.json({ exito: true, success: true });
+            return res.json({ exito: true, success: true, idempotente: omitidosIdempotentes === prep.items.length, omitidosIdempotentes });
         } catch (e) {
-            console.error("❌ Error en servidor Maestro (stock/actualizar):", e.message);
+            console.error("Error en servidor Maestro (stock/actualizar):", e.message);
             return res.status(500).json({ exito: false, success: false, error: e.message });
         }
     });
@@ -1442,7 +1676,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 `).get(String(refFactura));
 
                 if (yaDescontado) {
-                    console.log(`🛡️ [IDEMPOTENCIA API MAESTRO] Transacción ${refFactura} ya descontó stock previamente. Omitiendo duplicado.`);
+                    console.log(`[IDEMPOTENCIA API MAESTRO] Transacción ${refFactura} ya descontó stock previamente. Omitiendo duplicado.`);
                     return res.json({ exito: true, idempotente: true, mensaje: "Stock ya descontado previamente para esta transacción." });
                 }
             } catch(eCheck) {
@@ -1450,7 +1684,7 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
             }
         }
 
-        console.log(`\n🛒 [API MAESTRO] --- NUEVA PETICIÓN DE VENTA (DESCUENTO) --- Ref: ${refFactura || 'Sin Ref'}`);
+        console.log(`\n[API MAESTRO] --- NUEVA PETICIÓN DE VENTA (DESCUENTO) --- Ref: ${refFactura || 'Sin Ref'}`);
         
         try {
             const activeCatalogDb = getPosDb() || serverDb;
@@ -1495,37 +1729,45 @@ server.put('/api/maestro/metodos-pago/:id', (req, res) => {
                 for (const item of itemsExpandidos) { 
                     const itemId = item.id || item.producto_id;
                     const sIdTarget = sIdGlobal || item.sucursalId || item.sucursal_id;
-                    console.log(`📉 VENTA - DESCONTANDO: ${item.cantidad} unidades | ID: ${itemId}`);
+                    console.log(`VENTA - DESCONTANDO: ${item.cantidad} unidades | ID: ${itemId}`);
                     
                     const rowComp = serverDb.prepare('SELECT company_id FROM stock_maestro WHERE producto_id = ? LIMIT 1').get(itemId);
                     const compId = cIdGlobal || (rowComp ? rowComp.company_id : 'DEFAULT');
 
                     if (sIdTarget) {
-                        serverDb.prepare('UPDATE stock_maestro SET cantidad_real = cantidad_real - ?, ultima_sincronizacion = CURRENT_TIMESTAMP WHERE producto_id = ? AND sucursal_id = ?').run(item.cantidad, itemId, sIdTarget);
-                        try {
-                            serverDb.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id) VALUES (?, ?, ?, ?, ?, ?)`)
-                                    .run(compId, sIdTarget, itemId, -Math.abs(item.cantidad), tipoMovimiento, refFactura);
-                        } catch (eMov) {
-                            console.warn("⚠️ [KARDEX] Error registrando descuento de stock por sucursal:", eMov.message);
-                        }
+                        serverDb.prepare(`
+                            INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                            ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                            company_id = COALESCE(NULLIF(excluded.company_id, ''), stock_maestro.company_id),
+                            cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
+                            ultima_sincronizacion = CURRENT_TIMESTAMP
+                        `).run(itemId, sIdTarget, compId, -Math.abs(item.cantidad));
+                        serverDb.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id, estado_sync) VALUES (?, ?, ?, ?, ?, ?, 0)`)
+                                .run(compId, sIdTarget, itemId, -Math.abs(item.cantidad), tipoMovimiento, refFactura || null);
                     } else {
-                        serverDb.prepare('UPDATE stock_maestro SET cantidad_real = cantidad_real - ?, ultima_sincronizacion = CURRENT_TIMESTAMP WHERE producto_id = ?').run(item.cantidad, itemId);
-                        try {
-                            serverDb.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id) VALUES (?, ?, ?, ?, ?, ?)`)
-                                    .run(compId, 'GLOBAL', itemId, -Math.abs(item.cantidad), tipoMovimiento, refFactura);
-                        } catch (eMov) {
-                            console.warn("⚠️ [KARDEX] Error registrando descuento de stock global:", eMov.message);
-                        }
+                        const rowExistente = serverDb.prepare('SELECT sucursal_id FROM stock_maestro WHERE producto_id = ? LIMIT 1').get(itemId);
+                        const sucFallback = (rowExistente && rowExistente.sucursal_id) ? rowExistente.sucursal_id : 'GLOBAL';
+                        serverDb.prepare(`
+                            INSERT INTO stock_maestro (producto_id, sucursal_id, company_id, cantidad_real, ultima_sincronizacion)
+                            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                            ON CONFLICT(producto_id, sucursal_id) DO UPDATE SET
+                            company_id = COALESCE(NULLIF(excluded.company_id, ''), stock_maestro.company_id),
+                            cantidad_real = stock_maestro.cantidad_real + excluded.cantidad_real,
+                            ultima_sincronizacion = CURRENT_TIMESTAMP
+                        `).run(itemId, sucFallback, compId, -Math.abs(item.cantidad));
+                        serverDb.prepare(`INSERT INTO movimientos_stock_maestro (company_id, sucursal_id, producto_id, cantidad, tipo_movimiento, referencia_id, estado_sync) VALUES (?, ?, ?, ?, ?, ?, 0)`)
+                                .run(compId, sucFallback, itemId, -Math.abs(item.cantidad), tipoMovimiento, refFactura || null);
                     }
                 }
             });
-            console.log(`✅ [API MAESTRO] Descuento de stock por venta exitoso.\n`);
+            console.log(`[API MAESTRO] Descuento de stock por venta exitoso.\n`);
             if (process.send) {
                 try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
             }
             res.json({ exito: true });
         } catch (e) { 
-            console.error("❌ [API MAESTRO] Error en descuento global:", e.message);
+            console.error("[API MAESTRO] Error en descuento global:", e.message);
             res.status(400).json({ exito: false, error: e.message, mensaje: e.message }); 
         }
     });
@@ -1555,7 +1797,7 @@ server.get('/api/maestro/stock', (req, res) => {
         const filas = serverDb.prepare(query).all(...params);
         res.json(filas);
     } catch (e) {
-        console.error("❌ Error en stock maestro:", e.message);
+        console.error("Error en stock maestro:", e.message);
         res.status(500).json({ error: e.message });
     }
 });
@@ -1573,7 +1815,7 @@ server.get('/api/maestro/stock/sincronizar', (req, res) => {
         const filas = serverDb.prepare(query).all(...params);
         res.json(filas);
     } catch (e) {
-        console.error("❌ Error en stock/sincronizar:", e.message);
+        console.error("Error en stock/sincronizar:", e.message);
         res.json([]);
     }
 });
@@ -1681,7 +1923,7 @@ server.delete('/api/maestro/sucursales/:id', (req, res) => {
         const diasCredFinal = parseInt(dias_credito || (cliCredRow && cliCredRow.dias_credito) || 15, 10);
         const fechaVenceFinal = fecha_vencimiento || fiscalCxcCxp.calcularAgingDocumento({ fechaEmision: fecha, diasCredito: diasCredFinal }).fecha_vencimiento;
 
-        console.log(`\n📡 [API RED] Recibiendo deuda para: ${cliente_nombre} (Emp: ${compId || 'N/A'}) por ${mBs} Bs / $${mUsd} | ID: ${refDinamica}`);
+        console.log(`\n[API RED] Recibiendo deuda para: ${cliente_nombre} (Emp: ${compId || 'N/A'}) por ${mBs} Bs / $${mUsd} | ID: ${refDinamica}`);
 
         try {
             const transaccion = serverDb.transaction(() => {
@@ -1716,10 +1958,10 @@ server.delete('/api/maestro/sucursales/:id', (req, res) => {
             });
 
             transaccion();
-            console.log(`✅ [API RED] Deuda guardada exitosamente en nexus-local-server.db (Tasa emisión: ${tasaEmision} | ID dinámico: ${refDinamica})`);
+            console.log(`[API RED] Deuda guardada exitosamente en nexus-local-server.db (Tasa emisión: ${tasaEmision} | ID dinámico: ${refDinamica})`);
             res.json({ exito: true, id_dinamico: refDinamica });
         } catch (e) {
-            console.error(`❌ [API RED] Error al guardar deuda:`, e.message);
+            console.error(`[API RED] Error al guardar deuda:`, e.message);
             res.status(500).json({ exito: false, mensaje: e.message });
         }
     });
@@ -1763,7 +2005,7 @@ server.get('/api/maestro/consultar-deuda/:rif', (req, res) => {
                 ORDER BY fecha DESC
             `).all(rif, ...filtroAbonoEmp.params);
         } catch (eAbonos) {
-            console.warn("⚠️ [CXC] Error consultando abonos_cuentas_cobrar:", eAbonos.message);
+            console.warn("[CXC] Error consultando abonos_cuentas_cobrar:", eAbonos.message);
         }
 
         if (facturasHistorial.length > 0) {
@@ -1797,7 +2039,7 @@ server.get('/api/maestro/consultar-deuda/:rif', (req, res) => {
             try {
                 recalcularSaldoClienteMaestro(rif, companyId, tasaActual);
             } catch (eRecalc) {
-                console.warn("⚠️ [CXC] Error recalculando saldo de cliente:", eRecalc.message);
+                console.warn("[CXC] Error recalculando saldo de cliente:", eRecalc.message);
             }
 
             let evalCred = {};
@@ -1868,7 +2110,7 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
     const compId = company_id && company_id !== 'undefined' && company_id !== 'null' ? String(company_id).trim() : null;
     const bId = branch_id && branch_id !== 'undefined' && branch_id !== 'null' ? String(branch_id).trim() : null;
 
-    console.log(`\n💳 [API MAESTRO] --- NUEVO PAGO DE DEUDA RECIBIDO (Emp: ${compId || 'N/A'}) ---`);
+    console.log(`\n[API MAESTRO] --- NUEVO PAGO DE DEUDA RECIBIDO (Emp: ${compId || 'N/A'}) ---`);
     console.log(`   - Cliente ID: ${cliente_id}`);
     console.log(`   - Factura específica: ${factura_nro || 'Cualquiera (Cascada)'}`);
     console.log(`   - Monto abonado: Bs. ${monto_bs}`);
@@ -1876,14 +2118,14 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
 
     try {
         if (!tasa || tasa <= 0) {
-            console.log(`❌ ERROR: Tasa inválida recibida. Bloqueando pago para proteger los datos.`);
+            console.log(`ERROR: Tasa inválida recibida. Bloqueando pago para proteger los datos.`);
             return res.json({ exito: false, mensaje: "Error crítico: El servidor no recibió la tasa de cambio válida." });
         }
 
         const rate = parseFloat(tasa);
         const abonoUSD = parseFloat((monto_bs / rate).toFixed(2));
 
-        console.log(`   - 💵 Abono convertido a USD: $${abonoUSD}`);
+        console.log(`- Abono convertido a USD: $${abonoUSD}`);
 
         if (abonoUSD <= 0) return res.json({ exito: false, mensaje: "Monto inválido." });
 
@@ -1906,7 +2148,7 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
         });
 
         if (deudas.length === 0) {
-            console.log(`   - ⚠️ El cliente no tiene deudas pendientes con saldo por pagar.`);
+            console.log(`- El cliente no tiene deudas pendientes con saldo por pagar.`);
             return res.json({ exito: false, mensaje: "Sin deudas pendientes." });
         }
 
@@ -1916,11 +2158,11 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
             if (idx > -1) {
                 const facturaTarget = deudas.splice(idx, 1)[0];
                 deudas.unshift(facturaTarget);
-                console.log(`   - 🎯 Factura objetivo [${factura_nro}] priorizada para pago primero.`);
+                console.log(`- Factura objetivo [${factura_nro}] priorizada para pago primero.`);
             }
         }
 
-        console.log(`   - 📋 Facturas pendientes a procesar: ${deudas.length}`);
+        console.log(`- Facturas pendientes a procesar: ${deudas.length}`);
         const fechaAbono = getCaracasTime();
         const abonosInsertados = [];
         let saldoFinal = { saldoUsd: 0, saldoBs: 0 };
@@ -1960,14 +2202,14 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
 
                 let aplicadoUSD = 0;
                 if (saldoRestantePago >= loQueFaltaUSD - 0.01) {
-                    console.log(`        ✅ Pagando COMPLETA la factura ${factura.factura_nro}.`);
+                    console.log(`Pagando COMPLETA la factura ${factura.factura_nro}.`);
                     aplicadoUSD = loQueFaltaUSD;
                     update.run(originalUSD, 'PAGADA', factura.id);
                     saldoRestantePago = parseFloat(Math.max(0, saldoRestantePago - loQueFaltaUSD).toFixed(2));
                 } else {
                     aplicadoUSD = parseFloat(saldoRestantePago.toFixed(2));
                     const nuevoAcumuladoUSD = parseFloat((yaPagadoUSD + saldoRestantePago).toFixed(2));
-                    console.log(`        ⏳ Pago PARCIAL en factura ${factura.factura_nro}. Se abonó $${aplicadoUSD}. Acumulado pagado: $${nuevoAcumuladoUSD}`);
+                    console.log(`Pago PARCIAL en factura ${factura.factura_nro}. Se abonó $${aplicadoUSD}. Acumulado pagado: $${nuevoAcumuladoUSD}`);
                     update.run(nuevoAcumuladoUSD, 'PENDIENTE', factura.id);
                     saldoRestantePago = 0;
                 }
@@ -2003,11 +2245,11 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
             }
 
             saldoFinal = recalcularSaldoClienteMaestro(cliente_id, compId, rate);
-            console.log(`   - 🔄 Saldo global deudor actualizado: $${saldoFinal.saldoUsd.toFixed(2)} (Bs. ${saldoFinal.saldoBs.toFixed(2)})`);
+            console.log(`- Saldo global deudor actualizado: $${saldoFinal.saldoUsd.toFixed(2)} (Bs. ${saldoFinal.saldoBs.toFixed(2)})`);
         });
 
         procesoCascada(deudas, abonoUSD);
-        console.log(`✅ [API MAESTRO] Cascada de pagos finalizada con éxito (${abonosInsertados.length} abono(s) registrados).\n`);
+        console.log(`[API MAESTRO] Cascada de pagos finalizada con éxito (${abonosInsertados.length} abono(s) registrados).\n`);
         res.json({
             exito: true,
             mensaje: "Abono aplicado correctamente.",
@@ -2018,7 +2260,7 @@ server.post('/api/maestro/registrar-abono', (req, res) => {
         });
 
     } catch (e) {
-        console.error("❌ Error en registrar-abono:", e.message);
+        console.error("Error en registrar-abono:", e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -2080,7 +2322,7 @@ server.post('/api/maestro/guardar-cliente', (req, res) => {
 
         res.json({ success: true });
     } catch (error) {
-        console.error("❌ Error guardando cliente en Maestro:", error.message);
+        console.error("Error guardando cliente en Maestro:", error.message);
         res.status(500).json({ success: false, error: error.message });
     }
 });
@@ -2098,12 +2340,12 @@ server.get('/api/maestro/obtener-clientes', (req, res) => {
                     ? getPosDb().prepare('SELECT * FROM clientes_locales WHERE COALESCE(status, 1) != -1 AND (company_id = ? OR company_id IS NULL OR company_id = \'\') ORDER BY nombre ASC').all(compId)
                     : getPosDb().prepare('SELECT * FROM clientes_locales WHERE COALESCE(status, 1) != -1 ORDER BY nombre ASC').all();
             } catch (ePos) {
-                console.warn("⚠️ [CLIENTES] Error consultando clientes_locales en posDb:", ePos.message);
+                console.warn("[CLIENTES] Error consultando clientes_locales en posDb:", ePos.message);
             }
         }
         res.json(clientes || []);
     } catch (error) {
-        console.error("❌ Error obteniendo clientes del Maestro:", error.message);
+        console.error("Error obteniendo clientes del Maestro:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2129,7 +2371,7 @@ server.get('/api/maestro/buscar-cliente', (req, res) => {
             `);
             results = stmt.all(term, cleanTerm, `%${query.toUpperCase()}%`, term);
         } catch (eDb) {
-            console.warn("⚠️ [CLIENTES] Error buscando en clientes_maestro:", eDb.message);
+            console.warn("[CLIENTES] Error buscando en clientes_maestro:", eDb.message);
         }
 
         if ((!results || results.length === 0) && getPosDb()) {
@@ -2145,13 +2387,13 @@ server.get('/api/maestro/buscar-cliente', (req, res) => {
                 `);
                 results = stmtLocal.all(term, cleanTerm, `%${query.toUpperCase()}%`, term);
             } catch (ePos) {
-                console.warn("⚠️ [CLIENTES] Error buscando en clientes_locales:", ePos.message);
+                console.warn("[CLIENTES] Error buscando en clientes_locales:", ePos.message);
             }
         }
 
         res.json(results || []);
     } catch (error) {
-        console.error("❌ Error en Maestro buscando cliente:", error.message);
+        console.error("Error en Maestro buscando cliente:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2193,7 +2435,7 @@ server.get('/api/maestro/categorias-local', (req, res) => {
             res.json(stmt.all());
         }
     } catch (error) {
-        console.error("❌ Error en Maestro obteniendo categorias locales:", error.message);
+        console.error("Error en Maestro obteniendo categorias locales:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2209,7 +2451,7 @@ server.get('/api/maestro/categorias/:companyId', (req, res) => {
         const rows = activeDb.prepare('SELECT * FROM categorias_locales WHERE COALESCE(status, 1) != -1 ORDER BY nombre ASC').all();
         res.json(rows);
     } catch (error) {
-        console.error("❌ Error en Maestro obteniendo categorias por empresa:", error.message);
+        console.error("Error en Maestro obteniendo categorias por empresa:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2245,13 +2487,13 @@ server.post('/api/maestro/categorias/sincronizar', (req, res) => {
         };
         for (const conn of conns) {
             try { aplicar(conn); } catch (eC) {
-                console.warn('⚠️ [CATEGORIAS LAN] Error escribiendo en DB:', eC.message);
+                console.warn('[CATEGORIAS LAN] Error escribiendo en DB:', eC.message);
             }
         }
         validos.forEach(c => idsProcesados.push(String(c.id)));
         res.json({ success: true, exito: true, id: validos[0].id, ids_procesados: idsProcesados });
     } catch (error) {
-        console.error("❌ Error en Maestro sincronizando categoría:", error.message);
+        console.error("Error en Maestro sincronizando categoría:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2265,7 +2507,7 @@ server.delete('/api/maestro/categorias/:id', (req, res) => {
             try {
                 conn.prepare('UPDATE categorias_locales SET status = -1, estado_sync = 0, fecha_modificacion = ? WHERE id = ?').run(ahora, id);
             } catch (eDel) {
-                console.warn('⚠️ [CATEGORIAS DELETE] Error en DB:', eDel.message);
+                console.warn('[CATEGORIAS DELETE] Error en DB:', eDel.message);
             }
         }
         res.json({ success: true, exito: true, id });
@@ -2299,7 +2541,7 @@ server.get('/api/maestro/buscar-productos-local', (req, res) => {
             res.json(stmt.all(term, term, term));
         }
     } catch (error) {
-        console.error("❌ Error en Maestro buscando productos locales:", error.message);
+        console.error("Error en Maestro buscando productos locales:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2351,7 +2593,7 @@ server.get('/api/maestro/buscar-producto-por-codigo', (req, res) => {
             }
         }
     } catch (error) {
-        console.error("❌ Error en Maestro buscando producto por código:", error.message);
+        console.error("Error en Maestro buscando producto por código:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2379,7 +2621,7 @@ server.get('/api/maestro/obtener-productos', (req, res) => {
         const stmt = activeDb.prepare(sql);
         enviarProductosEnStream(res, stmt, params, { sinImagen });
     } catch (error) {
-        console.error("❌ Error en Maestro obteniendo productos:", error.message);
+        console.error("Error en Maestro obteniendo productos:", error.message);
         if (!res.headersSent) res.status(500).json({ error: error.message });
     }
 });
@@ -2404,7 +2646,7 @@ server.get('/api/maestro/producto-imagen/:id', (req, res) => {
         res.setHeader('Cache-Control', 'private, max-age=300');
         res.json({ id: row.id, imagen });
     } catch (error) {
-        console.error("❌ Error en Maestro obteniendo imagen de producto:", error.message);
+        console.error("Error en Maestro obteniendo imagen de producto:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -2463,7 +2705,7 @@ server.get('/api/maestro/obtener-productos-paginados', (req, res) => {
         const data = rawRows.map(r => limpiarFilaProductoParaStream(r, { sinImagen }));
         res.json({ data, totalCount });
     } catch (error) {
-        console.error("❌ Error en Maestro obteniendo productos paginados:", error.message);
+        console.error("Error en Maestro obteniendo productos paginados:", error.message);
         if (!res.headersSent) {
             res.status(500).json({ data: [], totalCount: 0, error: error.message });
         } else {
@@ -2481,14 +2723,14 @@ server.get(['/api/maestro/tasa', '/api/maestro/tasa/:companyId'], (req, res) => 
                 const row = activeDb.prepare("SELECT valor FROM configuracion WHERE clave = 'TASA_BCV' OR clave = 'dollarRate' ORDER BY fecha_actualizacion DESC LIMIT 1").get();
                 if (row && row.valor) tasa = parseFloat(row.valor);
             } catch (eCfg) {
-                console.warn("⚠️ [TASA] Error leyendo configuracion en posDb:", eCfg.message);
+                console.warn("[TASA] Error leyendo configuracion en posDb:", eCfg.message);
             }
             if (!tasa) {
                 try {
                     const rowTasa = activeDb.prepare("SELECT valor FROM historial_tasas ORDER BY fecha DESC LIMIT 1").get();
                     if (rowTasa && rowTasa.valor) tasa = parseFloat(rowTasa.valor);
                 } catch (eHist) {
-                    console.warn("⚠️ [TASA] Error leyendo historial_tasas en posDb:", eHist.message);
+                    console.warn("[TASA] Error leyendo historial_tasas en posDb:", eHist.message);
                 }
             }
         }
@@ -2497,7 +2739,7 @@ server.get(['/api/maestro/tasa', '/api/maestro/tasa/:companyId'], (req, res) => 
                 const rowM = serverDb.prepare("SELECT valor FROM configuraciones_maestras WHERE clave = 'TASA_BCV' OR clave = 'dollarRate' LIMIT 1").get();
                 if (rowM && rowM.valor) tasa = parseFloat(rowM.valor);
             } catch (eM) {
-                console.warn("⚠️ [TASA] Error leyendo configuraciones_maestras:", eM.message);
+                console.warn("[TASA] Error leyendo configuraciones_maestras:", eM.message);
             }
         }
         if (!tasa && config && config.tasa_bcv) {
@@ -2505,7 +2747,7 @@ server.get(['/api/maestro/tasa', '/api/maestro/tasa/:companyId'], (req, res) => 
         }
         res.json({ tasa: tasa || 1, success: true });
     } catch(error) {
-        console.error("❌ Error en Maestro obteniendo tasa:", error.message);
+        console.error("Error en Maestro obteniendo tasa:", error.message);
         res.status(500).json({ error: error.message, tasa: 1 });
     }
 });
@@ -2592,7 +2834,7 @@ server.post('/api/maestro/unidades-empaque/sincronizar', (req, res) => {
         };
         for (const conn of conns) {
             try { aplicar(conn); } catch (eC) {
-                console.warn('⚠️ [EMPAQUE LAN] Error escribiendo en DB:', eC.message);
+                console.warn('[EMPAQUE LAN] Error escribiendo en DB:', eC.message);
             }
         }
         res.json({ success: true, exito: true, ids_procesados: validos.map(u => String(u.id)) });
@@ -2610,7 +2852,7 @@ server.delete('/api/maestro/unidades-empaque/:id', (req, res) => {
             try {
                 conn.prepare('UPDATE unidades_empaque SET status = -1, estado_sync = 0, fecha_modificacion = ? WHERE id = ?').run(ahora, id);
             } catch (eDel) {
-                console.warn('⚠️ [EMPAQUE DELETE] Error en DB:', eDel.message);
+                console.warn('[EMPAQUE DELETE] Error en DB:', eDel.message);
             }
         }
         res.json({ success: true, exito: true, id });
@@ -2696,6 +2938,63 @@ server.get('/api/maestro/notificar-cambio/:tipo', (req, res) => {
     res.json({ exito: true });
 });
 
+server.post('/api/maestro/terminal/heartbeat', (req, res) => {
+    try {
+        const body = req.body || {};
+        const terminalId = String(body.terminal_id || req.ip || 'caja-hija').trim();
+        const nombreCaja = String(body.nombre_caja || terminalId).trim();
+        const companyId = String(body.company_id || body.companyId || '').trim();
+        const ventasPendientes = Math.max(0, parseInt(body.ventas_pendientes, 10) || 0);
+
+        limpiarEstadoCajasHijas();
+        estadoCajasHijas.set(terminalId, {
+            terminal_id: terminalId,
+            nombre_caja: nombreCaja,
+            company_id: companyId,
+            ventas_pendientes: ventasPendientes,
+            last_seen: Date.now()
+        });
+
+        res.json({ exito: true, ok: true });
+    } catch (e) {
+        res.status(500).json({ exito: false, error: e.message });
+    }
+});
+
+server.get('/api/maestro/terminales/pendientes', (req, res) => {
+    try {
+        limpiarEstadoCajasHijas();
+        const companyId = String(req.query.company_id || req.query.companyId || '').trim();
+        const ahora = Date.now();
+        const terminales = [];
+        let totalPendientes = 0;
+
+        for (const info of estadoCajasHijas.values()) {
+            if (companyId && info.company_id && info.company_id !== companyId) continue;
+            if (info.ventas_pendientes > 0) {
+                terminales.push({
+                    terminal_id: info.terminal_id,
+                    nombre_caja: info.nombre_caja,
+                    company_id: info.company_id,
+                    ventas_pendientes: info.ventas_pendientes,
+                    conectada: (ahora - info.last_seen) < MAX_MS_CONECTADA_HIJA,
+                    last_seen: info.last_seen
+                });
+                totalPendientes += info.ventas_pendientes;
+            }
+        }
+
+        res.json({
+            exito: true,
+            hay_pendientes: totalPendientes > 0,
+            total_pendientes: totalPendientes,
+            terminales
+        });
+    } catch (e) {
+        res.status(500).json({ exito: false, hay_pendientes: false, total_pendientes: 0, terminales: [], error: e.message });
+    }
+});
+
 server.get('/api/maestro/borradores-stream', (req, res) => {
     // Configuramos la respuesta como un flujo continuo (túnel abierto)
     res.setHeader('Content-Type', 'text/event-stream');
@@ -2705,7 +3004,7 @@ server.get('/api/maestro/borradores-stream', (req, res) => {
     res.flushHeaders();
 
     cajasEscuchando.push(res); // Registramos la computadora que se conectó
-    console.log(`📡 [SSE] Nueva caja conectada. Total activas: ${cajasEscuchando.length}`);
+    console.log(`[SSE] Nueva caja conectada. Total activas: ${cajasEscuchando.length}`);
 
     // Heartbeat cada 20s para mantener la conexión viva en routers con idle timeout
     const heartbeatInterval = setInterval(() => {
@@ -2722,7 +3021,7 @@ server.get('/api/maestro/borradores-stream', (req, res) => {
     req.on('close', () => {
         clearInterval(heartbeatInterval);
         cajasEscuchando = cajasEscuchando.filter(caja => caja !== res);
-        console.log(`📴 [SSE] Caja desconectada. Total activas: ${cajasEscuchando.length}`);
+        console.log(`[SSE] Caja desconectada. Total activas: ${cajasEscuchando.length}`);
     });
 });
 
@@ -2751,7 +3050,7 @@ server.get('/api/cuentas_por_cobrar', (req, res) => {
         });
         res.json(rows);
     } catch (error) {
-        console.error("❌ Error consultando la tabla cuentas_por_cobrar:", error.message);
+        console.error("Error consultando la tabla cuentas_por_cobrar:", error.message);
         res.status(500).json({ error: "Error al extraer las deudas." });
     }
 });
@@ -2784,7 +3083,7 @@ server.get('/api/maestro/cxc/abonos', (req, res) => {
         const rows = serverDb.prepare(sql).all(...params);
         res.json(rows);
     } catch (error) {
-        console.error("❌ Error consultando historial de abonos CXC:", error.message);
+        console.error("Error consultando historial de abonos CXC:", error.message);
         res.status(500).json({ error: "Error al extraer el historial de abonos." });
     }
 });
@@ -2830,13 +3129,13 @@ server.post('/api/maestro/registrar-pago-movil', (req, res) => {
                     );
                 });
             } catch (ePos) {
-                console.warn("⚠️ [PAGO MOVIL MAESTRO] No se pudo replicar en posDb:", ePos.message);
+                console.warn("[PAGO MOVIL MAESTRO] No se pudo replicar en posDb:", ePos.message);
             }
         }
 
         res.json({ success: true, exito: true, id });
     } catch (error) {
-        console.error("❌ Error en Maestro registrando pago móvil:", error.message);
+        console.error("Error en Maestro registrando pago móvil:", error.message);
         res.status(500).json({ success: false, exito: false, error: error.message });
     }
 });
@@ -2846,7 +3145,7 @@ server.post('/api/maestro/registrar-cierre', (req, res) => {
     const companyId = String(c.companyId || c.company_id || '').trim();
     const branchId = String(c.branchId || c.branch_id || '').trim();
     const cashierId = String(c.cashierId || c.cashier_id || '').trim();
-    console.log(`\n🏁 [API MAESTRO] Recibiendo Cierre de Caja: ${cashierId || 'N/A'} | Sucursal: ${branchId || 'N/A'}`);
+    console.log(`\n[API MAESTRO] Recibiendo Cierre de Caja: ${cashierId || 'N/A'} | Sucursal: ${branchId || 'N/A'}`);
 
     try {
         const txCierre = serverDb.transaction(() => {
@@ -2900,10 +3199,10 @@ server.post('/api/maestro/registrar-cierre', (req, res) => {
 
         txCierre();
 
-        console.log(`✅ Cierre ${c.id} guardado y estados lógicos actualizados en Servidor Maestro.`);
+        console.log(`Cierre ${c.id} guardado y estados lógicos actualizados en Servidor Maestro.`);
         res.json({ exito: true });
     } catch (e) {
-        console.error("❌ Error guardando cierre en Maestro:", e.message);
+        console.error("Error guardando cierre en Maestro:", e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -2964,7 +3263,7 @@ function normalizarFechaLocalVenta(fecha) {
 
 server.post('/api/maestro/registrar-venta', (req, res) => {
     const v = req.body || {};
-    console.log(`\n🛒 [API MAESTRO] Recibiendo Venta/NC: ${v.numero_factura} de Sucursal: ${v.branch_id}`);
+    console.log(`\n[API MAESTRO] Recibiendo Venta/NC: ${v.numero_factura} de Sucursal: ${v.branch_id}`);
 
     try {
         // Sanitizar payload JSON para evitar almacenar imágenes Base64 pesadas
@@ -3101,10 +3400,14 @@ server.post('/api/maestro/registrar-venta', (req, res) => {
                     const idRegistro = String(v.id || v.numero_factura || '');
                     const payloadDescuento = {
                         company_id: v.company_id,
+                        companyId: v.company_id,
                         sucursal_id: v.branch_id,
+                        branch_id: v.branch_id,
                         items: itemsDescuento,
                         tipo_movimiento: 'VENTA',
-                        factura_ref: v.numero_factura
+                        ventaId: idRegistro,
+                        factura_ref: idRegistro,
+                        numero_factura: v.numero_factura
                     };
                     activeDb.prepare(`CREATE TABLE IF NOT EXISTS sync_queue (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3130,17 +3433,17 @@ server.post('/api/maestro/registrar-venta', (req, res) => {
                     if (!yaEnCola) {
                         activeDb.prepare('INSERT INTO sync_queue (operacion, tabla, id_registro, datos) VALUES (?, ?, ?, ?)')
                             .run('CREAR', 'ventas_descuento_vps', idRegistro, JSON.stringify(payloadDescuento));
-                        console.log(`📦 Venta de caja hija ${v.numero_factura} encolada en Servidor Maestro para sync VPS (${itemsDescuento.length} productos).`);
+                        console.log(`Venta de caja hija ${v.numero_factura} encolada en Servidor Maestro para sync VPS (${itemsDescuento.length} productos).`);
                     }
                 }
             } catch (eQueue) {
-                console.warn("⚠️ No se pudo encolar venta de caja hija para VPS:", eQueue.message);
+                console.warn("No se pudo encolar venta de caja hija para VPS:", eQueue.message);
             }
         }
 
         res.json({ exito: true });
     } catch (e) {
-        console.error("❌ Error guardando venta en Maestro:", e.message);
+        console.error("Error guardando venta en Maestro:", e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -3154,7 +3457,7 @@ server.post('/api/maestro/anular-venta', (req, res) => {
     const fIdClean = (facturaId && facturaId !== 'undefined' && facturaId !== 'null' && String(facturaId).trim() !== '') ? String(facturaId).trim() : null;
     const numFacClean = (numeroFactura && numeroFactura !== 'undefined' && numeroFactura !== 'null' && String(numeroFactura).trim() !== '') ? String(numeroFactura).trim() : null;
 
-    console.log(`\n🚫 [API MAESTRO] Anulando Venta/Ticket: ${numFacClean || fIdClean} de Sucursal: ${branchIdClean || 'N/A'}`);
+    console.log(`\n[API MAESTRO] Anulando Venta/Ticket: ${numFacClean || fIdClean} de Sucursal: ${branchIdClean || 'N/A'}`);
 
     try {
         let yaAnulada = false;
@@ -3183,7 +3486,7 @@ server.post('/api/maestro/anular-venta', (req, res) => {
                     whereSql += ' AND company_id = ?';
                     matchParams.push(compIdClean);
                 } else {
-                    console.warn(`⚠️ [API MAESTRO] anular-venta sin companyId para ${numFacClean || fIdClean}; aplicando fallback controlado.`);
+                    console.warn(`[API MAESTRO] anular-venta sin companyId para ${numFacClean || fIdClean}; aplicando fallback controlado.`);
                 }
 
                 ventaOriginal = serverDb.prepare(`
@@ -3228,7 +3531,7 @@ server.post('/api/maestro/anular-venta', (req, res) => {
                         try {
                             stmtKardex.run(compIdClean || 'DEFAULT', branchIdClean || 'GLOBAL', prodId, cant, 'ANULACION_VENTA', numFacClean || fIdClean);
                         } catch (eK) {
-                            console.warn("⚠️ [KARDEX] Error registrando anulación en movimientos_stock_maestro:", eK.message);
+                            console.warn("[KARDEX] Error registrando anulación en movimientos_stock_maestro:", eK.message);
                         }
                     }
                 });
@@ -3265,10 +3568,10 @@ server.post('/api/maestro/anular-venta', (req, res) => {
         }
 
         try { process.send({ tipo: 'stock-actualizado' }); } catch (e) { /* Canal IPC no disponible */ }
-        console.log(`✅ [API MAESTRO] Venta ${numFacClean || fIdClean} anulada y stock reintegrado con éxito.`);
+        console.log(`[API MAESTRO] Venta ${numFacClean || fIdClean} anulada y stock reintegrado con éxito.`);
         res.json({ exito: true });
     } catch (e) {
-        console.error("❌ Error anulando venta en Maestro:", e.message);
+        console.error("Error anulando venta en Maestro:", e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -3314,10 +3617,10 @@ server.post('/api/maestro/guardar-presupuesto', (req, res) => {
             datos_json: typeof datos.datos_json === 'object' ? JSON.stringify(datos.datos_json) : (datos.datos_json || '{}')
         });
 
-        console.log(`✅ [API MAESTRO] Presupuesto guardado en cerebro: ${datos.numero_presupuesto}`);
+        console.log(`[API MAESTRO] Presupuesto guardado en cerebro: ${datos.numero_presupuesto}`);
         res.json({ success: true, id: datos.id, numero_presupuesto: datos.numero_presupuesto });
     } catch (e) {
-        console.error("❌ Error guardando presupuesto en Cerebro:", e.message);
+        console.error("Error guardando presupuesto en Cerebro:", e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -3344,7 +3647,7 @@ server.get('/api/maestro/obtener-presupuestos', (req, res) => {
         const rows = serverDb.prepare(query).all(...params);
         res.json(rows || []);
     } catch (e) {
-        console.error("❌ Error obteniendo presupuestos en Cerebro:", e.message);
+        console.error("Error obteniendo presupuestos en Cerebro:", e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -3359,7 +3662,7 @@ server.post('/api/maestro/marcar-presupuesto-facturado', (req, res) => {
         `).run(id, id);
         res.json({ success: true });
     } catch (e) {
-        console.error("❌ Error marcando presupuesto como facturado:", e.message);
+        console.error("Error marcando presupuesto como facturado:", e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -3386,7 +3689,7 @@ server.post('/api/maestro/registrar-reporte-fiscal', (req, res) => {
     const rawData = typeof rawInput === 'string' ? rawInput : (rawInput ? JSON.stringify(rawInput) : '');
     const repId = String(b.id || `REP-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
 
-    console.log(`\n📄 [API MAESTRO] Recibiendo Reporte Fiscal: ${tipoReporte} (${numeroZ}) de Sucursal: ${branchId}`);
+    console.log(`\n[API MAESTRO] Recibiendo Reporte Fiscal: ${tipoReporte} (${numeroZ}) de Sucursal: ${branchId}`);
 
     try {
         serverDb.prepare(`
@@ -3435,7 +3738,7 @@ server.post('/api/maestro/registrar-reporte-fiscal', (req, res) => {
                         if (parsed && parsed.ventasTotales !== undefined) mTotal = parsed.ventasTotales;
                         if (parsed && parsed.cantidadVentas !== undefined) vTotal = parsed.cantidadVentas;
                     } catch (eJson) {
-                        console.warn("⚠️ [REPORTE FISCAL] Error parseando JSON para cierres_caja legacy:", eJson.message);
+                        console.warn("[REPORTE FISCAL] Error parseando JSON para cierres_caja legacy:", eJson.message);
                     }
                 }
                 serverDb.prepare(`
@@ -3445,12 +3748,12 @@ server.post('/api/maestro/registrar-reporte-fiscal', (req, res) => {
                 `).run(companyId, branchId, numeroZ, tipoReporte, mTotal, vTotal, rawData);
             }
         } catch (eLegacy) {
-            console.warn("⚠️ [REPORTE FISCAL] Aviso escribiendo retrocompatibilidad cierres_caja:", eLegacy.message);
+            console.warn("[REPORTE FISCAL] Aviso escribiendo retrocompatibilidad cierres_caja:", eLegacy.message);
         }
 
         res.json({ exito: true, id: repId });
     } catch (e) {
-        console.error("❌ Error guardando reporte fiscal en Maestro:", e.message);
+        console.error("Error guardando reporte fiscal en Maestro:", e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -3461,7 +3764,7 @@ server.get('/api/maestro/ventas/:branchId/:companyId', (req, res) => {
         const { desde, hasta, limit, offset } = req.query || {};
         const desdeClean = (typeof desde === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(desde.trim())) ? desde.trim() : null;
         const hastaClean = (typeof hasta === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hasta.trim())) ? hasta.trim() : null;
-        console.log(`📡 Consultando historial de ventas para la sucursal: ${branchId} (desde=${desdeClean || '-'}, hasta=${hastaClean || '-'})`);
+        console.log(`Consultando historial de ventas para la sucursal: ${branchId} (desde=${desdeClean || '-'}, hasta=${hastaClean || '-'})`);
 
         const exprFechaLocal = `CASE WHEN fecha_emision LIKE '____-__-__T%' THEN datetime(fecha_emision, '-4 hours') ELSE fecha_emision END`;
         let sql = `
@@ -3496,7 +3799,7 @@ server.get('/api/maestro/ventas/:branchId/:companyId', (req, res) => {
         res.json(ventas);
         
     } catch (error) {
-        console.error("❌ Error al consultar las ventas en el Maestro:", error.message);
+        console.error("Error al consultar las ventas en el Maestro:", error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -3505,7 +3808,7 @@ server.get('/api/maestro/ventas/:branchId/:companyId', (req, res) => {
     server.get('/api/maestro/cierres/:branchId/:companyId', (req, res) => {
         try {
             const { branchId, companyId } = req.params;
-            console.log(`📡 Consultando historial de cierres para la sucursal: ${branchId}`);
+            console.log(`Consultando historial de cierres para la sucursal: ${branchId}`);
 
             const stmt = serverDb.prepare(`
                 SELECT * FROM cierres_caja_maestros 
@@ -3517,7 +3820,7 @@ server.get('/api/maestro/ventas/:branchId/:companyId', (req, res) => {
             res.json(cierres);
             
         } catch (error) {
-            console.error("❌ Error al consultar los cierres en el Maestro:", error.message);
+            console.error("Error al consultar los cierres en el Maestro:", error.message);
             res.status(500).json({ exito: false, error: error.message });
         }
     });
@@ -3590,7 +3893,7 @@ server.get('/api/maestro/estadisticas', (req, res) => {
                         : (p.datos_json || {});
                     mapaUnidadesCatalogo[p.id] = d.unit || d.unidad || p.unit || 'UN';
                 } catch (e) {
-                    console.warn('⚠️ [ESTADISTICAS] JSON inválido en producto:', p.id, e.message);
+                    console.warn('[ESTADISTICAS] JSON inválido en producto:', p.id, e.message);
                 }
             });
 
@@ -3605,7 +3908,7 @@ server.get('/api/maestro/estadisticas', (req, res) => {
                     }
                 });
             } catch (eEmp) {
-                console.warn('⚠️ [ESTADISTICAS] Error leyendo unidades_empaque:', eEmp.message);
+                console.warn('[ESTADISTICAS] Error leyendo unidades_empaque:', eEmp.message);
             }
 
             const ventas = serverDb.prepare(`
@@ -3644,13 +3947,13 @@ server.get('/api/maestro/estadisticas', (req, res) => {
                         }
                     });
                 } catch (e) {
-                    console.warn('⚠️ [ESTADISTICAS] Error parseando datos_json de venta:', v.id || '', e.message);
+                    console.warn('[ESTADISTICAS] Error parseando datos_json de venta:', v.id || '', e.message);
                 }
             });
             const array = Object.values(mapa).sort((a,b) => b.cantidad_vendida - a.cantidad_vendida);
             topProductos.push(...array);
         } catch (e) {
-            console.warn('⚠️ [ESTADISTICAS] Error calculando topProductos:', e.message);
+            console.warn('[ESTADISTICAS] Error calculando topProductos:', e.message);
         }
 
         // 3.1 Top Sucursales (con Resolución de Nombre y Ranking Completo)
@@ -3739,7 +4042,7 @@ server.get('/api/maestro/estadisticas', (req, res) => {
             }
         });
     } catch (e) {
-        console.error("❌ Error en /api/maestro/estadisticas:", e.message);
+        console.error("Error en /api/maestro/estadisticas:", e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -3773,17 +4076,17 @@ server.get('/api/maestro/estadisticas/pagos-mes', (req, res) => {
         `;
 
         const rows = serverDb.prepare(query).all(...params);
-        console.log(`📊 [SERVER] Cierres encontrados en DB: ${rows.length}`);
+        console.log(`[SERVER] Cierres encontrados en DB: ${rows.length}`);
         
         // Log adicional para que veas en la terminal del servidor si los $8 y $63 están saliendo
         rows.forEach(r => {
-            if(r.total_ventas_usd > 0) console.log(`💵 [SERVER] Detectado cierre con Divisa: ID ${r.id} | $${r.total_ventas_usd}`);
+            if(r.total_ventas_usd > 0) console.log(`[SERVER] Detectado cierre con Divisa: ID ${r.id} | $${r.total_ventas_usd}`);
         });
 
         res.json(rows || []);
 
     } catch (error) {
-        console.error("❌ Error en pagos-mes:", error.message);
+        console.error("Error en pagos-mes:", error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -3806,7 +4109,7 @@ server.get('/api/maestro/estadisticas/generales-bi', (req, res) => {
         });
         res.json({ exito: true, data });
     } catch (error) {
-        console.error('❌ Error en /api/maestro/estadisticas/generales-bi:', error.message);
+        console.error('Error en /api/maestro/estadisticas/generales-bi:', error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -3824,7 +4127,7 @@ server.get('/api/maestro/estadisticas/especificas-bi', (req, res) => {
         });
         res.json({ exito: true, data });
     } catch (error) {
-        console.error('❌ Error en /api/maestro/estadisticas/especificas-bi:', error.message);
+        console.error('Error en /api/maestro/estadisticas/especificas-bi:', error.message);
         res.status(500).json({ exito: false, error: error.message });
     }
 });
@@ -3847,7 +4150,7 @@ function obtenerMapaTasasServidor(posDbConn) {
                 if (r.f && parseFloat(r.valor) > 0 && !mapa[r.f]) mapa[r.f] = parseFloat(r.valor);
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO TASAS] Error leyendo historial_tasas:', e.message);
+            console.warn('[LIBRO TASAS] Error leyendo historial_tasas:', e.message);
         }
     };
     cargar(posDbConn);
@@ -3876,7 +4179,7 @@ function obtenerMapaClientesServidor(posDbConn, companyId) {
                 if (k && !mapa[k]) mapa[k] = c;
             });
         } catch (e) {
-            console.warn(`⚠️ [LIBRO CLIENTES] Error leyendo ${tabla}:`, e.message);
+            console.warn(`[LIBRO CLIENTES] Error leyendo ${tabla}:`, e.message);
         }
     };
     cargar(serverDb, 'clientes_maestro');
@@ -3897,7 +4200,7 @@ function obtenerMapaZetasServidor(posDbConn, companyId) {
                 if (!mapa[keyDia]) mapa[keyDia] = r.numero_z;
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO ZETAS] Error leyendo reportes_fiscales_cierre:', e.message);
+            console.warn('[LIBRO ZETAS] Error leyendo reportes_fiscales_cierre:', e.message);
         }
         try {
             const rowsC = conn.prepare(`SELECT date(fecha) as fecha_dia, branch_id, numero_z FROM cierres_caja WHERE company_id = ? AND numero_z IS NOT NULL AND numero_z != ''`).all(companyId);
@@ -3908,7 +4211,7 @@ function obtenerMapaZetasServidor(posDbConn, companyId) {
         } catch (e) {
             // Tabla legacy opcional; solo advertir si falla por motivo distinto a tabla inexistente
             if (!/no such table/i.test(String(e.message || ''))) {
-                console.warn('⚠️ [LIBRO ZETAS] Error leyendo cierres_caja legacy:', e.message);
+                console.warn('[LIBRO ZETAS] Error leyendo cierres_caja legacy:', e.message);
             }
         }
     };
@@ -3939,11 +4242,11 @@ function construirLibroVentasData({ companyId, branchId = null, desde = null, ha
                         : (r.datos_json || {});
                     if (r.id && !retencionesMap[r.id]) retencionesMap[r.id] = dj;
                 } catch (e) {
-                    console.warn('⚠️ [LIBRO VENTAS] JSON inválido en comprobantes_retencion:', r.id, e.message);
+                    console.warn('[LIBRO VENTAS] JSON inválido en comprobantes_retencion:', r.id, e.message);
                 }
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO VENTAS] Error leyendo comprobantes_retencion:', e.message);
+            console.warn('[LIBRO VENTAS] Error leyendo comprobantes_retencion:', e.message);
         }
     };
     cargarRetenciones(serverDb);
@@ -3957,7 +4260,7 @@ function construirLibroVentasData({ companyId, branchId = null, desde = null, ha
                 if (s.id && !sucursalesMap[s.id]) sucursalesMap[s.id] = s.nombre;
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO VENTAS] Error leyendo sucursales:', e.message);
+            console.warn('[LIBRO VENTAS] Error leyendo sucursales:', e.message);
         }
     });
 
@@ -3977,7 +4280,7 @@ function construirLibroVentasData({ companyId, branchId = null, desde = null, ha
                 if (!ventasPorId.has(r.id)) ventasPorId.set(r.id, r);
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO VENTAS] Error consultando ventas_locales:', e.message);
+            console.warn('[LIBRO VENTAS] Error consultando ventas_locales:', e.message);
         }
     };
     consultarVentasConn(serverDb);
@@ -3991,7 +4294,7 @@ function construirLibroVentasData({ companyId, branchId = null, desde = null, ha
                 ? (typeof v.datos_json === 'string' ? (v.datos_json.trim() ? JSON.parse(v.datos_json) : {}) : v.datos_json)
                 : {};
         } catch (e) {
-            console.warn('⚠️ [LIBRO VENTAS] JSON inválido en venta:', v.id || v.numero_factura || '', e.message);
+            console.warn('[LIBRO VENTAS] JSON inválido en venta:', v.id || v.numero_factura || '', e.message);
         }
 
         const prodsVenta = Array.isArray(dj.productos) ? dj.productos : (Array.isArray(dj.items) ? dj.items : []);
@@ -4135,7 +4438,7 @@ function construirLibroComprasData({ companyId, desde = null, hasta = null, tipo
                 if (k && !proveedoresMap[k]) proveedoresMap[k] = p;
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO COMPRAS] Error leyendo proveedores:', e.message);
+            console.warn('[LIBRO COMPRAS] Error leyendo proveedores:', e.message);
         }
     });
 
@@ -4156,7 +4459,7 @@ function construirLibroComprasData({ companyId, desde = null, hasta = null, tipo
                 if (!docsPorId.has(String(r.id))) docsPorId.set(String(r.id), r);
             });
         } catch (e) {
-            console.warn('⚠️ [LIBRO COMPRAS] Error consultando movimientos_cuentas_pagar:', e.message);
+            console.warn('[LIBRO COMPRAS] Error consultando movimientos_cuentas_pagar:', e.message);
         }
     };
     consultarDocsConn(serverDb);
@@ -4310,7 +4613,7 @@ server.post('/api/maestro/proveedores/guardar', (req, res) => {
         );
         res.json({ success: true });
     } catch (e) {
-        console.error('❌ [SERVER PROV] Error:', e.message);
+        console.error('[SERVER PROV] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4326,7 +4629,7 @@ server.delete('/api/maestro/proveedores/:rif', (req, res) => {
         if (companyId) {
             serverDb.prepare('UPDATE proveedores SET status = -1, estado_sync = 0 WHERE rif = ? AND company_id = ?').run(rif, companyId);
         } else {
-            console.warn('⚠️ [SERVER PROVEEDOR DELETE] Solicitud sin companyId para RIF:', rif);
+            console.warn('[SERVER PROVEEDOR DELETE] Solicitud sin companyId para RIF:', rif);
             serverDb.prepare('UPDATE proveedores SET status = -1, estado_sync = 0 WHERE rif = ?').run(rif);
         }
         res.json({ success: true });
@@ -4381,7 +4684,7 @@ server.post('/api/maestro/cuentas-pagar/movimiento', (req, res) => {
 
         res.json({ success: true });
     } catch (e) {
-        console.error('❌ [SERVER MOV CXP] Error:', e.message);
+        console.error('[SERVER MOV CXP] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4408,7 +4711,7 @@ server.post('/api/maestro/cuentas-pagar/abono', (req, res) => {
         })();
         res.json({ exito: true });
     } catch (e) {
-        console.error('❌ [SERVER ABONO CXP] Error:', e.message);
+        console.error('[SERVER ABONO CXP] Error:', e.message);
         res.status(500).json({ exito: false, mensaje: e.message });
     }
 });
@@ -4420,8 +4723,131 @@ server.get('/api/maestro/libro-ventas', (req, res) => {
         if (!companyId) return res.status(400).json({ exito: false, error: 'companyId requerido' });
         res.json(construirLibroVentasData({ companyId, branchId, desde, hasta, tipo }));
     } catch (e) {
-        console.error('❌ [SERVER LIBRO VENTAS] Error:', e.message);
+        console.error('[SERVER LIBRO VENTAS] Error:', e.message);
         res.status(500).json({ exito: false, error: e.message, ventas: [] });
+    }
+});
+
+server.get('/api/maestro/kardex-movimientos', (req, res) => {
+    try {
+        const { companyId, desde, hasta, tipo, sucursalId, busqueda } = req.query;
+        if (!companyId) return res.status(400).json({ exito: false, error: 'companyId requerido' });
+        const serverDb = getServerDb();
+        if (!serverDb) return res.status(500).json({ exito: false, error: 'Sin base de datos', movimientos: [] });
+
+        const tieneTabla = !!serverDb.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='movimientos_stock_maestro'`).get();
+        if (!tieneTabla) return res.json({ exito: true, movimientos: [], sucursales: [], resumen: { totalRegistros: 0, totalEntradas: 0, totalSalidas: 0, balanceNeto: 0 } });
+
+        const tieneProductos = !!serverDb.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='productos_locales'`).get();
+        const tieneSucursales = !!serverDb.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='sucursales'`).get();
+
+        const sucursalesMapa = new Map();
+        if (tieneSucursales) {
+            try {
+                const sucs = serverDb.prepare(`SELECT id, nombre FROM sucursales WHERE company_id = ? OR company_id IS NULL OR company_id = ''`).all(companyId);
+                for (const s of sucs) {
+                    if (s && s.id && s.nombre && !sucursalesMapa.has(String(s.id).trim())) {
+                        sucursalesMapa.set(String(s.id).trim(), String(s.nombre).trim());
+                    }
+                }
+            } catch (_) {}
+        }
+
+        const condiciones = ['m.company_id = ?'];
+        const params = [companyId];
+        if (desde) { condiciones.push('substr(m.fecha_movimiento, 1, 10) >= ?'); params.push(String(desde).trim()); }
+        if (hasta) { condiciones.push('substr(m.fecha_movimiento, 1, 10) <= ?'); params.push(String(hasta).trim()); }
+        if (String(tipo || '').toUpperCase() === 'ENTRADAS') condiciones.push('m.cantidad > 0');
+        else if (String(tipo || '').toUpperCase() === 'SALIDAS') condiciones.push('m.cantidad < 0');
+        if (sucursalId && sucursalId !== 'TODAS') { condiciones.push('m.sucursal_id = ?'); params.push(String(sucursalId).trim()); }
+
+        const selectProdNombre = tieneProductos
+            ? `COALESCE(
+                (SELECT p.nombre FROM productos_locales p WHERE (p.id = m.producto_id OR p.codigo = m.producto_id) AND p.company_id = m.company_id LIMIT 1),
+                (SELECT p2.nombre FROM productos_locales p2 WHERE (p2.id = m.producto_id OR p2.codigo = m.producto_id) LIMIT 1),
+                ''
+            )`
+            : `''`;
+
+        const selectProdCodigo = tieneProductos
+            ? `COALESCE(
+                (SELECT p.codigo FROM productos_locales p WHERE (p.id = m.producto_id OR p.codigo = m.producto_id) AND p.company_id = m.company_id LIMIT 1),
+                (SELECT p2.codigo FROM productos_locales p2 WHERE (p2.id = m.producto_id OR p2.codigo = m.producto_id) LIMIT 1),
+                ''
+            )`
+            : `''`;
+
+        const selectSucursalNombre = tieneSucursales
+            ? `COALESCE(
+                (SELECT s.nombre FROM sucursales s WHERE s.id = m.sucursal_id AND s.company_id = m.company_id LIMIT 1),
+                (SELECT s2.nombre FROM sucursales s2 WHERE s2.id = m.sucursal_id LIMIT 1),
+                ''
+            )`
+            : `''`;
+
+        let movimientos = serverDb.prepare(`
+            SELECT
+                m.id, m.company_id, m.sucursal_id, m.producto_id, m.cantidad,
+                m.tipo_movimiento, m.fecha_movimiento, m.referencia_id, m.estado_sync,
+                ${selectProdNombre} AS producto_nombre,
+                ${selectProdCodigo} AS producto_codigo,
+                ${selectSucursalNombre} AS sucursal_nombre
+            FROM movimientos_stock_maestro m
+            WHERE ${condiciones.join(' AND ')}
+            ORDER BY m.fecha_movimiento DESC, m.id DESC
+            LIMIT 2000
+        `).all(...params);
+
+        for (const m of movimientos) {
+            const sId = String(m.sucursal_id || '').trim();
+            if (!m.sucursal_nombre && (sId === '' || sId.toUpperCase() === 'GLOBAL' || sId.toLowerCase() === 'principal')) {
+                m.sucursal_nombre = 'Principal (Global)';
+            } else if (!m.sucursal_nombre && sId && sucursalesMapa.has(sId)) {
+                m.sucursal_nombre = sucursalesMapa.get(sId);
+            }
+            if (sId && !sucursalesMapa.has(sId)) {
+                sucursalesMapa.set(sId, m.sucursal_nombre || (sId.toUpperCase() === 'GLOBAL' ? 'Principal (Global)' : sId));
+            }
+        }
+
+        const q = String(busqueda || '').trim().toLowerCase();
+        if (q) {
+            movimientos = movimientos.filter(m =>
+                String(m.producto_nombre || '').toLowerCase().includes(q) ||
+                String(m.producto_codigo || '').toLowerCase().includes(q) ||
+                String(m.producto_id || '').toLowerCase().includes(q) ||
+                String(m.sucursal_nombre || '').toLowerCase().includes(q) ||
+                String(m.referencia_id || '').toLowerCase().includes(q) ||
+                String(m.tipo_movimiento || '').toLowerCase().includes(q)
+            );
+        }
+
+        let totalEntradas = 0;
+        let totalSalidas = 0;
+        for (const m of movimientos) {
+            const c = Number(m.cantidad) || 0;
+            if (c > 0) totalEntradas += c;
+            else if (c < 0) totalSalidas += Math.abs(c);
+        }
+
+        const sucursales = Array.from(sucursalesMapa.entries())
+            .map(([id, nombre]) => ({ id, nombre }))
+            .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+
+        res.json({
+            exito: true,
+            movimientos,
+            sucursales,
+            resumen: {
+                totalRegistros: movimientos.length,
+                totalEntradas,
+                totalSalidas,
+                balanceNeto: totalEntradas - totalSalidas
+            }
+        });
+    } catch (e) {
+        console.error('[SERVER KARDEX] Error:', e.message);
+        res.status(500).json({ exito: false, error: e.message, movimientos: [] });
     }
 });
 
@@ -4468,12 +4894,12 @@ server.post('/api/maestro/libro-ventas/retencion', (req, res) => {
             try {
                 posDbConn.transaction(() => actualizarConn(posDbConn))();
             } catch (ePos) {
-                console.warn('⚠️ [SERVER RETENCION VENTA] Error replicando retención en posDb:', ePos.message);
+                console.warn('[SERVER RETENCION VENTA] Error replicando retención en posDb:', ePos.message);
             }
         }
         res.json({ exito: true });
     } catch (e) {
-        console.error('❌ [SERVER RETENCION VENTA] Error:', e.message);
+        console.error('[SERVER RETENCION VENTA] Error:', e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -4484,7 +4910,7 @@ server.get('/api/maestro/libro-compras', (req, res) => {
         if (!companyId) return res.status(400).json({ exito: false, error: 'companyId requerido' });
         res.json(construirLibroComprasData({ companyId, desde, hasta, tipo }));
     } catch (e) {
-        console.error('❌ [SERVER LIBRO COMPRAS] Error:', e.message);
+        console.error('[SERVER LIBRO COMPRAS] Error:', e.message);
         res.status(500).json({ exito: false, error: e.message, compras: [] });
     }
 });
@@ -4596,13 +5022,13 @@ server.post('/api/maestro/libro-compras/guardar-fiscal', (req, res) => {
             try {
                 posDbConn.transaction(() => aplicarEscritura(posDbConn))();
             } catch (ePos) {
-                console.warn('⚠️ [SERVER LIBRO COMPRAS] Error replicando movimiento fiscal en posDb:', ePos.message);
+                console.warn('[SERVER LIBRO COMPRAS] Error replicando movimiento fiscal en posDb:', ePos.message);
             }
         }
 
         res.json({ exito: true, id: idDoc });
     } catch (e) {
-        console.error('❌ [SERVER GUARDAR COMPRA FISCAL] Error:', e.message);
+        console.error('[SERVER GUARDAR COMPRA FISCAL] Error:', e.message);
         res.status(500).json({ exito: false, error: e.message });
     }
 });
@@ -4623,7 +5049,7 @@ server.get('/api/maestro/empleados/:companyId', (req, res) => {
         `).all(...filtro.params);
         res.json({ success: true, empleados: rows });
     } catch (e) {
-        console.error('❌ [SERVER GET EMPLEADOS] Error:', e.message);
+        console.error('[SERVER GET EMPLEADOS] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4646,13 +5072,13 @@ server.post('/api/maestro/empleados/guardar', (req, res) => {
         const posConn = getPosDb();
         if (posConn) {
             try { upsertEmpleadoDb(posConn, payload, ahora, 0); } catch (ePos) {
-                console.warn('⚠️ [SERVER GUARDAR EMPLEADO] Error replicando en posDb:', ePos.message);
+                console.warn('[SERVER GUARDAR EMPLEADO] Error replicando en posDb:', ePos.message);
             }
         }
 
         res.json({ success: true, ID_empleado: empId });
     } catch (e) {
-        console.error('❌ [SERVER GUARDAR EMPLEADO] Error:', e.message);
+        console.error('[SERVER GUARDAR EMPLEADO] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4676,12 +5102,12 @@ server.delete('/api/maestro/empleados/:id', (req, res) => {
         aplicarBaja(serverDb);
         if (posConn) {
             try { aplicarBaja(posConn); } catch (ePos) {
-                console.warn('⚠️ [SERVER DELETE EMPLEADO] Error replicando en posDb:', ePos.message);
+                console.warn('[SERVER DELETE EMPLEADO] Error replicando en posDb:', ePos.message);
             }
         }
         res.json({ success: true });
     } catch (e) {
-        console.error('❌ [SERVER DELETE EMPLEADO] Error:', e.message);
+        console.error('[SERVER DELETE EMPLEADO] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4708,13 +5134,13 @@ server.post('/api/maestro/empleados/movimiento', (req, res) => {
                 upsertMovimientoEmpleadoDb(posConn, { ...mov, company_id: compId, empleado_id: empId }, ahora, 0);
                 recalcularSaldoEmpleadoDb(posConn, empId, compId, tasa, ahora, [posConn, serverDb]);
             } catch (ePos) {
-                console.warn('⚠️ [SERVER MOV EMPLEADO] Error replicando en posDb:', ePos.message);
+                console.warn('[SERVER MOV EMPLEADO] Error replicando en posDb:', ePos.message);
             }
         }
 
         res.json({ success: true, saldo_pendiente: saldoNuevo });
     } catch (e) {
-        console.error('❌ [SERVER MOV EMPLEADO] Error:', e.message);
+        console.error('[SERVER MOV EMPLEADO] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4749,7 +5175,7 @@ server.post('/api/maestro/empleados/prestamo', (req, res) => {
         const posConn = getPosDb();
         if (posConn) {
             try { upsertPrestamoDb(posConn, { ...p, id }, ahora, 0); } catch (ePos) {
-                console.warn('⚠️ [SERVER PRESTAMO EMPLEADO] Error replicando en posDb:', ePos.message);
+                console.warn('[SERVER PRESTAMO EMPLEADO] Error replicando en posDb:', ePos.message);
             }
         }
         res.json({ success: true, id });
@@ -4768,7 +5194,7 @@ server.post('/api/maestro/empleados/asistencia', (req, res) => {
         const posConn = getPosDb();
         if (posConn) {
             try { upsertAsistenciaDb(posConn, { ...a, id }, ahora, 0); } catch (ePos) {
-                console.warn('⚠️ [SERVER ASISTENCIA EMPLEADO] Error replicando en posDb:', ePos.message);
+                console.warn('[SERVER ASISTENCIA EMPLEADO] Error replicando en posDb:', ePos.message);
             }
         }
         res.json({ success: true, id });
@@ -4794,12 +5220,12 @@ server.post('/api/maestro/empleados/nomina/guardar', (req, res) => {
         const posConn = getPosDb();
         if (posConn) {
             try { guardarEnConn(posConn); } catch (ePos) {
-                console.warn('⚠️ [SERVER NOMINA] Error replicando en posDb:', ePos.message);
+                console.warn('[SERVER NOMINA] Error replicando en posDb:', ePos.message);
             }
         }
         res.json({ success: true, periodo_id: periodo.id });
     } catch (e) {
-        console.error('❌ [SERVER NOMINA] Error:', e.message);
+        console.error('[SERVER NOMINA] Error:', e.message);
         res.status(500).json({ success: false, error: e.message });
     }
 });
@@ -4882,7 +5308,7 @@ server.post('/api/maestro/inventario/salidas/guardar', (req, res) => {
                     s.fecha_modificacion || ahora
                 );
             } catch (eDb) {
-                console.warn('⚠️ [SALIDAS LAN] Error guardando salida:', eDb.message);
+                console.warn('[SALIDAS LAN] Error guardando salida:', eDb.message);
             }
         }
         res.json({ success: true, exito: true, id: s.id });
@@ -4955,7 +5381,7 @@ server.post('/api/maestro/tasa/guardar', (req, res) => {
                         fecha_modificacion = excluded.fecha_modificacion
                 `).run(fecha, parseFloat(valor), fuente || 'MANUAL', ahora);
             } catch (eDb) {
-                console.warn('⚠️ [TASA HISTORIAL LAN] Error guardando:', eDb.message);
+                console.warn('[TASA HISTORIAL LAN] Error guardando:', eDb.message);
             }
         }
         res.json({ success: true, exito: true });
@@ -5107,19 +5533,19 @@ server.use((err, req, res, next) => {
         statusCode: 500,
         rutaHttp
     });
-    _origServerConsoleError(`❌ [EXPRESS MAESTRO] ${rutaHttp}:`, err);
+    _origServerConsoleError(`[EXPRESS MAESTRO] ${rutaHttp}:`, err);
     if (res.headersSent) return next(err);
     res.status(500).json({ exito: false, error: err && err.message ? err.message : 'Error interno en Servidor Maestro' });
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-        console.log(`\n👑 [NEXUS MASTER] Cerebro Maestro inicializado.`);
-        console.log(`📂 DB Maestra: ${serverDbPath}`);
-        console.log(`🚀 Puerto: ${PORT} (Disponible para la red local)`);
+        console.log(`\n[NEXUS MASTER] Cerebro Maestro inicializado.`);
+        console.log(`DB Maestra: ${serverDbPath}`);
+        console.log(`Puerto: ${PORT} (Disponible para la red local)`);
     });
 
 } else {
-    console.log("💻 [NEXUS NODO] Esta máquina está configurada como CLIENTE. Servidor Maestro desactivado.");
+    console.log("[NEXUS NODO] Esta máquina está configurada como CLIENTE. Servidor Maestro desactivado.");
 }
 
 function emitirPulsoBorrador() {

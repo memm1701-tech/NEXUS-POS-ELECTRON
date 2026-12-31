@@ -151,7 +151,7 @@ function generarHTMLFactura(datos = {}, formatoPapel = 'A4') {
 
     // Mapeo del encabezado de factura guardado en SQLite (Líneas 1 a 6)
     const encabezado = datos.encabezadoFactura || {};
-    const razonSocial = (encabezado.line1 || datos.empresa?.nombre || "NEXUS COMPANY C.A.").trim();
+    const razonSocial = (encabezado.line1 || datos.empresa?.nombre || "NEXUS COMPANY DIGITAL ECOSYSTEM C.A").trim();
     const rifEmpresa = (encabezado.line3 || datos.empresa?.rif || "J-50807000-3").trim();
     const domicilioFiscal = (encabezado.line4 || datos.empresa?.direccion || "Av. Bolívar Norte, Sector Centro, Valencia, Edo. Carabobo").trim();
     const contactoEmpresa = (encabezado.line5 || datos.empresa?.telefono || "0424-4543572 / info@nexusposglobal.com").trim();

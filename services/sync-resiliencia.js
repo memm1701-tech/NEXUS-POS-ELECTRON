@@ -1,6 +1,9 @@
 'use strict';
 
+const crypto = require('node:crypto');
+
 const MAX_MONTO_NUMERIC_14_2 = 999999999999.99;
+const MAX_CANTIDAD_STOCK = 1000000; // Máx. 6 dígitos enteros (< 1e6)
 
 function esErrorHttpPermanente(statusCode) {
     const code = Number(statusCode);
@@ -156,11 +159,89 @@ function sanitizarDatosJsonSinImagenDuplicada(datosJsonRaw, imagenColumna) {
     return JSON.stringify(obj);
 }
 
+function generarReferenciaMovimiento(prefijo = 'MOV') {
+    const limpio = String(prefijo || 'MOV').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'MOV';
+    const uuid = typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`;
+    return `${limpio}-${uuid}`;
+}
+
+function validarCantidadStock(rawValor, opciones = {}) {
+    const {
+        permitirCero = false,
+        permitirNegativo = false,
+        stockActual = null,
+        multiplicadorAlerta = 10,
+        umbralMinimoAlerta = 500
+    } = opciones;
+
+    if (rawValor === null || rawValor === undefined || String(rawValor).trim() === '') {
+        return { valido: false, valor: NaN, error: 'La cantidad es obligatoria.' };
+    }
+
+    const val = typeof rawValor === 'number' ? rawValor : Number(rawValor);
+    if (!Number.isFinite(val)) {
+        return { valido: false, valor: NaN, error: 'La cantidad debe ser un número finito válido.' };
+    }
+
+    if (!permitirNegativo && val < 0) {
+        return { valido: false, valor: val, error: 'La cantidad no puede ser negativa.' };
+    }
+
+    if (!permitirCero && val === 0) {
+        return { valido: false, valor: val, error: 'La cantidad debe ser mayor a 0.' };
+    }
+
+    if (Math.abs(val) >= MAX_CANTIDAD_STOCK) {
+        return {
+            valido: false,
+            valor: val,
+            error: `Cantidad fuera de rango (máximo 6 dígitos enteros, menor a ${MAX_CANTIDAD_STOCK.toLocaleString('es-VE')}).`
+        };
+    }
+
+    let requiereConfirmacion = false;
+    let motivoConfirmacion = null;
+    if (stockActual !== null && stockActual !== undefined && Number.isFinite(Number(stockActual))) {
+        const base = Math.abs(Number(stockActual));
+        if (base > 0) {
+            const limiteAlerta = Math.max(base * multiplicadorAlerta, umbralMinimoAlerta);
+            if (Math.abs(val) > limiteAlerta) {
+                requiereConfirmacion = true;
+                motivoConfirmacion = `La cantidad (${val}) supera en más de ${multiplicadorAlerta}x el stock actual (${base}). ¿Deseas continuar?`;
+            }
+        }
+    }
+
+    return { valido: true, valor: val, error: null, requiereConfirmacion, motivoConfirmacion };
+}
+
+function convertirFijarADelta(stockBase, stockObjetivo) {
+    const base = Number.isFinite(Number(stockBase)) ? Number(stockBase) : 0;
+    const objetivo = Number.isFinite(Number(stockObjetivo)) ? Number(stockObjetivo) : 0;
+    const delta = Number((objetivo - base).toFixed(4));
+    const sinCambios = Math.abs(delta) < 0.0001;
+    return {
+        stock_base: base,
+        stock_objetivo: objetivo,
+        delta,
+        sinCambios,
+        operacion: delta >= 0 ? 'SUMAR' : 'RESTAR',
+        cantidad: Number(Math.abs(delta).toFixed(4)),
+        tipo_movimiento: delta >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO'
+    };
+}
+
 module.exports = {
     MAX_MONTO_NUMERIC_14_2,
+    MAX_CANTIDAD_STOCK,
     esErrorHttpPermanente,
     extraerStatusHttpDeError,
     calcularSiguienteReintentoSync,
     validarMontosCierre,
-    sanitizarDatosJsonSinImagenDuplicada
+    sanitizarDatosJsonSinImagenDuplicada,
+    generarReferenciaMovimiento,
+    validarCantidadStock,
+    convertirFijarADelta
 };

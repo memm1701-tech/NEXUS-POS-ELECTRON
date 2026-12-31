@@ -6,124 +6,208 @@
     <title>Actualización Masiva de Precios</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link href="../../../node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
 
     <style>
-        /* Contenedor principal: 100% del espacio respetando el cascarón de inicio.html */
-        .main-container {
-            background-color: transparent;
-            padding: 16px;
-            width: 100%;
-            height: calc(100vh - 40px);
-            margin: 0;
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
+        /* === [ESTRUCTURA-PLANA] INICIO === */
+        @layer base, components;
+
+        @layer base {
+            body {
+                background-color: #ffffff;
+                color: #0f172a;
+                font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+                margin: 0;
+            }
         }
 
-        /* Contenedor del diseño (Elástico hacia abajo) */
-        .content-layout {
-            display: flex;
-            flex-direction: column-reverse; 
-            gap: 16px;
-            flex: 1;
-            overflow: hidden;
-        }
-        
-        /* Contenedor Configuración */
-        .config-panel {
-            background-color: #ffffff;
-            padding: 20px;
-            border-radius: 16px;
-            border: 1px solid #e5e7eb;
-            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
-        }
-        
-        /* Contenedor Tabla */
-        .table-panel {
-            background-color: #ffffff;
-            padding: 20px;
-            border-radius: 16px;
-            border: 1px solid #e5e7eb;
-            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
+        @scope (.flat-module) {
+            :scope {
+                --surface: #ffffff;
+                --surface-subtle: #f8fafc;
+                --ink: #0f172a;
+                --ink-muted: #475569;
+                --border: #e4e4e7;
+                --border-strong: #cbd5e1;
+                --accent: #2563eb;
+                --accent-hover: #1d4ed8;
+                --radius-control: 6px;
+                --radius-box: 4px;
 
-        /* Desktop: 380px fijo y el resto tabla */
-        @media (min-width: 1024px) {
+                container-type: inline-size;
+                background-color: var(--surface);
+                color: var(--ink);
+                padding-block: clamp(0.9rem, 1.8vw, 1.35rem);
+                padding-inline: clamp(1rem, 2.2vw, 1.6rem);
+                width: 100%;
+                height: calc(100vh - 24px);
+                margin: 0;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                gap: 1rem;
+                accent-color: var(--accent);
+                scrollbar-gutter: stable;
+            }
+
+            .flat-header {
+                padding-block-end: 0.85rem;
+                border-block-end: 1px solid var(--border);
+
+                & h1 {
+                    margin: 0;
+                    font-size: clamp(1.4rem, 2.3vw, 1.75rem);
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    line-height: 1.2;
+                    text-align: left;
+                    color: var(--ink);
+                    text-wrap: balance;
+                }
+
+                & p {
+                    margin: 0.25rem 0 0;
+                    font-size: 0.875rem;
+                    color: var(--ink-muted);
+                    text-wrap: pretty;
+                }
+            }
+
+            /* Contenedor del diseño (Elástico hacia abajo, sin tarjetas) */
             .content-layout {
-                flex-direction: row; 
-            }
-            .config-panel {
-                flex: 0 0 380px;
-            }
-            .table-panel {
+                display: flex;
+                flex-direction: column-reverse;
+                gap: 1.25rem;
                 flex: 1;
+                min-height: 0;
+                overflow: hidden;
+            }
+
+            /* Panel Configuración plano */
+            .config-panel {
+                background-color: transparent;
+                padding: 0;
+                border: none;
+                border-radius: 0;
+                box-shadow: none;
+                display: flex;
+                flex-direction: column;
+                overflow-y: auto;
+                padding-block-start: 1rem;
+                border-block-start: 1px solid var(--border);
+                scrollbar-gutter: stable;
+            }
+
+            /* Panel Tabla plano */
+            .table-panel {
+                background-color: transparent;
+                padding: 0;
+                border: none;
+                border-radius: 0;
+                box-shadow: none;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                min-height: 0;
+            }
+
+            @container (min-width: 980px) {
+                .content-layout {
+                    flex-direction: row;
+                    gap: 1.5rem;
+                }
+                .config-panel {
+                    flex: 0 0 385px;
+                    padding-block-start: 0;
+                    border-block-start: none;
+                    padding-inline-end: 1.5rem;
+                    border-inline-end: 1px solid var(--border);
+                }
+                .table-panel {
+                    flex: 1;
+                    min-width: 0;
+                }
+            }
+
+            /* --- TABLA CUADRADA CON BORDES SUAVES --- */
+            .table-responsive-wrapper {
+                flex: 1;
+                overflow-y: auto;
+                overflow-x: auto;
+                border-radius: 0;
+                border: 1px solid #e4e4e7;
+                margin-top: 6px;
+                scrollbar-gutter: stable;
+            }
+
+            .table-section {
+                width: 100%;
+                min-width: 650px;
+                border-collapse: collapse;
+                table-layout: fixed;
+                border-radius: 0;
+                background-color: #ffffff;
+            }
+
+            .table-section th, .table-section td {
+                border: 1px solid #f0f0f2;
+                border-radius: 0;
+                padding: 10px 14px;
+                text-align: left;
+                font-size: 0.875rem;
+                font-weight: 400;
+                color: #1e293b;
+                word-break: break-word;
+            }
+
+            .table-section th {
+                background-color: #f4f4f5;
+                color: #3f3f46;
+                border: 1px solid #e4e4e7;
+                border-block-end: 1px solid #d4d4d8;
+                border-radius: 0;
+                font-weight: 600;
+                text-transform: uppercase;
+                font-size: 0.75rem;
+                letter-spacing: 0.04em;
+                position: sticky;
+                top: 0;
+                z-index: 10;
+            }
+
+            .table-section tbody tr:hover td {
+                background-color: color-mix(in oklch, var(--accent) 4%, transparent);
+            }
+
+            .table-section th:last-child, .table-section td:last-child {
+                width: 96px;
+                text-align: center;
+            }
+
+            .custom-checkbox input[type="checkbox"] {
+                transform: scale(1.25);
+                cursor: pointer;
+                accent-color: var(--accent);
+            }
+
+            /* --- DEMOSTRACIÓN DE PRECIOS --- */
+            .demo-box {
+                background-color: var(--surface-subtle);
+                border: 1px solid var(--border);
+                padding: 12px 14px;
+                border-radius: var(--radius-control);
+                margin-top: 12px;
+                margin-bottom: 14px;
+            }
+            .demo-item {
+                padding: 6px 0;
+                border-bottom: 1px solid var(--border);
+            }
+            .demo-item:last-child {
+                border-bottom: none;
             }
         }
-        
-        /* --- ESTILOS DE LA TABLA --- */
-        .table-responsive-wrapper {
-            flex: 1;
-            overflow-y: auto;
-            overflow-x: auto;
-            border-radius: 8px; 
-            border: 1px solid #e5e7eb;
-            margin-top: 8px;
-        }
-        
-        .table-section {
-            width: 100%;
-            min-width: 650px; 
-            border-collapse: collapse;
-            table-layout: fixed; 
-        }
-
-        .table-section th, .table-section td {
-            border-bottom: 1px solid #e5e7eb;
-            padding: 10px 14px; 
-            text-align: left;
-            font-size: 0.875rem; 
-            word-break: break-word; 
-        }
-
-        /* Encabezado Azul Nexus */
-        .table-section th {
-            background-color: #eff6ff; 
-            color: #1e40af; 
-            font-weight: 800;
-            text-transform: uppercase;
-            font-size: 0.75rem; 
-            letter-spacing: 0.05em; 
-            position: sticky; 
-            top: 0;
-            z-index: 10;
-            box-shadow: inset 0 -2px 0 rgba(37, 99, 235, 0.2); 
-            border-bottom: none;
-        }
-        
-        .table-section tr:hover td {
-            background-color: #f8fafc; 
-        }
-
-        /* Ancho fijo para la columna de Seleccionar */
-        .table-section th:last-child, .table-section td:last-child { 
-            width: 90px; 
-            text-align: center;
-        }
-        
-        .custom-checkbox input[type="checkbox"] {
-            transform: scale(1.3); 
-            cursor: pointer;
-            accent-color: #2563eb;
-        }
+        /* === [ESTRUCTURA-PLANA] FIN === */
 
         /* --- Scrollbars Nexus POS --- */
         .table-responsive-wrapper::-webkit-scrollbar, 
@@ -134,23 +218,6 @@
         .config-panel::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         .table-responsive-wrapper::-webkit-scrollbar-thumb:hover, 
         .config-panel::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-
-        /* --- DEMOSTRACIÓN DE PRECIOS --- */
-        .demo-box {
-            background-color: #f8fafc;
-            border: 1px solid #e2e8f0;
-            padding: 12px;
-            border-radius: 12px;
-            margin-top: 14px;
-            margin-bottom: 14px;
-        }
-        .demo-item {
-            padding: 6px 0;
-            border-bottom: 1px solid #e2e8f0;
-        }
-        .demo-item:last-child {
-            border-bottom: none;
-        }
 
         /* --- MODAL DE ÉXITO --- */
         .modal-overlay {
@@ -164,17 +231,18 @@
         }
         .modal-content {
             background-color: #ffffff; padding: 24px;
-            border-radius: 16px; 
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            border: 1px solid #e4e4e7;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12);
             width: 90%; max-width: 440px; 
             text-align: center;
             animation: fadeIn 0.25s ease-out;
         }
-        .modal-title { color: #16a34a; font-size: 1.4rem; font-weight: 700; margin-bottom: 10px; }
-        .modal-message { color: #374151; font-size: 0.95rem; line-height: 1.5; margin-bottom: 20px; white-space: pre-line; }
+        .modal-title { color: #059669; font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; }
+        .modal-message { color: #334155; font-size: 0.875rem; line-height: 1.5; margin-bottom: 20px; white-space: pre-line; }
         .modal-close-btn {
             background-color: #2563eb; color: white; padding: 10px 0; width: 100%;
-            border: none; border-radius: 10px; cursor: pointer; font-weight: 700;
+            border: none; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 0.875rem;
             transition: background-color 0.2s;
         }
         .modal-close-btn:hover { background-color: #1d4ed8; }
@@ -185,79 +253,74 @@
         }
     </style>
 </head>
-<body>
+<body class="bg-white">
 
-    <div class="main-container">
+    <div class="flat-module">
         <!-- Header Principal de la Sección -->
-        <div class="mb-3">
-            <h1 class="text-2xl font-bold text-gray-800 flex items-center">
-                <span class="material-icons text-blue-600 mr-2 text-3xl">price_change</span>
-                Actualización Masiva de Precios
-            </h1>
-            <p class="text-xs text-gray-500 mt-0.5">Modifica márgenes de ganancia y suma montos fijos a la base imponible según los niveles de precio seleccionados.</p>
-        </div>
+        <header class="flat-header">
+            <h1>Actualización Masiva de Precios</h1>
+            <p>Modifica márgenes de ganancia y suma montos fijos a la base imponible según los niveles de precio seleccionados.</p>
+        </header>
 
         <div class="content-layout">
             
             <!-- PANEL DE CONFIGURACIÓN -->
             <div class="config-panel">
                 <!-- Encabezado con Botón "¿Cómo se usa?" en rojo -->
-                <div class="flex items-center justify-between mb-3">
-                    <h2 class="text-base font-bold text-gray-700 flex items-center">
-                        <span class="material-icons text-blue-600 text-lg mr-1.5">tune</span>
+                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200">
+                    <h2 class="font-semibold text-slate-900" style="font-size: clamp(1.05rem, 1.4vw, 1.15rem); letter-spacing: -0.01em; text-align: left;">
                         Parámetros de Ajuste
                     </h2>
                     
-                    <button type="button" id="how-to-use-btn" class="text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer flex items-center gap-1 select-none hover:underline focus:outline-none">
-                        <span class="material-icons text-sm">help_outline</span>
+                    <button type="button" id="how-to-use-btn" class="text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer flex items-center gap-1 select-none hover:underline focus:outline-none">
                         ¿Cómo se usa?
                     </button>
                 </div>
 
                 <!-- Selector de Niveles de Precio (P1, P2, P3) -->
-                <div class="mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <div class="mb-4 p-3 bg-slate-50 rounded-md border border-slate-200">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Niveles a Modificar</span>
+                        <span class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Niveles a Modificar</span>
                         <div class="space-x-2 text-xs">
-                            <button type="button" id="btn-tier-all" class="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">Todos</button>
+                            <button type="button" id="btn-tier-all" class="text-blue-600 hover:text-blue-800 font-medium cursor-pointer">Todos</button>
                             <span class="text-gray-300">|</span>
-                            <button type="button" id="btn-tier-p1-only" class="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">Solo P1</button>
+                            <button type="button" id="btn-tier-p1-only" class="text-blue-600 hover:text-blue-800 font-medium cursor-pointer">Solo P1</button>
                         </div>
                     </div>
-                    <div class="space-y-1.5 text-xs">
+                    <div class="space-y-1.5 text-sm">
                         <!-- Nivel 1 -->
                         <label id="tier-p1-label" class="flex items-center space-x-2 cursor-pointer p-1.5 rounded hover:bg-white transition">
                             <input type="checkbox" id="tier-p1-check" checked class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
-                            <span id="tier-p1-text" class="font-medium text-gray-800">Nivel 1 (P1 - Detal / Principal)</span>
+                            <span id="tier-p1-text" class="font-normal text-slate-700">Nivel 1 (P1 - Detal / Principal)</span>
                         </label>
                         <!-- Nivel 2 -->
                         <label id="tier-p2-label" class="flex items-center space-x-2 cursor-pointer p-1.5 rounded hover:bg-white transition">
                             <input type="checkbox" id="tier-p2-check" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
-                            <span id="tier-p2-text" class="font-medium text-gray-800">Nivel 2 (P2 - Mayor)</span>
-                            <span id="tier-p2-badge" class="hidden text-[10px] text-gray-400 italic ml-auto font-normal">No disponible</span>
+                            <span id="tier-p2-text" class="font-normal text-slate-700">Nivel 2 (P2 - Mayor)</span>
+                            <span id="tier-p2-badge" class="hidden text-xs text-slate-400 italic ml-auto font-normal">No disponible</span>
                         </label>
                         <!-- Nivel 3 -->
                         <label id="tier-p3-label" class="flex items-center space-x-2 cursor-pointer p-1.5 rounded hover:bg-white transition">
                             <input type="checkbox" id="tier-p3-check" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
-                            <span id="tier-p3-text" class="font-medium text-gray-800">Nivel 3 (P3 - Especial)</span>
-                            <span id="tier-p3-badge" class="hidden text-[10px] text-gray-400 italic ml-auto font-normal">No disponible</span>
+                            <span id="tier-p3-text" class="font-normal text-slate-700">Nivel 3 (P3 - Especial)</span>
+                            <span id="tier-p3-badge" class="hidden text-xs text-slate-400 italic ml-auto font-normal">No disponible</span>
                         </label>
                     </div>
                 </div>
 
                 <!-- Porcentaje a Sumar al Margen de Ganancia -->
                 <div class="mb-3.5">
-                    <label for="percentage-input" class="block font-medium mb-1 text-xs text-gray-700">
+                    <label for="percentage-input" class="block font-normal mb-1 text-sm text-slate-700">
                         Porcentaje a sumar al margen actual:
                     </label>
-                    <div class="text-[11px] text-gray-500 mb-1">
+                    <div class="text-xs text-slate-500 mb-1.5">
                         Se sumará directamente al % de ganancia actual (Ej: 30% + 5% = 35% o -5% = 25%)
                     </div>
                     <div class="flex items-center">
                         <input type="number" id="percentage-input" value="" placeholder="Ej: 5 o -5"
-                            class="flex-1 p-2 border border-gray-300 rounded-l-lg focus:border-blue-500 focus:ring focus:ring-blue-200 text-right font-medium text-sm"
+                            class="flex-1 p-2.5 border border-slate-300 rounded-l-md focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-right font-normal text-sm"
                             min="-100" max="1000" step="0.01">
-                        <span class="bg-gray-100 text-gray-700 px-3 py-2 border border-l-0 border-gray-300 rounded-r-lg font-bold text-sm">
+                        <span class="bg-slate-100 text-slate-700 px-3 py-2.5 border border-l-0 border-slate-300 rounded-r-md font-normal text-sm">
                             %
                         </span>
                     </div>
@@ -265,17 +328,17 @@
                 
                 <!-- Monto Fijo a Sumar a la Base Imponible -->
                 <div class="mb-3.5">
-                    <label for="fixed-amount-input" class="block font-medium mb-1 text-xs text-gray-700">
+                    <label for="fixed-amount-input" class="block font-normal mb-1 text-sm text-slate-700">
                         Monto fijo a sumar a la base imponible:
                     </label>
-                    <div class="text-[11px] text-gray-500 mb-1">
+                    <div class="text-xs text-slate-500 mb-1.5">
                         Se suma directo al precio de venta en la moneda del producto ($ / Bs)
                     </div>
                     <div class="flex items-center">
                         <input type="number" id="fixed-amount-input" value="" placeholder="Ej: 0.50 o -0.50"
-                            class="flex-1 p-2 border border-gray-300 rounded-l-lg focus:border-blue-500 focus:ring focus:ring-blue-200 text-right font-medium text-sm"
+                            class="flex-1 p-2.5 border border-slate-300 rounded-l-md focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-right font-normal text-sm"
                             min="-10000" max="1000000" step="0.01">
-                        <span class="bg-gray-100 text-gray-700 px-2.5 py-2 border border-l-0 border-gray-300 rounded-r-lg font-semibold text-xs text-center" title="Aplica en la moneda de cada producto ($ o Bs)">
+                        <span class="bg-slate-100 text-slate-700 px-2.5 py-2.5 border border-l-0 border-slate-300 rounded-r-md font-normal text-sm text-center" title="Aplica en la moneda de cada producto ($ o Bs)">
                             $ / Bs
                         </span>
                     </div>
@@ -284,16 +347,15 @@
                 <!-- Demostración en vivo de los precios -->
                 <div class="demo-box">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Demostración de Precios</span>
-                        <span id="demo-selected-badge" class="text-[11px] text-slate-500 font-medium">0 seleccionados</span>
+                        <span class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Demostración de Precios</span>
+                        <span id="demo-selected-badge" class="text-xs text-slate-500 font-normal">0 seleccionados</span>
                     </div>
                     <div id="demo-products-list">
                         <p class="text-center text-slate-400 text-xs py-2">Seleccione productos en la tabla para ver la demostración.</p>
                     </div>
                 </div>
                 
-                <button id="apply-percentage-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-4 rounded-xl transition duration-150 font-bold text-sm shadow-sm flex items-center justify-center">
-                    <span class="material-icons text-white text-base mr-1.5">save</span>
+                <button id="apply-percentage-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-4 rounded-md transition duration-150 font-medium text-sm cursor-pointer flex items-center justify-center">
                     Aplicar a Productos Seleccionados
                 </button>
             </div>
@@ -302,22 +364,21 @@
             <div class="table-panel">
                 <div class="flex flex-wrap gap-2 mb-3 items-center">
                     <div class="relative flex-1 min-w-[200px]">
-                        <span class="material-icons absolute left-2.5 top-2.5 text-gray-400 text-sm">search</span>
                         <input type="text" id="table-search-product" placeholder="Buscar por nombre o código..." 
-                            class="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-lg text-xs focus:border-blue-500 focus:ring focus:ring-blue-200">
+                            class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
                     </div>
 
-                    <select id="currency-filter-select" class="py-2 px-2.5 border border-gray-300 rounded-lg text-xs focus:border-blue-500 min-w-[125px]">
+                    <select id="currency-filter-select" class="py-2 px-2.5 border border-slate-300 rounded-md text-sm focus:border-blue-500 outline-none min-w-[140px]">
                         <option value="">Todas las Monedas</option>
                         <option value="USD">Solo Dólares ($)</option>
                         <option value="BS">Solo Bolívares (Bs)</option>
                     </select>
 
-                    <select id="category-select" class="py-2 px-2.5 border border-gray-300 rounded-lg text-xs focus:border-blue-500 min-w-[140px]">
+                    <select id="category-select" class="py-2 px-2.5 border border-slate-300 rounded-md text-sm focus:border-blue-500 outline-none min-w-[155px]">
                         <option value="">Todas las Categorías</option>
                     </select>
 
-                    <button id="select-all-btn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition whitespace-nowrap">
+                    <button id="select-all-btn" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3.5 py-2 rounded-md text-sm font-medium transition whitespace-nowrap cursor-pointer">
                         Seleccionar Todo
                     </button>
                 </div>
@@ -335,12 +396,12 @@
                             </tr>
                         </thead>
                         <tbody id="inventory-table-body">
-                            <tr><td colspan="6" style="text-align: center; padding: 24px;" class="text-gray-500 text-xs">Cargando productos del inventario...</td></tr>
+                            <tr><td colspan="6" style="text-align: center; padding: 24px;" class="text-slate-500 text-sm">Cargando productos del inventario...</td></tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="mt-2 text-xs text-gray-500 flex justify-between items-center">
+                <div class="mt-2.5 text-xs text-slate-500 flex justify-between items-center">
                     <span id="table-stats-count">0 productos mostrados</span>
                     <span id="table-selected-count" class="font-medium text-blue-600">0 seleccionados</span>
                 </div>
@@ -350,10 +411,10 @@
     </div>
 
     <!-- VENTANA FLOTANTE EXPLICATIVA (FLOTANDO ENCIMA DE TODO - FIXED EN VIEWPORT) -->
-    <div id="how-to-use-popover" class="fixed hidden opacity-0 transition-opacity duration-200 w-[360px] max-w-[calc(100vw-32px)] p-4 bg-white rounded-xl shadow-xl border border-gray-200 text-xs text-gray-700" style="z-index: 999999;">
+    <div id="how-to-use-popover" class="fixed hidden opacity-0 transition-opacity duration-200 w-[360px] max-w-[calc(100vw-32px)] p-4 bg-white rounded-md shadow-xl border border-slate-200 text-xs text-slate-700" style="z-index: 999999;">
         <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-gray-100">
-            <span class="font-bold text-gray-800 text-xs">Instrucciones de Ajuste</span>
-            <button type="button" id="close-popover-btn" class="text-gray-400 hover:text-gray-600 text-sm font-bold leading-none cursor-pointer focus:outline-none">✕</button>
+            <span class="font-semibold text-gray-800 text-xs">Instrucciones de Ajuste</span>
+            <button type="button" id="close-popover-btn" class="text-gray-400 hover:text-gray-600 text-xs font-medium leading-none cursor-pointer focus:outline-none">Cerrar</button>
         </div>
         <div class="space-y-2 text-xs text-gray-600 leading-relaxed">
             <p>
@@ -377,7 +438,7 @@
     <!-- MODAL DE CONFIRMACIÓN / RESULTADO -->
     <div id="success-modal-overlay" class="modal-overlay">
         <div class="modal-content">
-            <div id="modal-title" class="modal-title">¡Precios Actualizados! 🎉</div>
+            <div id="modal-title" class="modal-title">¡Precios Actualizados! </div>
             <p id="modal-message-text" class="modal-message">
                 Los cambios se aplicaron exitosamente a los productos seleccionados.
             </p>
@@ -535,7 +596,7 @@
     // --- FUNCIONES DEL MODAL DE ÉXITO ---
     function showModal(message, isError = false) {
         if (modalTitle) {
-            modalTitle.textContent = isError ? 'Aviso' : '¡Precios Actualizados! 🎉';
+            modalTitle.textContent = isError ? 'Aviso' : '¡Precios Actualizados! ';
             modalTitle.style.color = isError ? '#dc2626' : '#16a34a';
         }
         if (modalMessageText) modalMessageText.textContent = message;
@@ -671,11 +732,11 @@
     // --- 1. INICIALIZACIÓN ---
     async function inicializarModulo() {
         try {
-            console.log("🚀 Arrancando módulo de Cambio Masivo de Precios...");
+            console.log("Arrancando módulo de Cambio Masivo de Precios...");
             
             const api = window.nexusAPI || (window.parent ? window.parent.nexusAPI : null);
             if (!api) {
-                console.warn("⏳ NexusAPI no detectada. Reintentando en 100ms...");
+                console.warn("NexusAPI no detectada. Reintentando en 100ms...");
                 setTimeout(inicializarModulo, 100);
                 return;
             }
@@ -685,7 +746,7 @@
                 companyId = sesion.companyId || window.currentCompanyId; 
 
                 if (companyId) {
-                    console.log("✅ Sesión validada. Empresa ID:", companyId);
+                    console.log("Sesión validada. Empresa ID:", companyId);
                     
                     if (tableSearchInput) tableSearchInput.addEventListener('input', filterProducts); 
                     if (categorySelect) categorySelect.addEventListener('change', filterProducts); 
@@ -699,11 +760,11 @@
                     await cargarProductos(api);
                 }
             } else {
-                console.warn("⚠️ No hay sesión local activa.");
+                console.warn("No hay sesión local activa.");
                 if (inventoryTableBody) inventoryTableBody.innerHTML = '<tr><td colspan="6" class="text-center text-red-500 p-4">Error: Sin sesión activa</td></tr>';
             }
         } catch (error) {
-            console.error("❌ Error al iniciar el módulo:", error);
+            console.error("Error al iniciar el módulo:", error);
         }
     }
 
@@ -799,9 +860,9 @@
                     };
                 }).filter(item => item !== null);
                 
-                console.log(`📦 ${allProducts.length} Productos procesados con sus niveles de precio.`);
+                console.log(` ${allProducts.length} Productos procesados con sus niveles de precio.`);
             } else {
-                console.warn("⚠️ No se encontraron productos en la base de datos.");
+                console.warn("No se encontraron productos en la base de datos.");
             }
             
             filterProducts(); 
@@ -895,35 +956,33 @@
             const p3 = product.precios?.p3;
 
             const currencyBadge = isUSD 
-                ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">USD ($)</span>`
-                : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">BS (Bs)</span>`;
+                ? `<span class="text-sm font-normal text-emerald-700">USD ($)</span>`
+                : `<span class="text-sm font-normal text-blue-700">BS (Bs)</span>`;
 
             // Niveles adicionales si existen
             let tiersInfo = '';
             if (p2 || p3) {
                 const p2Html = p2 ? `<span title="Nivel 2 (Mayor)">P2: ${symbol}${parseFloat(p2.venta || 0).toFixed(2)}</span>` : '';
                 const p3Html = p3 ? `<span title="Nivel 3 (Especial)">P3: ${symbol}${parseFloat(p3.venta || 0).toFixed(2)}</span>` : '';
-                tiersInfo = `<div class="text-[10px] text-gray-400 flex gap-2 mt-0.5">${p2Html} ${p3Html}</div>`;
+                tiersInfo = `<div class="text-xs text-gray-400 flex gap-2 mt-0.5">${p2Html} ${p3Html}</div>`;
             }
 
-            // Nombre en negrita, precio de venta real con moneda y niveles
+            // Nombre, precio de venta real con moneda y niveles (sin negrita en filas)
             row.innerHTML = `
-                <td class="font-bold text-gray-900 leading-snug">
+                <td class="font-normal text-gray-900 leading-snug">
                     <div class="truncate" title="${nombreProd}">${nombreProd}</div>
-                    <div class="text-[11px] text-gray-400 font-normal">Cód: ${product.codigo || '---'}</div>
+                    <div class="text-xs text-gray-400 font-normal">Cód: ${product.codigo || '---'}</div>
                 </td>
-                <td class="text-gray-600 text-xs">${categoryName}</td> 
+                <td class="text-gray-600 text-sm font-normal">${categoryName}</td> 
                 <td style="text-align: center;">${currencyBadge}</td>
                 <td>
-                    <div class="font-bold ${isUSD ? 'text-emerald-700' : 'text-blue-700'} text-sm">
+                    <div class="font-normal ${isUSD ? 'text-emerald-700' : 'text-blue-700'} text-sm">
                         ${symbol} ${parseFloat(p1.venta || 0).toFixed(2)}
                     </div>
                     ${tiersInfo}
                 </td>
-                <td style="text-align: center;">
-                    <span class="inline-block px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-bold text-xs">
-                        ${parseFloat(p1.porcentaje || 0).toFixed(1)}%
-                    </span>
+                <td style="text-align: center;" class="font-normal text-slate-700 text-sm">
+                    ${parseFloat(p1.porcentaje || 0).toFixed(1)}%
                 </td>
                 <td style="text-align: center;">
                     <div class="custom-checkbox">
@@ -1066,21 +1125,21 @@
                         <span class="font-medium text-slate-600">${tierName}:</span>
                         <div class="flex items-center space-x-1.5">
                             <span class="text-slate-400 line-through">${symbol}${calc.ventaAnterior.toFixed(2)} (${calc.porcentajeAnterior.toFixed(0)}%)</span>
-                            <span class="text-slate-400 font-bold">➔</span>
-                            <span class="font-bold text-emerald-600">${symbol}${calc.ventaNueva.toFixed(2)} (${calc.porcentajeNuevo.toFixed(1)}%)</span>
+                            <span class="text-slate-400 font-normal">→</span>
+                            <span class="font-medium text-emerald-600">${symbol}${calc.ventaNueva.toFixed(2)} (${calc.porcentajeNuevo.toFixed(1)}%)</span>
                         </div>
                     </div>
                 `;
             });
 
             if (tiersHtml === '') {
-                tiersHtml = `<div class="text-[11px] text-slate-400 italic py-0.5">Nivel seleccionado no configurado para este producto.</div>`;
+                tiersHtml = `<div class="text-xs text-slate-400 italic py-0.5">Nivel seleccionado no configurado para este producto.</div>`;
             }
 
             itemDiv.innerHTML = `
-                <div class="font-bold text-xs text-slate-800 truncate mb-1" title="${nombreProd}">
+                <div class="font-normal text-xs text-slate-800 truncate mb-1" title="${nombreProd}">
                     ${nombreProd}
-                    <span class="text-[10px] font-normal text-slate-400">(${product.currency})</span>
+                    <span class="text-xs font-normal text-slate-400">(${product.currency})</span>
                 </div>
                 ${tiersHtml}
             `;
@@ -1090,7 +1149,7 @@
         if (selectedProductsObjects.length > 3) {
             const extra = selectedProductsObjects.length - 3;
             const extraNote = document.createElement('div');
-            extraNote.className = 'text-[11px] text-center text-slate-500 font-medium pt-1';
+            extraNote.className = 'text-xs text-center text-slate-500 font-medium pt-1';
             extraNote.textContent = `+ ${extra} producto(s) más seleccionados`;
             demoProductsList.appendChild(extraNote);
         }
@@ -1103,24 +1162,24 @@
         const selectedTiers = getSelectedTiers();
 
         if (selectedTiers.length === 0) {
-            showModal('⚠️ Por favor, selecciona al menos un Nivel de Precio a modificar (P1, P2 o P3).', true);
+            showModal('Por favor, selecciona al menos un Nivel de Precio a modificar (P1, P2 o P3).', true);
             return;
         }
 
         if (percentageValue === 0 && fixedAmountValue === 0) {
-            showModal('⚠️ Por favor, ingresa un Porcentaje a sumar al margen o un Monto fijo a sumar a la base imponible.', true);
+            showModal('Por favor, ingresa un Porcentaje a sumar al margen o un Monto fijo a sumar a la base imponible.', true);
             return;
         }
         
         const selectedIds = Object.keys(selectedProducts).filter(id => selectedProducts[id]);
         
         if (selectedIds.length === 0) {
-            showModal('⚠️ Por favor, selecciona al menos un producto en la tabla para aplicar los cambios.', true);
+            showModal('Por favor, selecciona al menos un producto en la tabla para aplicar los cambios.', true);
             return;
         }
 
         applyPercentageBtn.disabled = true;
-        applyPercentageBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Guardando cambios...';
+        applyPercentageBtn.innerHTML = 'Guardando cambios...';
 
         let productsUpdatedCount = 0;
 
@@ -1228,11 +1287,10 @@
 
         } catch (error) {
             console.error("Error al actualizar precios masivos:", error);
-            showModal(`❌ Error interno al modificar precios: ${error.message}`, true);
+            showModal(`Error interno al modificar precios: ${error.message}`, true);
         } finally {
             applyPercentageBtn.disabled = false;
             applyPercentageBtn.innerHTML = `
-                <span class="material-icons text-white text-base mr-1.5">save</span>
                 Aplicar a Productos Seleccionados
             `;
         }
